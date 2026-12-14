@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
-import { pickList, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
+import { pickList, shopeeSub, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
 import { productLabel } from './inventory.js';
 import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local } from './ui.js';
 import { page, state, render, current, staleNote, shopRuns, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount } from './view.js';
@@ -26,7 +26,7 @@ const SCOPES = {
 function ordersFor(m, scope) {
   const every = m.orders;
   const item = state.orderItem;
-  const all = item ? every.filter((o) => o.items.some((i) => pickKeyOf(i, m.products) === item)) : every;
+  const all = item ? every.filter((o) => o.items.some((i) => pickKeyOf(i, m.products, i.productId ? i : null) === item)) : every; // 對到的商品已經帶 productId（allOrders），不用再查一次
   const scoped = all.filter(SCOPES[scope].test);
   return { all, scoped, filtered: applyFilter(scoped, state.orderFilter) };
 }
@@ -50,9 +50,9 @@ const orderActions = (o) => [
 ].join('');
 const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancelled';
 /** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣） */
-const itemLabel = (i) => (i.name
-  ? `<span class="item-label">${esc(i.name)}<span class="text-muted item-shopee">蝦皮：${esc(i.product)}${i.variant ? ` · ${esc(i.variant)}` : ''}</span></span>`
-  : `<span class="item-label">${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`);
+const itemLabel = (i) => `<span class="item-label">${esc(i.name || i.product)}${i.name
+  ? `<span class="text-muted item-shopee">${esc(shopeeSub({ ...i, sku: i.option_sku || i.sku }))}</span>`
+  : i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
 const orderNotes = (o) => [['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
   .map(([k, v]) => `<p class="order-note">${k}：${esc(v)}</p>`).join('');
 const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單號', 'order-no order-sub') : '');

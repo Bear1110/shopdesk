@@ -364,3 +364,18 @@ test('shopLabel：沒寫的叫「沒寫賣場」；長的蝦皮賣場名只留�
   assert.equal(shopLabel('A店 | 介紹'), 'A店');
   assert.equal(shopLabel('｜只有介紹'), '｜只有介紹'); // 第一段是空的就寫全名
 });
+
+test('對到自己的商品：pickList 和 allOrders 都帶自己的名稱、照片（自己的優先），shopeeSub 寫「蝦皮：…」', async () => {
+  const { allOrders, shopeeSub } = await import('../js/orders.js');
+  const line = { order_no: 'A1', product: '英國進口 Fairy', variant: '檸檬', option_id: '111', qty: 2, image: 'https://shopee/x.jpg', ship_by: '' };
+  const other = { order_no: 'A2', product: '木湯匙', variant: '大', option_id: '444', qty: 1, image: '', ship_by: '' };
+  const products = { 'opt:111': { productId: 7, label: 'Fairy 洗碗精', image: 'data:image/png;base64,AA', location: '家裡' } };
+  const [p] = pickList([line], { products });
+  assert.deepEqual([p.name, p.productId, p.image], ['Fairy 洗碗精', 7, 'data:image/png;base64,AA']);
+  const items = allOrders({ lines: [line, other], past: [] }, { products }).flatMap((o) => o.items);
+  assert.deepEqual([items[0].name, items[0].productId, items[0].image], ['Fairy 洗碗精', 7, 'data:image/png;base64,AA']);
+  assert.equal(items[1].name, undefined); // 沒對到的不動
+  assert.equal(allOrders({ lines: [line], past: [] })[0].items[0].name, undefined); // 沒給 products 照舊
+  assert.equal(shopeeSub({ product: '英國進口 Fairy', variant: '檸檬', sku: 'F1', name: 'Fairy 洗碗精' }), '蝦皮：英國進口 Fairy（檸檬 · 貨號 F1）');
+  assert.equal(shopeeSub({ product: '木湯匙', variant: '大', sku: '大' }), '大');
+});

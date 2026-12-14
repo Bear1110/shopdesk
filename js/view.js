@@ -41,14 +41,16 @@ const runLabel = (run, today) => `${run.slice(0, 10) === today ? '今天' : run.
 
 /**
  * 好幾個賣場時，各賣場最新一次是什麼時候撈的：「各賣場撈取 ● 甲店 今天 15:00　● 乙店 今天 09:00」。
- * 不管選哪個賣場都一樣（換分頁版面不跳），選著的那個加粗；那次之後該撈卻還沒進來的標橘色（細節在 staleNote）
+ * 不管選哪個賣場都一樣（換分頁版面不跳），選著的那個加粗；那次之後該撈卻還沒進來的標黃色（細節在 staleNote）
  */
 export function shopRuns(m) {
   const shops = m.parsed?.shops ?? [];
   if (shops.length < 2) return '';
   const times = remindTimes();
-  return `<p class="shop-runs"><span class="text-muted">各賣場撈取</span>${shops.map((s) =>
-    `<span class="${s.shop === m.shop ? 'on' : ''} ${missedRun(s.run, times) ? 'late' : ''}">${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}</span>`).join('')}</p>`;
+  return `<p class="shop-runs"><span class="text-muted">各賣場撈取</span>${shops.map((s) => {
+    const late = missedRun(s.run, times);
+    return `<span class="${s.shop === m.shop ? 'on' : ''} ${late ? 'late' : ''}"${late ? ' title="照排程該撈的那次還沒進來"' : ''}>${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}</span>`;
+  }).join('')}</p>`;
 }
 
 /**

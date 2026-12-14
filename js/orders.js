@@ -167,6 +167,21 @@ export const infoOf = (line, index) => itemKeys(line).map((k) => index[k] ?? (in
 /** 揀貨單上這一列是哪一個（pickList 的 key）：對到商品的用商品（兩個賣場、好幾個身分合成一列），沒對到的用 itemKey */
 export const pickKeyOf = (line, products, info = infoOf(line, products)) => (info?.productId ? `prod:${info.productId}` : itemKey(line));
 
+/**
+ * 對到自己的商品時，畫面要的欄位（揀貨單、訂單頁共用，見 docs/decisions.md 9b）：
+ * name 自己的商品名稱（大字寫這個）、productId、image 自己的照片優先，沒有才用蝦皮的（fallback）
+ */
+export const ownFields = (info, fallbackImage = '') => ({ name: info?.label ?? '', productId: info?.productId ?? null, image: info?.image || fallbackImage });
+
+/**
+ * 蝦皮那邊的說明：規格、貨號（跟規格一樣就不寫）。name 有值（對到自己的商品）時大字寫自己的名稱，
+ * 這裡寫「蝦皮：名稱（規格 · 貨號）」；沒對到就只寫「規格 · 貨號」（名稱已經是大字）
+ */
+export function shopeeSub({ product, variant, sku, name }) {
+  const detail = [variant, sku && sku !== variant ? `貨號 ${sku}` : ''].filter(Boolean).join(' · ');
+  return name ? `蝦皮：${product}${detail ? `（${detail}）` : ''}` : detail;
+}
+
 export function itemKeys(line) {
   const sku = line.option_sku || line.sku;
   return [line.option_id && `opt:${line.option_id}`, sku && `sku:${sku}`, `${line.product}｜${line.variant}`].filter(Boolean);
@@ -383,9 +398,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     orders: g.orders.size,
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
     mapped: !!info, // 有對到自己的商品
-    name: info?.label ?? '', // 對到的自己的商品名稱（揀貨單大字寫這個，蝦皮的名稱寫小字）
-    productId: info?.productId ?? null,
-    image: info?.image || g.image,
+    ...ownFields(info, g.image),
     location: info?.location ?? '',
     productNote: info?.note ?? '',
     picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),
@@ -604,15 +617,16 @@ const ORDER_STATE_RANK = { open: 0, gone: 1, shipped: 2, cancelled: 2 };
  *   'cancelled' 按了「取消了」、'shipped' 包好了（或按了「已寄出」、「全部當作已寄出」）或不見超過 GONE_HOURS、'gone' 其他（要使用者確認）。
  * 清單上的照 orderList 排在前面，再來要確認的、其他照最後一次撈到的時間新到舊
  */
-export function allOrders({ lines, past }, { marks = new Set(), today = '', now = new Date() } = {}) {
-  const open = orderList(lines, { marks, today }).map((o) => ({ ...o, state: 'open' }));
+export function allOrders({ lines, past }, { marks = new Set(), today = '', now = new Date(), products = null } = {}) {
+  const own = (o) => (products ? { ...o, items: o.items.map((i) => { const info = infoOf(i, products); return info ? { ...i, ...ownFields(info, i.image) } : i; }) } : o);
+  const open = orderList(lines, { marks, today }).map((o) => own({ ...o, state: 'open' }));
   const lastOf = new Map(past.map((p) => [p.order_no, p.last]));
   const hours = (run) => (now - runTime(run)) / 3600000;
   const gone = orderList(past.flatMap((p) => p.lines), { marks }).map((o) => {
     const last = lastOf.get(o.order_no);
     const state = marks.has(voidMark(o.order_no)) ? 'cancelled'
       : o.packed || marks.has(sentMark(o.order_no)) || hours(last) > GONE_HOURS ? 'shipped' : 'gone';
-    return { ...o, state, last, urgency: '' };
+    return own({ ...o, state, last, urgency: '' });
   }).sort((a, b) => ORDER_STATE_RANK[a.state] - ORDER_STATE_RANK[b.state] || b.last.localeCompare(a.last));
   return [...open, ...gone];
 }

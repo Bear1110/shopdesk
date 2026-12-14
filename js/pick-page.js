@@ -5,7 +5,7 @@ import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
-import { pickList, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
+import { pickList, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc } from './ui.js';
 import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote } from './view.js';
 
@@ -124,9 +124,7 @@ function endBatch() {
  * flagUnmapped：有建商品的話，還沒對到商品的標「未對應」（揀貨單不知道它放哪、包好了也不會扣庫存）
  */
 function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmapped = false } = {}) {
-  // 對到自己的商品：大字寫自己的商品名稱，蝦皮的名稱、規格寫小字（「蝦皮：…」）；沒對到就寫蝦皮的
-  const shopee = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : ''].filter(Boolean).join(' · ');
-  const sub = [p.name ? `蝦皮：${p.product}${shopee ? `（${shopee}）` : ''}` : shopee, p.productNote].filter(Boolean).join(' · ');
+  const sub = [shopeeSub(p), p.productNote].filter(Boolean).join(' · '); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
   return `<div class="pick-item"><button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'aria-disabled="true"'}>
     <span class="pick-check">${icon('tick')}</span>

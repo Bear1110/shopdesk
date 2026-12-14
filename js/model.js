@@ -6,7 +6,7 @@ import * as inbox from './inbox.js';
 import * as batches from './batch.js';
 import * as photos from './photos.js';
 import { aliasSettings } from './history.js';
-import { parseSheet, batchSplit, allOrders, infoOf } from './orders.js';
+import { parseSheet, batchSplit, allOrders } from './orders.js';
 import { stockByProduct, shopeeIndex } from './inventory.js';
 import { firstOf } from './lists.js';
 
@@ -50,12 +50,7 @@ export function model({ shop: wanted = '' } = {}) {
       }
       return split;
     },
-    get orders() { // 訂單裡的商品對到自己的商品的話，帶上自己的名稱、照片（跟揀貨單一樣：大字寫自己的、小字寫蝦皮的）
-      return (orders ??= allOrders({ lines, past }, { marks, today }).map((o) => ({ ...o, items: o.items.map((i) => {
-        const info = infoOf(i, this.products);
-        return info ? { ...i, name: info.label, productId: info.productId, image: info.image || i.image } : i;
-      }) })));
-    },
+    get orders() { return (orders ??= allOrders({ lines, past }, { marks, today, products: this.products })); }, // 商品對到的帶上自己的名稱、照片
     get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), { photos: photos.firsts(), normal: firstOf('condition'), today })); },
   };
 }
