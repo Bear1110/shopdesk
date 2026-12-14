@@ -781,3 +781,27 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .settings-row .steps { margin: 6px 0 0; color: var(--text-secondary); font-size: 0.85rem; }
 .settings-row .steps li { margin-bottom: 2px; }
 .order-no.order-sub { font-weight: 400; color: var(--text-secondary); font-size: 0.85rem; }
+
+/* 訂單清單（表格）：期限顏色畫在第一欄左邊，跟卡片一樣 */
+.order-table td { vertical-align: top; }
+.order-table td:first-child { border-left: 3px solid transparent; }
+.order-table tr.today td:first-child { border-left-color: var(--yellow); }
+.order-table tr.late td:first-child { border-left-color: var(--red); }
+.order-table .order-head { margin: 2px 0; }
+.order-table .order-head:empty { display: none; }
+.order-table td.wrap > div { overflow-wrap: anywhere; }
+.order-table .picked::before { content: '✓ '; color: var(--green); }
+.order-table .order-note { font-size: 0.8rem; }
+@media (max-width: 599px) {
+  /* 手機的訂單清單：不左右滑，每列拆成「訂單｜期限」「商品」「物流｜按鈕」 */
+  .order-table, .order-table tbody { display: block; }
+  .order-table thead { display: none; }
+  .order-table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px 4px 10px 8px; border-bottom: 1px solid var(--border-color); border-left: 3px solid transparent; }
+  .order-table tr.today { border-left-color: var(--yellow); }
+  .order-table tr.late { border-left-color: var(--red); }
+  .order-table td, .order-table td:first-child:not([colspan]) { position: static; display: block; padding: 0; border: none; background: none; box-shadow: none; white-space: normal; min-width: 0; }
+  .order-table .o-date { text-align: right; color: var(--text-secondary); }
+  .order-table .o-items { grid-column: 1 / -1; }
+  .order-table .o-units { display: none; }
+  .order-table .o-act { align-self: end; }
+}

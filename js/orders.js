@@ -226,6 +226,41 @@ export function orderList(lines, { marks = new Set(), today = '' } = {}) {
   })).sort((a, b) => Number(a.packed) - Number(b.packed) || naturalCmp(isDate(a.ship_by) ? a.ship_by : '', isDate(b.ship_by) ? b.ship_by : '') || naturalCmp(a.order_no, b.order_no));
 }
 
+/**
+ * 訂單的快速篩選。要加新的就在這裡加一筆（id 不要改，記在這台電腦上）。
+ * 物流方式是依清單上出現的值自動長出來的（carrier:<名稱>）。
+ */
+export const ORDER_FILTERS = [
+  { id: 'all', label: '全部', test: () => true },
+  { id: 'due', label: '今天要出', test: (o) => o.urgency !== '' }, // 含已經過期的
+  { id: 'late', label: '過期', test: (o) => o.urgency === 'late' },
+  { id: 'cod', label: '貨到付款', test: (o) => o.cod },
+  { id: 'multi', label: '多件', test: (o) => o.units > 1 },
+  { id: 'note', label: '有備註', test: (o) => !!(o.note || o.seller_note) },
+];
+
+const carrierFilter = (name) => ({ id: `carrier:${name}`, label: name, test: (o) => o.carrier === name });
+
+/**
+ * 篩選膠囊：[{ id, label, count }]。沒有符合的不列（「全部」和目前選的例外，選的那個變 0 也要看得到、才能取消）。
+ * 物流方式照筆數多到少排在後面。
+ */
+export function quickFilters(orders, active = 'all') {
+  const carriers = [...new Set(orders.map((o) => o.carrier).filter(Boolean))]
+    .map(carrierFilter)
+    .map((f) => ({ ...f, n: orders.filter(f.test).length }))
+    .sort((a, b) => b.n - a.n);
+  return [...ORDER_FILTERS, ...carriers]
+    .map((f) => ({ id: f.id, label: f.label, count: orders.filter(f.test).length }))
+    .filter((f) => f.id === 'all' || f.id === active || f.count > 0);
+}
+
+/** 套用篩選；認不得的 id（例如那個物流今天沒有了）當成全部 */
+export function applyFilter(orders, id) {
+  const f = ORDER_FILTERS.find((x) => x.id === id) ?? (id?.startsWith('carrier:') ? carrierFilter(id.slice(8)) : null);
+  return f ? orders.filter(f.test) : orders;
+}
+
 /** 數字摘要：幾筆訂單、幾種商品、幾件、揀好幾種、包好幾筆 */
 export function summary(picks, orders) {
   return {

@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as inbox from './inbox.js';
 import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB } from './config.js';
-import { FIELDS, mapHeaders, parseSheet, pickList, orderList, summary, dueBy, staleMarks, splitAliases, parseDelimited, musePrompt,
+import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, staleMarks, splitAliases, parseDelimited, musePrompt,
   pickMark, packMark, itemKey, lineKey, normDate } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc } from './ui.js';
@@ -13,7 +13,12 @@ import { watchForUpdate } from './update.js';
 import { installCard, install, onInstallChange } from './install.js';
 
 const page = $('#page');
-const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', q: { orders: '', products: '' } };
+// 訂單的顯示方式（卡片／清單）每台裝置自己記：手機跟電腦習慣可能不一樣，不用同步
+const local = {
+  get: (k, def) => { try { return localStorage.getItem(`${APP_ID}.${k}`) ?? def; } catch { return def; } },
+  set: (k, v) => { try { localStorage.setItem(`${APP_ID}.${k}`, v); } catch { /* 無痕模式之類：這次有效就好 */ } },
+};
+const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView', 'card'), q: { orders: '', products: '' } };
 let updateReady = false; // 網站有新版本
 
 // ---------------------------------------------------------------- 資料（每次重畫從清單＋打勾記錄算出來）
@@ -151,25 +156,59 @@ function printPick() {
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
 
-function orderCards(m) {
-  const orders = orderList(m.lines, { marks: m.marks, today: m.today })
-    .filter((o) => state.orderScope === 'all' || !o.packed)
-    .filter((o) => matches(state.q.orders, o.order_no, o.buyer, o.note, o.carrier, ...o.items.map((i) => `${i.product} ${i.variant}`)));
+/** 「還沒包／全部」之後的訂單（篩選膠囊的筆數照這個算） */
+const scopedOrders = (m) => orderList(m.lines, { marks: m.marks, today: m.today }).filter((o) => state.orderScope === 'all' || !o.packed);
+
+/** 篩選膠囊、搜尋之後真正要顯示的 */
+const shownOrders = (m) => applyFilter(scopedOrders(m), state.orderFilter)
+  .filter((o) => matches(state.q.orders, o.order_no, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.product} ${i.variant}`)));
+
+const orderTags = (o) => `${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed ? '<span class="tag">包好了</span>' : ''}`;
+const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
+const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
+
+function orderFilterChips(m) {
+  return `<div class="filter-chips" role="group" aria-label="快速篩選">${quickFilters(scopedOrders(m), state.orderFilter).map((f) =>
+    `<button type="button" class="filter-chip ${f.id === state.orderFilter ? 'active' : ''}" data-action="order-filter" data-filter="${esc(f.id)}" aria-pressed="${f.id === state.orderFilter}">${esc(f.label)} ${f.count}</button>`).join('')}</div>`;
+}
+
+function orderListHTML(m) {
+  const orders = shownOrders(m);
   if (!orders.length) {
-    return `<div class="empty-state">${state.q.orders ? '沒有符合的訂單' : state.orderScope === 'todo' && m.lines.length ? '全部包好了 🎉' : '沒有訂單'}</div>`;
+    const filtered = state.q.orders || state.orderFilter !== 'all';
+    return `<div class="empty-state">${filtered ? '沒有符合的訂單' : state.orderScope === 'todo' && m.lines.length ? '全部包好了 🎉' : '沒有訂單'}</div>`;
   }
-  return orders.map((o) => `<article class="order-card ${o.packed ? 'done' : ''} ${o.urgency}">
+  return state.orderView === 'list' ? orderTable(orders) : `<div class="order-grid">${orders.map(orderCard).join('')}</div>`;
+}
+
+/** 清單：一筆一列，一次看比較多筆。手機上不左右滑，每列改成上下兩三行（css 的 .order-table） */
+function orderTable(orders) {
+  return `<div class="table-wrap"><table class="order-table">
+    <thead><tr><th>訂單</th><th>期限</th><th>商品</th><th class="num">件</th><th>物流</th><th></th></tr></thead>
+    <tbody>${orders.map((o) => `<tr class="${o.packed ? 'row-skip' : ''} ${o.urgency}">
+      <td class="o-no">${copyBtn(o.order_no, '訂單編號')}<div class="order-head">${orderTags(o)}</div><div class="text-muted">${esc(o.buyer)}</div></td>
+      <td class="o-date">${esc(o.ship_by)}</td>
+      <td class="wrap o-items">${o.items.map((i) => `<div class="${i.picked ? 'picked' : ''}">${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''} <b>×${i.qty}</b></div>`).join('')}
+        ${o.note || o.seller_note ? `<div class="order-note">${esc([o.note, o.seller_note].filter(Boolean).join('／'))}</div>` : ''}</td>
+      <td class="num o-units">${o.units}</td>
+      <td class="o-carrier">${esc(o.carrier)}${o.tracking ? `<br>${copyBtn(o.tracking, '物流單號', 'order-no order-sub')}` : ''}</td>
+      <td class="o-act">${packBtn(o)}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+function orderCard(o) {
+  return `<article class="order-card ${o.packed ? 'done' : ''} ${o.urgency}">
     <div class="order-head">
-      <button type="button" class="order-no" data-action="copy" data-text="${esc(o.order_no)}" title="複製訂單編號">${esc(o.order_no)}</button>
-      ${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed ? '<span class="tag">包好了</span>' : ''}
+      ${copyBtn(o.order_no, '訂單編號')}
+      ${orderTags(o)}
     </div>
     <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
-    ${o.tracking ? `<p class="text-muted">物流單號 <button type="button" class="order-no order-sub" data-action="copy" data-text="${esc(o.tracking)}" title="複製物流單號">${esc(o.tracking)}</button></p>` : ''}
+    ${o.tracking ? `<p class="text-muted">物流單號 ${copyBtn(o.tracking, '物流單號', 'order-no order-sub')}</p>` : ''}
     <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}<span>${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span><b>×${i.qty}</b></li>`).join('')}</ul>
     ${o.note ? `<p class="order-note">買家備註：${esc(o.note)}</p>` : ''}
     ${o.seller_note ? `<p class="order-note">賣家備註：${esc(o.seller_note)}</p>` : ''}
-    <div class="order-actions"><button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button></div>
-  </article>`).join('');
+    <div class="order-actions">${packBtn(o)}</div>
+  </article>`;
 }
 
 function renderOrders() {
@@ -182,17 +221,21 @@ function renderOrders() {
       <div class="card-header">
         <h3>${icon('clipboard')}訂單<small class="card-meta">${all.length} 筆 · 包好 ${packed} 筆</small></h3>
         <div class="header-actions">
+          <select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${state.orderView === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${state.orderView === 'list' ? 'selected' : ''}>清單</option></select>
           <select id="order-scope" data-segmented aria-label="範圍"><option value="todo" ${state.orderScope === 'todo' ? 'selected' : ''}>還沒包</option><option value="all" ${state.orderScope === 'all' ? 'selected' : ''}>全部</option></select>
         </div>
       </div>
-      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">一筆訂單一張卡，照出貨期限排。包好一筆就按「包好了」；點訂單編號可以複製。</p>')}
-      ${problem || `<input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品…" value="${esc(state.q.orders)}">
-      <div class="order-grid" id="order-list">${orderCards(m)}</div>`}
+      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">照出貨期限排。包好一筆就按「包好了」；點訂單編號、物流單號可以複製。</p>')}
+      ${problem || `${orderFilterChips(m)}
+      <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
+      <div id="order-list">${orderListHTML(m)}</div>`}
     </section>`;
   const scope = $('#order-scope');
   scope.onchange = () => { state.orderScope = scope.value; render(); };
+  const view = $('#order-view');
+  view.onchange = () => { state.orderView = view.value; local.set('orderView', view.value); render(); };
   const search = $('#search');
-  if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderCards(model()); applyIcons(page); };
+  if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(model()); applyIcons(page); };
 }
 
 /** 包好了：順便把這筆訂單的商品都算揀好；取消包好不動揀貨的勾 */
@@ -703,6 +746,7 @@ const copy = (text, done) => navigator.clipboard.writeText(text).then(() => toas
 const ACTIONS = {
   'toggle-pick': (el) => togglePick(el.dataset.key),
   'toggle-pack': (el) => togglePack(el.dataset.order),
+  'order-filter': (el) => { state.orderFilter = el.dataset.filter === state.orderFilter ? 'all' : el.dataset.filter; render(); }, // 再點一次取消
   'print-pick': () => printPick(),
   install: () => install(),
   'edit-product': (el) => productModal(el.dataset.key),

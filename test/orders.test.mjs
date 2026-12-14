@@ -151,3 +151,21 @@ test('商品鍵、給 Muse 的指令', () => {
   assert.match(p, /「蝦皮待出貨」分頁/);
   for (const h of HEADER_ROW) assert.match(p, new RegExp(h)); // 每個欄位都有說明
 });
+
+test('訂單快速篩選：筆數、沒有的不列（選中的例外）、物流照筆數排、認不得的當全部', async () => {
+  const { quickFilters, applyFilter } = await import('../js/orders.js');
+  const o = (x) => ({ urgency: '', cod: false, units: 1, note: '', seller_note: '', carrier: '', ...x });
+  const orders = [
+    o({ order_no: '1', urgency: 'late', carrier: '7-ELEVEN' }),
+    o({ order_no: '2', urgency: 'today', cod: true, carrier: '蝦皮店到店' }),
+    o({ order_no: '3', units: 3, carrier: '蝦皮店到店', note: '快一點' }),
+  ];
+  const chips = Object.fromEntries(quickFilters(orders).map((f) => [f.id, f.count]));
+  assert.deepEqual(chips, { all: 3, due: 2, late: 1, cod: 1, multi: 1, note: 1, 'carrier:蝦皮店到店': 2, 'carrier:7-ELEVEN': 1 });
+  assert.deepEqual(quickFilters(orders).slice(-2).map((f) => f.id), ['carrier:蝦皮店到店', 'carrier:7-ELEVEN']);
+  assert.ok(!quickFilters([orders[2]]).some((f) => f.id === 'late')); // 沒有就不列
+  assert.equal(quickFilters([orders[2]], 'late').find((f) => f.id === 'late').count, 0); // 選中的變 0 還在
+  assert.deepEqual(applyFilter(orders, 'due').map((x) => x.order_no), ['1', '2']);
+  assert.deepEqual(applyFilter(orders, 'carrier:蝦皮店到店').map((x) => x.order_no), ['2', '3']);
+  assert.equal(applyFilter(orders, '不存在').length, 3);
+});
