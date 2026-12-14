@@ -26,6 +26,10 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
 - 同一個商品：有貨號用 `sku:<貨號>`，沒有用 `名稱｜規格`（`itemKey`）。`products` 表用這個當 key 記儲位。
 - 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。出貨後（不在清單上）超過 14 天的自動清掉。
 
+## 名稱、顏色
+
+名稱 `APP_NAME`、主題色 `ACCENT` 都在 `js/config.js`（安裝成 App 的名字另外在 `manifest.webmanifest`）。底色是奶油色亮色系（`css/style.css` 的 `:root`），主題色的深淺用 `color-mix` 跟著算。
+
 ## SCHEMA 的 sheetId
 
 settings 1、marks 2、products 3、（待出貨分頁 900）。只能新增、不能改號或重用。

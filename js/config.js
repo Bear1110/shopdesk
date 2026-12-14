@@ -6,6 +6,9 @@ export const APP_ID = 'shopdesk';
 
 // 顯示名稱：標題、試算表檔名
 export const APP_NAME = '賣場小幫手';
+// 主題色：按鈕、選到的分頁、儲位的顏色。其他深淺（hover、淡底）CSS 會跟著算。
+// 名稱改了的話，manifest.webmanifest 的 name／short_name 也要一起改（安裝成 App 時顯示的名字，那個檔案程式改不到）
+export const ACCENT = '#d9743a';
 export const SPREADSHEET_TITLE = `${APP_NAME} 資料`;
 
 // Google 雲端同步（選用）。留空時網站照樣能用，資料只存在這台電腦的瀏覽器。

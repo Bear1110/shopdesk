@@ -8,40 +8,42 @@
 
 /* --- 顏色與尺寸：開新專案時改 --accent 就好 --- */
 :root {
-  --bg-primary: #0f1724;
-  --bg-secondary: #1a2332;
-  --bg-card: #1e2a3a;
-  --bg-card-hover: #243345;
-  --bg-input: #162030;
-  --border-color: #2a3a4e;
-  --border-light: #334460;
+  /* 奶油色亮色系。主題色實際由 js/config.js 的 ACCENT 蓋過（這裡是載入前的預設），hover／淡色用 color-mix 跟著算 */
+  --bg-primary: #f6efe2;
+  --bg-secondary: #fbf7ef;
+  --bg-card: #fffdf8;
+  --bg-card-hover: #f8f1e4;
+  --bg-input: #faf5ec;
+  --border-color: #e7dcc9;
+  --border-light: #d5c7ae;
 
-  --text-primary: #e8ecf1;
-  --text-secondary: #8a9ab5;
-  --text-muted: #5c6f8a;
-  --text-heading: #f0f4f8;
+  --text-primary: #3a3226;
+  --text-secondary: #6f6453;
+  --text-muted: #9b8f7c;
+  --text-heading: #2a241b;
 
-  --accent: #ff8a4c;
-  --accent-hover: #ffa070;
-  --accent-subtle: rgba(255, 138, 76, 0.12);
+  --accent: #d9743a;
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, #000);
+  --accent-subtle: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-shadow: color-mix(in srgb, var(--accent) 30%, transparent);
 
-  --green: #34d399;
-  --green-bg: rgba(52, 211, 153, 0.1);
-  --red: #f87171;
-  --red-bg: rgba(248, 113, 113, 0.1);
-  --yellow: #fbbf24;
-  --yellow-bg: rgba(251, 191, 36, 0.1);
+  --green: #2f9467;
+  --green-bg: rgba(47, 148, 103, 0.12);
+  --red: #cf4b45;
+  --red-bg: rgba(207, 75, 69, 0.1);
+  --yellow: #b7790a;
+  --yellow-bg: rgba(214, 150, 20, 0.14);
 
   --radius: 10px;
   --radius-sm: 6px;
-  --shadow: 0 2px 12px rgba(0,0,0,0.25);
-  --shadow-lg: 0 8px 32px rgba(0,0,0,0.35);
+  --shadow: 0 2px 12px rgba(90, 70, 40, 0.08);
+  --shadow-lg: 0 8px 32px rgba(90, 70, 40, 0.16);
   --transition: 0.2s ease;
 
   --nav-height: 60px;
   --tabbar-h: 56px;
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans TC', sans-serif;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 /* --- Reset & Base --- */
@@ -181,7 +183,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
   gap: 0.5rem 1rem;
   margin-bottom: 1.25rem;
   padding: 0.75rem 1rem;
-  border: 1px solid rgba(251, 191, 36, 0.35);
+  border: 1px solid rgba(214, 150, 20, 0.4);
   border-radius: var(--radius);
   background: var(--yellow-bg);
   color: var(--text-primary);
@@ -233,7 +235,7 @@ thead th {
 }
 tbody td {
   padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid rgba(42, 58, 78, 0.5);
+  border-bottom: 1px solid var(--border-color);
   color: var(--text-primary);
   white-space: nowrap;
 }
@@ -322,7 +324,7 @@ select option { background: var(--bg-card); color: var(--text-primary); }
   text-decoration: none;
 }
 .btn-primary { background: var(--accent); color: #fff; border: 1px solid transparent; }
-@media (hover: hover) { .btn-primary:hover { background: var(--accent-hover); color: #fff; box-shadow: 0 4px 14px rgba(255, 138, 76, 0.3); } }
+@media (hover: hover) { .btn-primary:hover { background: var(--accent-hover); color: #fff; box-shadow: 0 4px 14px var(--accent-shadow); } }
 .btn-outline { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
 @media (hover: hover) { .btn-outline:hover { border-color: var(--accent); color: var(--accent); } }
 /* 紅框：危險動作 */
@@ -375,7 +377,7 @@ dialog.modal-overlay {
   padding: 0;
   border: 0;
   color: inherit;
-  background: rgba(0,0,0,0.6);
+  background: rgba(60, 45, 25, 0.35);
   backdrop-filter: blur(4px);
   align-items: center;
   justify-content: center;
@@ -487,9 +489,9 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
   word-break: break-word;
   background: var(--bg-secondary);
 }
-.toast-success { background: #1b3a35; color: var(--green); border: 1px solid rgba(52, 211, 153, 0.3); }
-.toast-error { background: #3a2128; color: var(--red); border: 1px solid rgba(248, 113, 113, 0.3); }
-.toast-info { background: #1d2f4d; color: var(--accent); border: 1px solid rgba(78, 140, 255, 0.3); }
+.toast-success { background: #eaf6ef; color: var(--green); border: 1px solid rgba(47, 148, 103, 0.35); }
+.toast-error { background: #fcecea; color: var(--red); border: 1px solid rgba(207, 75, 69, 0.35); }
+.toast-info { background: var(--bg-card); color: var(--accent-hover); border: 1px solid var(--accent-shadow); }
 /* 有動作按鈕的訊息：按了才消失 */
 .toast-sticky { animation: slideIn 0.25s ease; display: flex; align-items: center; gap: 0.75rem; }
 .toast-sticky .btn { margin-left: auto; }
@@ -512,7 +514,7 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
 .settings-row > div:first-child { flex: 1 1 240px; min-width: 0; }
 .settings-row .form-hint { margin: 4px 0 0; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
-.danger-zone { border-color: rgba(248, 113, 113, 0.45); }
+.danger-zone { border-color: rgba(207, 75, 69, 0.4); }
 .danger-zone h3 { color: var(--red); }
 
 /* --- 圖示（applyIcons）：跟文字一樣大，放在文字前面 --- */
@@ -735,7 +737,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-items li { align-items: center; }
 .order-items .thumb { width: 32px; height: 32px; flex: none; }
 .order-items li > span { flex: 1; }
-.pick-row.done .pick-check { background: var(--green); border-color: var(--green); color: #0f1724; }
+.pick-row.done .pick-check { background: var(--green); border-color: var(--green); color: #fff; }
 .pick-row.done .pick-main b { text-decoration: line-through; }
 
 .order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
@@ -771,3 +773,5 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .print-sheet .num { text-align: right; }
 .print-sheet .print-box { width: 8mm; font-size: 14pt; text-align: center; }
 .pick-loc.none { color: var(--text-muted); }
+
+.install-steps { margin: 6px 0 0 1.2rem; color: var(--text-secondary); font-size: 0.85rem; }
