@@ -6,7 +6,7 @@ import * as inbox from './inbox.js';
 import * as batches from './batch.js';
 import * as photos from './photos.js';
 import { aliasSettings } from './history.js';
-import { parseSheet, batchSplit, allOrders } from './orders.js';
+import { parseSheet, batchSplit, allOrders, infoOf } from './orders.js';
 import { stockByProduct, shopeeIndex } from './inventory.js';
 import { firstOf } from './lists.js';
 
@@ -23,7 +23,7 @@ function parsedOf(box, today) {
  * shop：頁面上面選的賣場（'' 全部；選的賣場不在清單上了也當作全部）。回傳：
  *   lines／past 只有選的賣場的（allLines 全部賣場：揀貨批次、包好時用）；shopNames 有寫名稱的賣場；
  *   split（用到才算）揀貨批次：batch 這批的、next 下一批、missing 這批但不在清單上的；
- *   orders（用到才算）訂單總覽（js/orders.js 的 allOrders）；products（用到才算）蝦皮商品鍵 → 商品儲位、照片
+ *   orders（用到才算）訂單總覽（js/orders.js 的 allOrders，商品對到的帶上 name／productId／自己的照片）；products（用到才算）蝦皮商品鍵 → 商品儲位、照片
  */
 export function model({ shop: wanted = '' } = {}) {
   const box = inbox.current();
@@ -50,7 +50,12 @@ export function model({ shop: wanted = '' } = {}) {
       }
       return split;
     },
-    get orders() { return (orders ??= allOrders({ lines, past }, { marks, today })); },
+    get orders() { // 訂單裡的商品對到自己的商品的話，帶上自己的名稱、照片（跟揀貨單一樣：大字寫自己的、小字寫蝦皮的）
+      return (orders ??= allOrders({ lines, past }, { marks, today }).map((o) => ({ ...o, items: o.items.map((i) => {
+        const info = infoOf(i, this.products);
+        return info ? { ...i, name: info.label, productId: info.productId, image: info.image || i.image } : i;
+      }) })));
+    },
     get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), { photos: photos.firsts(), normal: firstOf('condition'), today })); },
   };
 }

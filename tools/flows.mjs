@@ -161,6 +161,8 @@ await check('賣場小分頁：換賣場時標題列不會變高變矮、時間�
 await js(`document.querySelector('#shop-tab').value = ''; document.querySelector('#shop-tab').dispatchEvent(new Event('change'))`);
 await sleep(350);
 
+await check('各賣場撈取時間：好幾個賣場時列在標題下面，換分頁也一樣', await js(`document.querySelectorAll('.shop-runs .shop-tag').length`) === 2);
+
 // 開始揀貨、打勾
 await click('[data-action=start-batch]');
 await click('.pick-row:not([aria-disabled])');
@@ -180,6 +182,7 @@ await sleep(350);
 
 // 包好了扣庫存、復原
 await go('#orders');
+await check('訂單頁：對到的商品大字寫自己的名稱、小字寫蝦皮的', await js(`[...document.querySelectorAll('.item-label')].some((e) => e.textContent.includes('Woody 軟木杯墊') && e.textContent.includes('蝦皮：軟木杯墊'))`));
 await click('[data-action=toggle-pack][data-order="A1"]');
 const lot = async () => (await table('lots')).find((l) => l.id === 11)?.qty;
 const toastText = await js(`[...document.querySelectorAll('#toast-container .toast')].map((t) => t.textContent).join(' / ')`);

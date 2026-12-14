@@ -36,6 +36,21 @@ export function sourceMeta(m) {
   return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
+/** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」 */
+const runLabel = (run, today) => `${run.slice(0, 10) === today ? '今天' : run.slice(5, 10).replace('-', '/')} ${run.slice(11)}`;
+
+/**
+ * 好幾個賣場時，各賣場最新一次是什麼時候撈的：「各賣場撈取 ● 甲店 今天 15:00　● 乙店 今天 09:00」。
+ * 不管選哪個賣場都一樣（換分頁版面不跳），選著的那個加粗；那次之後該撈卻還沒進來的標橘色（細節在 staleNote）
+ */
+export function shopRuns(m) {
+  const shops = m.parsed?.shops ?? [];
+  if (shops.length < 2) return '';
+  const times = remindTimes();
+  return `<p class="shop-runs"><span class="text-muted">各賣場撈取</span>${shops.map((s) =>
+    `<span class="${s.shop === m.shop ? 'on' : ''} ${missedRun(s.run, times) ? 'late' : ''}">${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}</span>`).join('')}</p>`;
+}
+
 /**
  * 照 AI agent 的撈取時間（history.remindTimes），最近該進來的那一次還沒進來（過了一小時）：提醒（AI agent 可能沒跑）。
  * 例：排 09:00、15:00，16:30 時最新的還是 09:00 那次 →「今天 15:00 那次還沒進來」
@@ -44,7 +59,7 @@ export function staleNote(m) {
   const times = remindTimes();
   const late = (m.parsed?.shops ?? []).filter(m.inShop).map((s) => ({ s, missed: missedRun(s.run, times) })).filter((x) => x.missed);
   if (!late.length) return '';
-  const when = (run) => `${run.slice(0, 10) === m.today ? '今天' : run.slice(5, 10).replace('-', '/')} ${run.slice(11)}`;
+  const when = (run) => runLabel(run, m.today);
   const which = m.multiShop ? late.map((x) => `「${shopLabel(x.s.shop)}」${when(x.missed)}`).join('、') : when(late[0].missed);
   const last = m.multiShop ? '' : `（最新的是 ${when(late[0].s.run)} 撈的）`;
   return `<p class="form-hint card-hint"><span class="tag tag-warn">還沒進來</span> ${esc(which)} 那次還沒撈到${esc(last)}。AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程。</p>`;

@@ -7,7 +7,7 @@ import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
 import { pickList, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc } from './ui.js';
-import { page, state, render, current, sourceMeta, staleNote, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote } from './view.js';
+import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -47,6 +47,7 @@ export function renderPick() {
           ${refreshBtn('btn-outline')}
         </div>
       </div>
+      ${shopRuns(m)}
       ${staleNote(m) || (problem ? '' : `<p class="form-hint card-hint">${hint}</p>`)}
       ${problem ? '' : goneNote(m)}
       ${active && m.split.missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上</span> 這批有 ${m.split.missing.length} 筆訂單已經不在待出貨清單上（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}

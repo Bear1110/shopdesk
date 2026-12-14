@@ -8,7 +8,7 @@ import { ARCHIVE_TAB } from './config.js';
 import { pickList, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
 import { productLabel } from './inventory.js';
 import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local } from './ui.js';
-import { page, state, render, current, staleNote, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount } from './view.js';
+import { page, state, render, current, staleNote, shopRuns, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -33,7 +33,7 @@ function ordersFor(m, scope) {
 
 /** 搜尋：打字時只重跑這一步 */
 const searched = (orders) => orders.filter((o) =>
-  matches(state.q.orders, o.order_no, o.shop, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.product} ${i.variant}`)));
+  matches(state.q.orders, o.order_no, o.shop, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.name ?? ''} ${i.product} ${i.variant}`)));
 
 const STATE_TAG = {
   gone: '<span class="tag tag-warn">不在清單上了</span>', shipped: '<span class="tag">已寄出</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
@@ -49,8 +49,10 @@ const orderActions = (o) => [
     <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}已寄出</button>` : '',
 ].join('');
 const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancelled';
-/** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label） */
-const itemLabel = (i) => `<span class="item-label">${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
+/** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣） */
+const itemLabel = (i) => (i.name
+  ? `<span class="item-label">${esc(i.name)}<span class="text-muted item-shopee">蝦皮：${esc(i.product)}${i.variant ? ` · ${esc(i.variant)}` : ''}</span></span>`
+  : `<span class="item-label">${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`);
 const orderNotes = (o) => [['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
   .map(([k, v]) => `<p class="order-note">${k}：${esc(v)}</p>`).join('');
 const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單號', 'order-no order-sub') : '');
@@ -119,6 +121,7 @@ export function renderOrders(item) {
             `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
         </div>
       </div>
+      ${shopRuns(m)}
       ${staleNote(m) || (problem ? '' : `<p class="form-hint card-hint">「還沒包」是最新一次撈到、還沒按包好的；「全部」還有以前撈到過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>`)}
       ${gone && scope !== 'gone' && !problem ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${gone} 筆訂單這次沒撈到，可能寄出了或取消了：切到「不在清單上」確認。</p>` : ''}
       ${scope === 'gone' && gone ? `<div class="settings-row"><div><p class="form-hint">一筆一筆按「已寄出」（對到商品的會扣庫存）或「取消了」。剛開始用、這些是以前就出過的貨（庫存早就算過了），按右邊一次清掉、不扣庫存。</p></div>
