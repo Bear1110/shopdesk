@@ -470,11 +470,13 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
 .steps li { margin-bottom: 0.85rem; }
 .steps .settings-actions { margin: 8px 0 0; }
 
-/* --- 訊息（showToast）：popover，開著視窗時用 raise() 拉到最上層 --- */
+/* --- 訊息（showToast）：popover，開著視窗時用 raise() 拉到最上層 ---
+   放右下角：放右上角會蓋住卡片標題列的切換鈕（揀貨時一直跳提示，那 8 秒就按不到）。
+   頁面底下有固定的大按鈕（「結束這批」）時再往上讓開（--toast-lift） */
 #toast-container {
   position: fixed;
   inset: auto;
-  top: calc(var(--nav-height) + 1rem);
+  bottom: calc(1.25rem + var(--toast-lift, 0px));
   right: 1.5rem;
   margin: 0;
   padding: 0;
@@ -615,8 +617,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   }
 
   #toast-container {
-    top: auto;
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 0.75rem);
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 0.75rem + var(--toast-lift, 0px));
     left: 0.75rem;
     right: 0.75rem;
   }
@@ -851,7 +852,8 @@ details.guide .pick-list { margin-top: 8px; }
 @media (max-width: 599px) {
   .batch-cta-sticky { bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom, 0px)); }
 }
-/* 固定的「結束這批」不要蓋住最後幾列：清單下面留出按鈕的高度 */
+/* 固定的「結束這批」不要蓋住最後幾列：清單下面留出按鈕的高度；提示也往上讓開 */
+body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .pick-list:not(.preview):has(+ .batch-cta-sticky) { padding-bottom: 64px; }
 
 /* ============================================================
