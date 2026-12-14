@@ -11,6 +11,7 @@
  * label：標題；aliases：其他認得的寫法（比對時忽略大小寫、全半形、空白、標點）。
  * 單價、小計、付款方式、買家實付這些目前只顯示或保留，沒有計算規則：放在這裡是為了建表時有標題、AI agent 照著寫。
  * order: true 是「整筆訂單共用」的欄位（每列都一樣），訂單卡取第一個有值的。
+ * 新欄位一律加在最後（見「賣場」）。
  */
 export const FIELDS = [
   { key: 'fetched_at', label: '撈取時間', aliases: ['更新時間', '抓取時間', '時間戳記', 'timestamp', 'fetchedat'] },
@@ -34,6 +35,8 @@ export const FIELDS = [
   { key: 'note', order: true, label: '買家備註', aliases: ['備註', '訂單備註', '買家留言', 'note', 'remark'] },
   { key: 'payment', order: true, label: '付款方式', aliases: ['付款', 'payment', 'paymentmethod'] },
   { key: 'paid', order: true, label: '買家實付', aliases: ['實付金額', '訂單金額', '訂單總金額', 'total', 'paid'] },
+  // 有好幾個賣場時，這筆訂單是哪個賣場的。放最後：「訂單紀錄」是一直往下加的，新欄位接在右邊，舊的列才不會錯位
+  { key: 'shop', order: true, label: '賣場', aliases: ['賣場名稱', '商店', '店名', '商店名稱', '店鋪', 'shop', 'shopname', 'store'] },
 ];
 
 export const HEADER_ROW = FIELDS.map((f) => f.label);
@@ -168,7 +171,7 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
   const [headers = [], ...body] = values ?? [];
   const { cols, extraCols, unknown, missing } = mapHeaders(headers, extra);
   const rows = body.filter(hasData);
-  const empty = { lines: [], fetchedAt: '', batches: 0, rows: rows.length, unknown, missing };
+  const empty = { lines: [], fetchedAt: '', shopDays: {}, batches: 0, rows: rows.length, unknown, missing };
   if (missing.length) return empty;
 
   const parsed = rows.map((r) => {
@@ -183,10 +186,11 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     return line;
   });
 
-  // 只看最新一天；沒寫撈取時間的列（例如自己手動加的）一律算進去
+  // 每個賣場只看它最新的那一天（某個賣場今天沒撈成，還是看得到它昨天的）；沒寫撈取時間的列（例如自己手動加的）一律算進去
   const batchList = [...new Set(parsed.map((l) => l.batch).filter(Boolean))].sort();
-  const latest = batchList.at(-1) ?? '';
-  const current = parsed.filter((l) => !l.batch || l.batch === latest);
+  const latest = new Map();
+  for (const l of parsed) if (l.batch > (latest.get(l.shop) ?? '')) latest.set(l.shop, l.batch);
+  const current = parsed.filter((l) => !l.batch || l.batch === latest.get(l.shop));
   const fetchedAt = current.map((l) => l.fetched_at).filter(Boolean).sort().at(-1) ?? '';
 
   const byKey = new Map();
@@ -195,7 +199,8 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     const { batch, ...line } = l;
     byKey.set(lineKey(line), line);
   }
-  return { lines: [...byKey.values()], fetchedAt, batches: batchList.length, rows: rows.length, unknown, missing };
+  // shopDays：每個賣場最新的撈取日（沒寫賣場的是 ''），用來提醒哪個賣場今天還沒進來
+  return { lines: [...byKey.values()], fetchedAt, shopDays: Object.fromEntries(latest), batches: batchList.length, rows: rows.length, unknown, missing };
 }
 
 /** 'A-2' < 'A-10'；空的排最後 */
@@ -326,7 +331,7 @@ export const ORDER_FILTERS = [
 ];
 
 /** 依清單上出現的值自動長出來的篩選（id 是 前綴＋值）。之後要「依買家」「依付款方式」就在這裡加一筆 */
-const DYNAMIC_FILTERS = [{ prefix: 'carrier:', field: 'carrier' }];
+const DYNAMIC_FILTERS = [{ prefix: 'shop:', field: 'shop' }, { prefix: 'carrier:', field: 'carrier' }];
 const valueFilter = ({ prefix, field }, value) => ({ id: prefix + value, label: value, test: (o) => o[field] === value });
 
 /** id → 篩選；認不得的回傳 null（當成全部） */
@@ -338,13 +343,15 @@ export function resolveFilter(id) {
 }
 
 /**
- * 篩選膠囊：[{ id, label, count }]。固定的在前，動態的照筆數多到少排在後面。
+ * 篩選膠囊：[{ id, label, count }]。固定的在前，動態的照筆數多到少排在後面（只有一種值的不列：跟「全部」一樣）。
  * 沒有符合的不列；「全部」和目前選的例外（選的那個變 0 筆、甚至值已經不在清單上，也要看得到才能取消）。
  */
 export function quickFilters(orders, active = 'all') {
   const counted = (f) => ({ id: f.id, label: f.label, count: orders.filter(f.test).length });
-  const dynamic = DYNAMIC_FILTERS.flatMap((d) => [...new Set(orders.map((o) => o[d.field]).filter(Boolean))]
-    .map((v) => counted(valueFilter(d, v))).sort((x, y) => y.count - x.count));
+  const dynamic = DYNAMIC_FILTERS.flatMap((d) => {
+    const values = [...new Set(orders.map((o) => o[d.field]).filter(Boolean))];
+    return values.length < 2 ? [] : values.map((v) => counted(valueFilter(d, v))).sort((x, y) => y.count - x.count);
+  });
   const list = [...ORDER_FILTERS.map(counted), ...dynamic];
   const missing = !list.some((f) => f.id === active) && resolveFilter(active);
   if (missing) list.push(counted(missing));
@@ -441,19 +448,20 @@ export function agentPrompt({ sheetUrl = '<試算表網址>', tab, archiveTab })
 1. 撈出蝦皮賣家中心「待出貨」的所有訂單（每一頁都要看完）。
 2. 打開這份 Google 試算表：${sheetUrl}
    找到「${tab}」分頁。第一列是標題，不要改。
-3. 把第 2 列以下的舊資料全部清掉，再從第 2 列開始寫這次撈到的資料：
+3. 把第 2 列以下「賣場」欄是這個賣場的舊資料清掉（別的賣場的列不要動；第一次用、還沒有「賣場」欄的舊資料也一起清掉），再把這次撈到的資料寫在最下面：
    - 一筆訂單裡的「每一個商品規格」寫一列（同一筆訂單有 3 種規格就寫 3 列，訂單資料每列都重複填）
    - 欄位照第一列的標題填，拿不到的留空白。要填的欄位：
      ${HEADER_ROW.join('、')}
      第一列少了哪一欄，就把那一欄的標題加在第一列最右邊再填（不要改已經有的標題、不要調順序）
+   - 賣場：這個蝦皮賣場的名稱（賣家中心左上角的賣場名稱），每一列都要填。有好幾個賣場的話，每個賣場分開做一次第 1～5 步，寫進同一份試算表、同樣的分頁
    - 撈取時間：這次撈取的時間，格式 2026-12-15 09:00，每一列都填一樣的
    - 日期用 2026/12/16 或 2026/12/16 20:52 這種格式
    - 商品ID、選項ID、物流單號、訂單編號照原樣寫，不要變成科學記號（例如 2.06912E+11）
    - 商品圖片：選項的圖片網址（https:// 開頭那串），只要網址，不要貼圖片、不要用 =IMAGE()
-4. 如果今天沒有待出貨的訂單，還是要寫一列：只填「撈取時間」，其他空白（讓我知道你今天有撈過）。
+4. 如果今天沒有待出貨的訂單，還是要寫一列：只填「賣場」和「撈取時間」，其他空白（讓我知道你今天有撈過）。
 5. 把第 3、4 步寫進「${tab}」的同一批資料，再「接在」同一份試算表「${archiveTab}」分頁的最下面：
    - 從第一個空白列開始寫，**不要清掉、不要改、不要刪**上面的任何資料（這是永久的紀錄）
    - 欄位一樣照「${archiveTab}」第一列的標題填；第一列少了哪一欄，就加在最右邊
    - 同一筆訂單昨天寫過、今天還在待出貨，今天照樣再寫一次（我要靠每天出現的日期算出貨花了幾天）
-6. 完成後回報：撈到幾筆訂單、幾列商品，兩個分頁都寫好了沒。`;
+6. 完成後回報：每個賣場撈到幾筆訂單、幾列商品，兩個分頁都寫好了沒。`;
 }

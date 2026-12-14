@@ -8,7 +8,7 @@ import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK
 import * as batches from './batch.js';
 import { aliasSettings } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
-  pickMark, packMark, itemKey, lineKey, normDate, batchSplit, batchStats, ordersToPick } from './orders.js';
+  pickMark, packMark, itemKey, lineKey, batchSplit, batchStats, ordersToPick } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc, thumb, filterChip, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
@@ -58,9 +58,12 @@ function sourceMeta(m) {
 
 /** 清單不是今天撈的：提醒（AI agent 可能沒跑） */
 function staleNote(m) {
-  const day = normDate(m.parsed?.fetchedAt ?? '', m.today).slice(0, 10);
-  if (!day || day === m.today || m.box?.source === 'paste') return '';
-  return `<p class="form-hint card-hint"><span class="tag tag-warn">不是今天的</span> 這份清單是 ${esc(day)} 撈的，今天的還沒進來。AI agent 跑完後按「重新讀取」。</p>`;
+  if (m.box?.source === 'paste') return '';
+  const days = Object.entries(m.parsed?.shopDays ?? {});
+  const late = days.filter(([, d]) => d && d !== m.today);
+  if (!late.length) return '';
+  const which = days.length > 1 ? late.map(([shop, d]) => `「${shop || '沒寫賣場'}」是 ${d}`).join('、') : `這份清單是 ${late[0][1]}`;
+  return `<p class="form-hint card-hint"><span class="tag tag-warn">不是今天的</span> ${esc(which)} 撈的，今天的還沒進來。AI agent 跑完後按「重新讀取」。</p>`;
 }
 
 /** 沒有清單、欄位對不上時的說明。沒問題回傳 '' */
@@ -240,9 +243,11 @@ function ordersFor(m) {
 
 /** 搜尋：打字時只重跑這一步 */
 const searched = (orders) => orders.filter((o) =>
-  matches(state.q.orders, o.order_no, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.product} ${i.variant}`)));
+  matches(state.q.orders, o.order_no, o.shop, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.product} ${i.variant}`)));
 
-const orderTags = (o) => `${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed ? '<span class="tag">包好了</span>' : ''}`;
+// 有兩個以上的賣場才標賣場（renderOrders 設定）
+let showShop = false;
+const orderTags = (o) => `${showShop && o.shop ? `<span class="tag tag-plain">${esc(o.shop)}</span>` : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed ? '<span class="tag">包好了</span>' : ''}`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
 /** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label） */
@@ -299,6 +304,7 @@ function renderOrders() {
   const { all, scoped, filtered } = ordersFor(m);
   const packed = all.filter((o) => o.packed).length;
   const problem = sourceProblem(m);
+  showShop = new Set(all.map((o) => o.shop).filter(Boolean)).size > 1;
   page.innerHTML = `
     <section class="card">
       <div class="card-header">

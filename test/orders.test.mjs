@@ -245,3 +245,21 @@ test('揀貨批次：開始時還要揀的訂單（揀完沒包的不算）；�
   assert.deepEqual(batchLogRow(b, st, '2026-12-15 15:40'), ['B1', '2026-12-15 15:00', '2026-12-15 15:40', 2, 6, 3, 'A3', 'GONE', 'A1 A3 GONE']);
   assert.deepEqual(parseMark(batchMark('A9')), { kind: 'batch', order: 'A9' });
 });
+
+test('好幾個賣場：每個賣場只看自己最新的那天；賣場篩選、只有一種值不列；新欄位在最後', async () => {
+  const { quickFilters } = await import('../js/orders.js');
+  assert.equal(HEADER_ROW.at(-1), '賣場'); // 訂單紀錄一直往下加，新欄位只能接在右邊
+  const values = [H,
+    row({ 賣場: '甲店', 撈取時間: '2026-12-14 09:00', 訂單編號: 'A-OLD', 商品名稱: '杯子' }),
+    row({ 賣場: '甲店', 撈取時間: '2026-12-15 09:00', 訂單編號: 'A-NEW', 商品名稱: '杯子' }),
+    row({ 賣場: '乙店', 撈取時間: '2026-12-14 09:05', 訂單編號: 'B-1', 商品名稱: '杯墊' }), // 乙店今天沒撈成：還是看得到昨天的
+  ];
+  const p = parseSheet(values, { today: T });
+  assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['A-NEW', 'B-1']);
+  assert.deepEqual(p.shopDays, { 甲店: '2026-12-15', 乙店: '2026-12-14' });
+  const orders = orderList(p.lines, { today: T });
+  const chips = quickFilters(orders).map((f) => f.id);
+  assert.ok(chips.includes('shop:甲店') && chips.includes('shop:乙店'));
+  assert.ok(!quickFilters([orders[0]]).some((f) => f.id.startsWith('shop:'))); // 只有一個賣場：不列
+  assert.match(agentPrompt({ tab: '待出貨', archiveTab: '訂單紀錄' }), /賣場/);
+});
