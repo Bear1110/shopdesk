@@ -3,12 +3,11 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, initSegmented } from './ui.js';
-import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS } from './inventory.js';
+import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader } from './ui.js';
+import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds } from './inventory.js';
+import * as photos from './photos.js';
 import { pickList, keyLabel } from './orders.js';
-import * as logs from './logs.js';
-import { HISTORY_TAB } from './config.js';
-import { planFromStockSheet, planFromAI, planSummary, sameKey, IMPORT_PROMPT } from './stock-import.js';
+import { planFromAI, planSummary, sameKey, IMPORT_PROMPT } from './stock-import.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
@@ -90,16 +89,19 @@ function filterChips(groups) {
   }).join('')}</div>`;
 }
 
-function productRow(p, s, today) {
+function productRow(p, s, today, photo) {
   const exp = s.expiryStatus === 'expired' ? '<span class="tag tag-bad">有過期的</span>' : s.expiryStatus === 'soon' ? `<span class="tag tag-warn">${esc(s.expiry.slice(0, 7))} 到期</span>` : '';
+  const next = state.sort === 'expiry' && s.nextExpiry && s.expiryStatus !== 'soon' ? `<span class="tag tag-plain">${esc(s.nextExpiry.slice(0, 7))} 到期</span>` : ''; // 先到期排序：每個都看得到下一個到期日
   const bad = [...s.conditions].filter((c) => c !== listOf('condition')[0]);
   const locs = [...new Map(s.lots.map((l) => [l.location || '（沒寫地點）', 0])).keys()]
     .map((loc) => `${esc(loc)} ${fmt(s.lots.filter((l) => (l.location || '（沒寫地點）') === loc).reduce((n, l) => n + l.qty, 0), 0)}`);
-  return `<a class="product-row" href="#product=${p.id}">
+  const img = photo || p.image;
+  return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}">
+    ${img ? `<img class="thumb product-thumb" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
     <span class="product-main">
       <span class="text-muted">${esc(p.brand)}</span>
       <b>${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}
-      <span class="product-tags">${p.status && p.status !== listOf('status')[0] ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
+      <span class="product-tags">${p.status && p.status !== listOf('status')[0] ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
     <span class="product-locs text-muted">${locs.join(' · ') || '沒有庫存'}</span>
     <span class="product-qty"><b>${fmt(s.qty, 0)}</b><small>${money(p.price_auction) || '&nbsp;'}</small></span>
@@ -154,7 +156,8 @@ export function renderProducts(page) {
 function listHTML(rows, total, today) {
   if (rows.length) {
     const more = rows.length - state.limit;
-    return rows.slice(0, state.limit).map(({ p, s }) => productRow(p, s, today)).join('')
+    const first = photos.firsts();
+    return rows.slice(0, state.limit).map(({ p, s }) => productRow(p, s, today, first[p.id])).join('')
       + (more > 0 ? `<button type="button" class="btn btn-outline pf-more-rows" data-action="pf-rows">再顯示 ${Math.min(more, PAGE_SIZE)} 個（還有 ${more} 個）</button>` : '');
   }
   return `<div class="empty-state">${total ? '沒有符合的商品。換個篩選看看。' : '還沒有商品。按「新增商品」，或從下面「蝦皮上有、還沒建立的商品」建立。'}</div>`;
@@ -189,6 +192,7 @@ export function renderProduct(page, id) {
         <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
       </div>
     </section>
+    ${photoCard(p)}
     <section class="card">
       <div class="card-header">
         <h3>${icon('box')}庫存<small class="card-meta">${fmt(s.qty, 0)} 件 · ${s.lots.length} 批${s.value ? ` · 成本 ${money(s.value)}` : ''}</small></h3>
@@ -197,6 +201,34 @@ export function renderProduct(page, id) {
       <p class="form-hint card-hint">先到期的排前面，先賣。改數量要選原因，會記到試算表「庫存異動」。</p>
       ${s.lots.length ? `<div class="lot-list">${s.lots.map((l) => lotRow(l, today)).join('')}</div>` : '<div class="empty-state">沒有庫存。按「進貨」加一批。</div>'}
     </section>`;
+  const file = $('#photo-file');
+  if (file) file.onchange = () => addPhotos(file);
+}
+
+function photoCard(p) {
+  const list = photos.byProduct()[p.id] ?? [];
+  const full = list.length >= photos.MAX_PER_PRODUCT;
+  return `<section class="card">
+    <div class="card-header">
+      <h3>${icon('grid')}照片<small class="card-meta">${list.length}／${photos.MAX_PER_PRODUCT} 張</small></h3>
+      <div class="header-actions">${full ? '' : `<label class="btn btn-outline btn-sm">${icon('plus')}加照片<input type="file" id="photo-file" data-id="${p.id}" accept="image/*" multiple hidden></label>`}</div>
+    </div>
+    ${list.length ? `<div class="photo-grid">${list.map((x) => `<figure><img src="${esc(x.data)}" alt=""><button type="button" class="photo-x" data-action="photo-delete" data-id="${x.id}" aria-label="刪除這張" title="刪除這張">${icon('x')}</button></figure>`).join('')}</div>`
+      : `<p class="form-hint card-hint">還沒有照片。${p.image ? '揀貨單現在用蝦皮的商品圖；' : ''}加了照片，揀貨單和商品列表就用你的照片（第一張）。照片會壓小存進試算表。</p>`}
+  </section>`;
+}
+
+/** 選了照片檔：一張一張壓縮後存起來 */
+async function addPhotos(input) {
+  const id = Number(input.dataset.id);
+  let n = 0;
+  try {
+    for (const f of input.files) { photos.add(id, await photos.compress(f)); n++; }
+    if (n) toast(`加了 ${n} 張照片`);
+  } catch (e) {
+    toast(`${n ? `加了 ${n} 張，` : ''}${e.message}`, 'error');
+  }
+  app.render();
 }
 
 function lotRow(l, today) {
@@ -219,6 +251,7 @@ function lotRow(l, today) {
 
 function productModal(id = null, preset = {}) {
   const p = id ? db.get('catalog', id) : { status: listOf('status')[0], ...preset };
+  p.option_ids = optionIds(p).join(', ');
   const all = db.all('catalog');
   formModal({
     title: id ? '編輯商品' : '新增商品',
@@ -234,12 +267,13 @@ function productModal(id = null, preset = {}) {
       { name: 'price_auction', label: '拍賣價（不開發票）', type: 'number', step: 'any', section: '價格' },
       { name: 'price_mall', label: '商城價（開發票）', type: 'number', step: 'any' },
       { name: 'cost', label: '預設成本', type: 'number', step: 'any', hint: '進貨時自動帶入；每一批可以有自己的進價。' },
-      { name: 'image', label: '圖片網址', section: '其他' },
+      { name: 'option_ids', label: '蝦皮選項ID', section: '其他', placeholder: '例：206911746946', hint: '蝦皮賣家中心商品頁、或訂單上的選項ID，好幾個用逗號分開。對到之後揀貨單就知道它放哪。' },
       { name: 'note', label: '備註', type: 'textarea', rows: 2, hint: '第一行會顯示在揀貨單上。' },
     ],
-    onSave(v) {
-      if (id) db.update('catalog', id, v);
-      else { const row = db.insert('catalog', { ...v, shopee: preset.shopee ?? '' }); location.hash = `#product=${row.id}`; }
+    onSave({ option_ids: ids, ...v }) {
+      const shopee = withOptionIds(id ? p : { shopee: preset.shopee ?? '' }, ids);
+      if (id) db.update('catalog', id, { ...v, shopee });
+      else { const row = db.insert('catalog', { ...v, image: preset.image ?? '', shopee }); location.hash = `#product=${row.id}`; }
     },
     onDelete: id ? () => { deleteProduct(p); return false; } : undefined,
     afterSave: app.render,
@@ -357,61 +391,38 @@ function productFromShopee(key) {
 
 function importModal() {
   openModal(`<div class="modal modal-wide">
-    ${modalHeader('匯入商品和庫存')}
-    <select id="imp-kind" data-segmented aria-label="來源"><option value="sheet" selected>舊的盤點表（CSV）</option><option value="ai">AI 匯入（任何資料）</option></select>
-    <div id="imp-sheet">
-      <p class="form-hint">一列一個商品、每個月底記總庫存的那種表（從 Google 試算表「檔案 → 下載 → CSV」）。會匯入：品牌、名稱、條碼、拍賣價／商城價、狀態、最後一個月的庫存（一批，地點之後再分）、使用期限；
-      每個月的數量寫進試算表「${esc(HISTORY_TAB.title)}」分頁，也拿來推估每月賣幾件、多久沒動。</p>
-      <label class="btn btn-outline btn-sm">${icon('upload')}選 CSV 檔…<input type="file" id="imp-file" accept=".csv,text/csv" hidden></label>
-    </div>
-    <div id="imp-ai" hidden>
-      <ol class="steps">
-        <li>按一個 AI：會複製提示詞並打開那個網站。貼上之後，接著給它你的資料（文字、表格、PDF、截圖）。
-          <div class="settings-actions">${AI_SITES.map((s) => `<a class="btn btn-outline btn-sm" data-action="imp-open-ai" data-site="${s.name}" href="${s.url}" target="_blank" rel="noopener noreferrer">${s.name}</a>`).join('')}
-            <button type="button" class="btn btn-outline btn-sm" data-action="imp-copy-prompt">${icon('copy')}只複製提示詞</button></div></li>
-        <li>把 AI 的回覆整段貼到下面。<textarea id="imp-text" class="mono" rows="6" placeholder='{"format": "${FORMAT}", ...}'></textarea></li>
-      </ol>
-      <button type="button" class="btn btn-outline btn-sm" id="imp-parse">預覽</button>
-    </div>
+    ${modalHeader('AI 匯入商品和庫存')}
+    <ol class="steps">
+      <li>按一個 AI：會複製提示詞並打開那個網站。貼上之後，接著給它你的資料（報價單、表格、PDF、截圖）。
+        <div class="settings-actions">${AI_SITES.map((x) => `<a class="btn btn-outline btn-sm" data-action="imp-open-ai" data-site="${x.name}" href="${x.url}" target="_blank" rel="noopener noreferrer">${x.name}</a>`).join('')}
+          <button type="button" class="btn btn-outline btn-sm" data-action="imp-copy-prompt">${icon('copy')}只複製提示詞</button></div></li>
+      <li>把 AI 的回覆整段貼到下面。<textarea id="imp-text" class="mono" rows="6" placeholder='{"format": "${FORMAT}", ...}'></textarea></li>
+    </ol>
+    <p class="form-hint">要整份搬家（例如換一份試算表）用「設定 → 匯出／匯入」。</p>
     <p class="form-error"></p>
     <div id="imp-preview"></div>
     <div class="form-actions"><span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">取消</button>
+      <button type="button" class="btn btn-outline" id="imp-parse">預覽</button>
       <button type="button" class="btn btn-primary" id="imp-commit" disabled>匯入</button>
     </div></div>`);
-  initSegmented(modal);
-  let parsed = null; // { plan, months, skipped }
+  let plan = null;
   const err = (m) => { $('.form-error', modal).textContent = m; };
-  const show = (p) => {
-    parsed = p;
+  $('#imp-parse').onclick = () => {
     err('');
-    const s = planSummary(p.plan, db.all('catalog'));
-    const sample = p.plan.slice(0, 12);
+    try { plan = planFromAI($('#imp-text').value); } catch (e) { plan = null; $('#imp-preview').innerHTML = ''; $('#imp-commit').disabled = true; err(e.message); return; }
+    const s = planSummary(plan, db.all('catalog'));
     $('#imp-preview').innerHTML = `<div class="import-summary">
-      <p><b>${s.total}</b> 個商品：新的 <b>${s.fresh}</b> 個${s.update ? `、已經有的 ${s.update} 個（只更新價格和狀態，不動庫存）` : ''}。</p>
-      <p>庫存 <b>${s.lots}</b> 批、共 <b>${fmt(s.units, 0)}</b> 件；有到期日的 ${s.withExpiry} 批${s.odd ? `；數量格寫了字的 ${s.odd} 批標「待查」` : ''}。</p>
-      <p class="text-muted">狀態：${Object.entries(s.statuses).map(([k, n]) => `${esc(k)} ${n}`).join('、')}</p>
-      ${p.skipped?.length ? `<p class="text-muted">沒有數量、沒匯入庫存的：${p.skipped.map(esc).join('；')}</p>` : ''}
-      ${p.months?.length ? `<label class="inline-check"><input type="checkbox" id="imp-history" checked> 每個月底的數量（${p.months.length} 個月）寫進試算表「${esc(HISTORY_TAB.title)}」分頁</label>` : ''}
-    </div>
-    <div class="table-wrap"><table><thead><tr><th>商品</th><th>狀態</th><th class="num">庫存</th><th>到期</th><th class="num">拍賣價</th></tr></thead><tbody>
-      ${sample.map((x) => `<tr><td>${esc(productLabel(x.product))}</td><td>${esc(x.product.status)}</td><td class="num">${fmt(x.lots.reduce((n, l) => n + l.qty, 0), 0)}</td><td>${esc(x.lots.map((l) => l.expiry).filter(Boolean).join('、'))}</td><td class="num">${money(x.product.price_auction)}</td></tr>`).join('')}
-      ${p.plan.length > sample.length ? `<tr><td colspan="5" class="text-muted">…還有 ${p.plan.length - sample.length} 個</td></tr>` : ''}
-    </tbody></table></div>`;
-    $('#imp-commit').disabled = !p.plan.length;
+      <p><b>${s.total}</b> 個商品：新的 <b>${s.fresh}</b> 個${s.update ? `、已經有的 ${s.update} 個（只更新價格和狀態，不動庫存）` : ''}。庫存 <b>${s.lots}</b> 批、共 <b>${fmt(s.units, 0)}</b> 件。</p></div>
+      <div class="table-wrap"><table><thead><tr><th>商品</th><th>狀態</th><th class="num">庫存</th><th>到期</th><th class="num">拍賣價</th></tr></thead><tbody>
+      ${plan.map((x) => `<tr><td>${esc(productLabel(x.product))}</td><td>${esc(x.product.status)}</td><td class="num">${fmt(x.lots.reduce((n, l) => n + l.qty, 0), 0)}</td><td>${esc(x.lots.map((l) => l.expiry).filter(Boolean).join('、'))}</td><td class="num">${money(x.product.price_auction)}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    $('#imp-commit').disabled = !plan.length;
     $('#imp-commit').textContent = `匯入 ${s.total} 個商品`;
   };
-  const fail = (e) => { parsed = null; $('#imp-preview').innerHTML = ''; $('#imp-commit').disabled = true; err(e.message); };
-  $('#imp-kind').onchange = (e) => { $('#imp-sheet').hidden = e.target.value !== 'sheet'; $('#imp-ai').hidden = e.target.value !== 'ai'; };
-  $('#imp-file').onchange = async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    try { show(planFromStockSheet(await f.text())); } catch (x) { fail(x); }
-  };
-  $('#imp-parse').onclick = () => { try { show({ plan: planFromAI($('#imp-text').value), months: [], skipped: [] }); } catch (x) { fail(x); } };
   $('#imp-commit').onclick = () => {
-    if (!parsed) return;
-    const n = commitImport(parsed, { history: $('#imp-history')?.checked });
+    if (!plan) return;
+    const n = commitImport(plan);
     closeModal();
     toast(`匯入 ${n.fresh} 個新商品、${n.lots} 批庫存${n.update ? `，更新 ${n.update} 個` : ''}`);
     app.render();
@@ -419,21 +430,17 @@ function importModal() {
 }
 
 /** 寫進資料庫：新的商品建立＋庫存批（記「匯入」異動）；匯入前就已經有的（品牌＋名稱＋規格一樣）只更新價格、狀態 */
-function commitImport({ plan, months }, { history = false } = {}) {
+function commitImport(plan) {
   const byKey = new Map(db.all('catalog').map((p) => [sameKey(p), p]));
   const items = [];
   let update = 0;
   for (const x of plan) {
     const old = byKey.get(sameKey(x.product));
-    const fields = Object.fromEntries(Object.entries({ ...x.product, monthly_out: x.monthlyOut }).filter(([, v]) => v != null && v !== ''));
-    if (old) { db.update('catalog', old.id, { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall, status: fields.status ?? old.status, monthly_out: fields.monthly_out ?? old.monthly_out }); update++; continue; }
-    const product = db.insert('catalog', fields); // 同一份檔案裡重複的不合併：可能是不同的東西，庫存不能丟
-    items.push({ product, lots: x.lots, movedAt: x.movedAt });
+    const fields = Object.fromEntries(Object.entries(x.product).filter(([, v]) => v != null && v !== ''));
+    if (old) { db.update('catalog', old.id, { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall, status: fields.status ?? old.status }); update++; continue; }
+    items.push({ product: db.insert('catalog', fields), lots: x.lots }); // 同一份裡重複的不合併：可能是不同的東西，庫存不能丟
   }
   const lots = stock.importLots(items, { reason: '匯入', defaultCondition: listOf('condition')[0] });
-  if (history && months?.length) {
-    logs.queue(HISTORY_TAB, [['品牌', '名稱', '條碼', ...months], ...plan.map((x) => [x.product.brand, x.product.name, x.product.barcode, ...x.history.map((v) => v ?? '')])]);
-  }
   return { fresh: items.length, update, lots };
 }
 
@@ -458,6 +465,7 @@ export const ACTIONS = {
   'lot-edit': (el) => lotEditModal(Number(el.dataset.id)),
   'edit-list': (el) => editList(el.dataset.list),
   'import-products': () => importModal(),
+  'photo-delete': (el) => { db.remove('photos', Number(el.dataset.id)); app.render(); },
   'imp-open-ai': (el) => { openAI(el, IMPORT_PROMPT).then(() => toast(`已複製提示詞，到 ${el.dataset.site} 貼上`, 'info')).catch(() => {}); },
   'imp-copy-prompt': () => navigator.clipboard.writeText(IMPORT_PROMPT).then(() => toast('已複製提示詞'), () => toast('無法複製，請手動選取', 'error')),
 };

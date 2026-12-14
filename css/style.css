@@ -882,3 +882,17 @@ details.guide .pick-list { margin-top: 8px; }
 .import-summary { margin: 12px 0; display: flex; flex-direction: column; gap: 4px; }
 #imp-kind + .seg-chips, #imp-sheet, #imp-ai { margin-bottom: 10px; }
 .pf-more-rows { width: 100%; margin-top: 6px; }
+
+/* 商品照片 */
+.product-row.has-photo { grid-template-columns: 48px 1fr auto auto; }
+.product-thumb { width: 48px; height: 48px; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.photo-grid figure { position: relative; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-input); border: 1px solid var(--border-color); }
+.photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer;
+  display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); color: #fff; }
+.photo-x svg { width: 14px; height: 14px; }
+@media (max-width: 599px) {
+  .product-row.has-photo { grid-template-columns: 48px 1fr auto; }
+  .product-row.has-photo .product-locs { grid-column: 2 / -1; }
+}

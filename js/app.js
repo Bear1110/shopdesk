@@ -14,6 +14,7 @@ import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, conf
 import { watchForUpdate } from './update.js';
 import * as productsPage from './products-page.js';
 import { stockByProduct, shopeeIndex } from './inventory.js';
+import * as photos from './photos.js';
 import { installCard, install, onInstallChange } from './install.js';
 
 const page = $('#page');
@@ -40,7 +41,7 @@ function model() {
     box, parsed, today, lines, marks, batch,
     // 揀貨單用（用到才算）：batch 這批的、next 下一批（沒有進行中的批次時就是全部還要揀的）、missing 這批但不在清單上的
     get split() { return (split ??= batchSplit(lines, marks, batch?.orders ?? new Set())); },
-    products: shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today)), // 揀貨單用：蝦皮商品鍵 → { location, note }
+    products: shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), photos.firsts()), // 揀貨單用：蝦皮商品鍵 → { location, note, image }
   };
 }
 

@@ -44,6 +44,12 @@ export const SCHEMA = {
       condition: 'text', note: 'text', moved_at: 'text', created_at: 'text' },
     defaults: { condition: '正常' },
   },
+  // 商品照片（js/photos.js）：一張一列，data 是壓縮過的 JPEG（data:image/jpeg;base64,…，一格放得下：40KB 以內）。一個商品最多 10 張
+  photos: {
+    synced: true, sheetId: 8,
+    columns: { id: 'int', product_id: 'int', data: 'text', created_at: 'text' },
+    defaults: {},
+  },
   // 要接在試算表紀錄分頁（揀貨紀錄、庫存異動）最下面、還沒寫上去的列（js/logs.js）。會同步：哪台裝置都能送出去
   pending_log: {
     synced: true, sheetId: 6,

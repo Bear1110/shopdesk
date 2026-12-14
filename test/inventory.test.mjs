@@ -108,3 +108,25 @@ test('排隊的紀錄很多時切成好幾筆，一筆一格放得下（試算�
   assert.equal(sent.length, 600);
   assert.equal(sent[599][1], '商品 599');
 });
+
+test('庫存分段篩選照大小排；先到期排序不算已經過期的；蝦皮選項ID 欄位跟其他鍵分開存', async () => {
+  const { qtyBucket, SORTS, optionIds, withOptionIds } = await import('../js/inventory.js');
+  assert.deepEqual([0, 5, 10, 120, 500].map(qtyBucket), ['沒庫存', '1–9', '10–49', '50–199', '200 以上']);
+  const st = stockByProduct(LOTS, T);
+  const g = filterGroups(P, st, {}, T).find((x) => x.key === 'qty');
+  assert.deepEqual(g.options.map((o) => o.value), ['沒庫存', '10–49']); // 照大小、不照數量
+  assert.equal(stockOf(st, 1).nextExpiry, '2027-01-31'); // 2026-10 那批過期了，不算
+  const rows = [{ p: P[0], s: stockOf(st, 1) }, { p: { id: 3 }, s: { nextExpiry: '2026-12-31' } }];
+  assert.deepEqual(rows.sort(SORTS.expiry.cmp).map((r) => r.p.id), [3, 1]);
+  const p = { shopee: 'opt:9,sku:CS-1,杯子｜白' };
+  assert.deepEqual(optionIds(p), ['9']);
+  assert.equal(withOptionIds(p, '9, 206911746946、 abc'), 'sku:CS-1,杯子｜白,opt:9,opt:206911746946');
+});
+
+test('刪掉商品：批、照片一起刪，有庫存的記一列', () => {
+  db._reset({ catalog: [P[0]], photos: [{ id: 1, product_id: 1, data: 'data:image/jpeg;base64,AA' }] });
+  const p = db.get('catalog', 1);
+  stock.addLot(p, { location: 'A', qty: 3 });
+  stock.removeProduct(p);
+  assert.deepEqual([db.count('catalog'), db.count('lots'), db.count('photos')], [0, 0, 0]);
+});

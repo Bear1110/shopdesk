@@ -99,5 +99,6 @@ export function removeProduct(product, { note = '' } = {}) {
     if (l.qty) log(product, l, -l.qty, 0, '刪除商品', note);
     db.remove('lots', l.id);
   }
-  db.remove('products', product.id);
+  db.removeWhere('photos', (x) => x.product_id === product.id);
+  db.remove('catalog', product.id);
 }

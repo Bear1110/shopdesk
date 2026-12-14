@@ -50,13 +50,14 @@ export function expiryStatus(expiry, today, warnDays = 90) {
 }
 
 /**
- * 每個商品的庫存摘要：{ 商品id: { qty, value, lots: [排好的批], locations: Set, conditions: Set, expiry: 最近的到期日, expiryStatus, movedAt } }。
+ * 每個商品的庫存摘要：{ 商品id: { qty, value, lots: [排好的批], locations: Set, conditions: Set, expiry: 最近的到期日（含已過期）,
+ *   nextExpiry: 還沒過期的裡面最早的, expiryStatus, movedAt } }。
  * lots 照到期日（早的在前、沒寫的最後）、再照地點排：先到期的先賣。value＝進價×數量（沒填進價的不算）
  */
 export function stockByProduct(lots, today = '') {
   const out = new Map();
   for (const l of lots) {
-    const s = out.get(l.product_id) ?? { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', movedAt: '' };
+    const s = out.get(l.product_id) ?? { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', nextExpiry: '', movedAt: '' };
     s.qty += l.qty;
     s.value += (l.cost || 0) * l.qty;
     s.lots.push(l);
@@ -64,6 +65,7 @@ export function stockByProduct(lots, today = '') {
     if (l.condition) s.conditions.add(l.condition);
     const d = expiryDate(l.expiry);
     if (d && l.qty > 0 && (!s.expiry || d < s.expiry)) s.expiry = d;
+    if (d && l.qty > 0 && d >= today && (!s.nextExpiry || d < s.nextExpiry)) s.nextExpiry = d; // 還沒過期的裡面最早的
     if (l.moved_at > s.movedAt) s.movedAt = l.moved_at;
     out.set(l.product_id, s);
   }
@@ -74,7 +76,7 @@ export function stockByProduct(lots, today = '') {
   return out;
 }
 
-const EMPTY = { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', expiryStatus: '', movedAt: '' };
+const EMPTY = { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', nextExpiry: '', expiryStatus: '', movedAt: '' };
 export const stockOf = (stock, id) => stock.get(id) ?? EMPTY;
 
 /** 多久沒動算「呆滯」：最後一次數量減少（或建立）超過這麼多天、而且還有庫存 */
@@ -84,6 +86,10 @@ export function isStale(s, today) {
   const last = String(s.movedAt || '').slice(0, 10);
   return !last || (Date.parse(today) - Date.parse(last)) / 86400000 > STALE_DAYS;
 }
+
+/** 庫存數量分段（篩選用）：照這個順序顯示 */
+export const QTY_BUCKETS = [['沒庫存', 0, 0], ['1–9', 1, 9], ['10–49', 10, 49], ['50–199', 50, 199], ['200 以上', 200, Infinity]];
+export const qtyBucket = (q) => (QTY_BUCKETS.find(([, lo, hi]) => q >= lo && q <= hi) ?? QTY_BUCKETS[0])[0];
 
 /** 推估還能賣幾天：庫存 ÷ 每月賣幾件（monthly_out，匯入舊表時推估）。沒有推估值回傳 null */
 export function daysLeft(p, s) {
@@ -99,9 +105,10 @@ export const LOW_DAYS = 30;
 export const FILTER_GROUPS = [
   { key: 'status', label: '狀態', values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
   { key: 'alert', label: '提醒', values: (p, s, today) => [
-    s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期', !s.qty && '沒庫存',
+    s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期',
     isStale(s, today) && `${STALE_DAYS} 天沒動`, daysLeft(p, s) != null && s.qty > 0 && daysLeft(p, s) <= LOW_DAYS && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',
   ].filter(Boolean) },
+  { key: 'qty', label: '庫存', values: (p, s) => [qtyBucket(s.qty)] },
   { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },
   { key: 'location', label: '地點', values: (p, s) => [...s.locations] },
   { key: 'condition', label: '狀況', values: (p, s) => [...s.conditions] },
@@ -128,8 +135,9 @@ export function filterGroups(products, stock, filters, today, query = '') {
       if (!matchesFilters(p, s, others, today, query)) continue;
       for (const v of new Set(g.values(p, s, today))) counts.set(v, (counts.get(v) ?? 0) + 1);
     }
+    const order = g.key === 'qty' ? (v) => QTY_BUCKETS.findIndex(([name]) => name === v) : null; // 庫存分段照大小排
     const options = [...counts].map(([value, count]) => ({ value, label: value, count }))
-      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'zh-Hant'));
+      .sort((a, b) => (order ? order(a.value) - order(b.value) : b.count - a.count || a.value.localeCompare(b.value, 'zh-Hant')));
     if (filters[g.key] && !counts.has(filters[g.key])) options.unshift({ value: filters[g.key], label: filters[g.key], count: 0 });
     return { key: g.key, label: g.label, options };
   }).filter((g) => g.options.length);
@@ -139,20 +147,21 @@ export function filterGroups(products, stock, filters, today, query = '') {
 export const SORTS = {
   name: { label: '名稱', cmp: (a, b) => productLabel(a.p).localeCompare(productLabel(b.p), 'zh-Hant') },
   qty: { label: '庫存多', cmp: (a, b) => b.s.qty - a.s.qty },
-  expiry: { label: '先到期', cmp: (a, b) => (a.s.expiry || '9999').localeCompare(b.s.expiry || '9999') },
-  value: { label: '壓的錢多', cmp: (a, b) => b.s.value - a.s.value },
+  // 已經過期的不算（要看過期的用「提醒 → 有過期的」篩選）
+  expiry: { label: '先到期', cmp: (a, b) => (a.s.nextExpiry || '9999').localeCompare(b.s.nextExpiry || '9999') },
+  value: { label: '庫存成本高', cmp: (a, b) => b.s.value - a.s.value }, // 進價×數量：哪些商品壓了最多錢
 };
 
 /**
- * 揀貨單用：蝦皮商品鍵 → { location, note }。地點取正常狀況、最早到期的那一批（先到期先出），有好幾個地點就列前兩個
+ * 揀貨單用：蝦皮商品鍵 → { location, note, image }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }）。地點取正常狀況、最早到期的那一批（先到期先出），有好幾個地點就列前兩個
  */
-export function shopeeIndex(products, stock) {
+export function shopeeIndex(products, stock, photos = {}) {
   const out = {};
   for (const p of products) {
     const s = stockOf(stock, p.id);
     const good = s.lots.filter((l) => l.qty > 0 && (!l.condition || l.condition === '正常'));
     const locs = [...new Set(good.map((l) => l.location).filter(Boolean))];
-    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', productId: p.id };
+    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', productId: p.id, image: photos[p.id] || p.image || '' };
     for (const k of shopeeOf(p)) out[k] = info;
   }
   return out;
@@ -161,4 +170,12 @@ export function shopeeIndex(products, stock) {
 /** 異動紀錄的一列（照 STOCK_LOG_TAB.header）：時間、商品、品牌、規格、地點、到期日、狀況、變動、變動後、原因、備註、誰 */
 export function stockLogRow({ time, product, lot, delta, after, reason, note = '', who = '' }) {
   return [time, product.name, product.brand ?? '', product.spec ?? '', lot.location ?? '', lot.expiry ?? '', lot.condition ?? '', delta, after, reason, note, who];
+}
+
+/** 表單上的「蝦皮選項ID」：商品對到的 opt:<ID> 鍵（其他鍵，例如貨號、名稱｜規格，表單不顯示、保留） */
+export const optionIds = (p) => shopeeOf(p).filter((k) => k.startsWith('opt:')).map((k) => k.slice(4));
+/** 存回去：表單填的 ID ＋ 原本的其他鍵 */
+export function withOptionIds(p, text) {
+  const ids = parseList(text).map((x) => x.replace(/\D/g, '')).filter(Boolean);
+  return [...shopeeOf(p).filter((k) => !k.startsWith('opt:')), ...ids.map((x) => `opt:${x}`)].join(',');
 }

@@ -53,15 +53,18 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 - 狀況、異動原因、商品狀態、地點、標籤都是可以自己加的清單（settings `list.<名稱>`，預設在 `inventory.LIST_DEFAULTS`）：不要把選項寫死在畫面裡。
 - 篩選（`FILTER_GROUPS`）：每組選一個、組跟組是「而且」；數字是「這組改選這個」會剩幾個。要加新的篩選就加一組。
 - 蝦皮商品鍵（`orders.itemKey`）記在商品的 `shopee`（逗號分隔）。揀貨單的儲位：對到的商品、正常狀況、最早到期那批的地點（`shopeeIndex`）。
-- 匯入（`js/stock-import.js`，純函式有測試）：舊盤點表 CSV（專用轉換：最後一個月＝庫存、使用期＝到期日、「目前沒賣」有庫存算暫停、
-  數字後面寫了字的標「待查」）和 AI 匯入（`IMPORT_PROMPT`）都變成同一種匯入計畫；寫進資料庫走 `stock.importLots`（整批只排一次「匯入」異動）。
-  每月數量寫「盤點歷史」分頁（`HISTORY_TAB` 905）；`catalog.monthly_out` 是推估每月賣幾件（最近 6 個月減少量平均），算「快賣完」（`daysLeft`）。
-  使用者的真實盤點表只放 `REALDATA/`，測試只用假資料。
+- 匯入只剩 AI 匯入（`js/stock-import.js` 的 `IMPORT_PROMPT`／`planFromAI`，純函式有測試）；寫進資料庫走 `stock.importLots`（整批只排一次「匯入」異動）。
+  舊盤點表 CSV 的專用轉換用過一次就拿掉了（`HISTORY_TAB` 905 分頁留著）；整份搬家用設定頁的匯出／匯入 JSON。
+  `catalog.monthly_out`（推估每月賣幾件）是當時匯入算的，算「快賣完」（`daysLeft`）。
+- 商品照片（`js/photos.js`）：`photos` 表（sheetId 8）一張一列，canvas 壓成 JPEG、一張 ≤ 38000 字（試算表一格 5 萬字），一個商品最多 10 張。
+  揀貨單、商品列表用第一張；沒有的話用蝦皮的商品圖（`catalog.image`，從蝦皮商品建立時帶的）。
+- 商品表單的「蝦皮選項ID」：存成 `shopee` 裡的 `opt:<ID>`（`optionIds`／`withOptionIds`），其他鍵（貨號、名稱｜規格）保留。
+- 篩選有「庫存」分段（`QTY_BUCKETS`）；「先到期」排序用 `nextExpiry`（不算已經過期的），要看過期的用「提醒 → 有過期的」。
 - 待做：包好時自動扣庫存（要先把蝦皮商品對好）；monthly_out 之後改用「庫存異動」裡的出貨算。
 
 ## SCHEMA 的 sheetId
 
-settings 1、marks 2、lots 5、pending_log 6、catalog 7；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：待出貨 900、訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904。只能新增、不能改號或重用。
+settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：待出貨 900、訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904。只能新增、不能改號或重用。
 
 ## 一定要遵守
 

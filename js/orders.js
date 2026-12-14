@@ -280,6 +280,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   return [...groups.values()].map((g) => ({
     ...g,
     orders: g.orders.size,
+    image: products[g.key]?.image || g.image,
     location: products[g.key]?.location ?? '',
     productNote: products[g.key]?.note ?? '',
     picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),
