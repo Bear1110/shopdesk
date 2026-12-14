@@ -68,9 +68,21 @@ function scheduleRow() {
     <div><b>AI agent 什麼時候撈</b><p class="form-hint">每天這些時間（台灣時間）。網站照上次複製給 AI agent 的時間，提醒哪一次還沒進來（過了一小時還沒撈到）。</p>
       <div class="filter-chips">${times.map((t) => `<span class="filter-chip">${esc(t)}${times.length > 1
         ? ` <button type="button" class="chip-x" data-action="time-remove" data-time="${esc(t)}" aria-label="拿掉 ${esc(t)}">${icon('x')}</button>` : ''}</span>`).join('')}</div>
-      ${changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : ''}</div>
-    <div class="header-actions"><input type="time" id="time-new" class="input-sm" value="15:00" aria-label="要加的時間">
-      <button type="button" class="btn btn-outline btn-sm" data-action="time-add">${icon('plus')}加</button></div>
+      ${changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : ''}
+      ${clockFace(times)}
+      <details class="clock-custom"><summary>自訂時間（不是整點，例如 21:30）</summary>
+        <div class="header-actions"><input type="time" id="time-new" class="input-sm" value="21:30" aria-label="要加的時間">
+          <button type="button" class="btn btn-outline btn-sm" data-action="time-add">${icon('plus')}加</button></div>
+      </details></div>
+  </div>`;
+}
+
+/** 24 小時的鐘面：點一個鐘點就排那個整點、再點一下拿掉（那個小時的時間都拿掉）。位置在 css 的 .clock-face（不用 inline style） */
+function clockFace(times) {
+  const hours = new Set(times.map((t) => Number(t.slice(0, 2))));
+  return `<div class="clock-face" role="group" aria-label="每天幾點撈：點一下排、再點一下拿掉">
+    ${Array.from({ length: 24 }, (_, h) => `<button type="button" class="clock-h${hours.has(h) ? ' on' : ''}${h % 6 ? '' : ' major'}" data-action="clock-hour" data-hour="${h}" aria-pressed="${hours.has(h)}" aria-label="${h} 點">${h}</button>`).join('')}
+    <div class="clock-center"><b>${times.length}</b><small>次／每天</small></div>
   </div>`;
 }
 const saveTimes = (times) => { db.setSetting('agent.times', times.join(',')); render(); };
@@ -289,6 +301,14 @@ export const ACTIONS = {
     saveTimes(parseTimes([...agentTimes(), ...t].join(',')));
   },
   'time-remove': (el) => saveTimes(agentTimes().filter((t) => t !== el.dataset.time)),
+  'clock-hour': (el) => {
+    const hh = String(el.dataset.hour).padStart(2, '0');
+    const times = agentTimes();
+    const inHour = times.filter((t) => t.startsWith(`${hh}:`));
+    if (!inHour.length) return saveTimes(parseTimes([...times, `${hh}:00`].join(',')));
+    if (inHour.length === times.length) return toast('至少要留一個時間', 'info');
+    saveTimes(times.filter((t) => !inHour.includes(t)));
+  },
   export: () => downloadFile(`${APP_ID}-backup-${db.today()}.json`, JSON.stringify(db.exportAll(), null, 1)),
   'clear-local': () => clearLocal(),
   'wipe-all': () => wipeAll(),
