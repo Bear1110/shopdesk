@@ -182,6 +182,7 @@ await check('猜對應：點了就對上（記下選項ID 和名稱｜規格）'
 
 // 設定：撈取時間
 await go('#settings');
+await check('設定：撈取時間平常收起來（只寫每天幾點），按「編輯」才展開', !(await js(`!!document.querySelector('.hour-grid')`)) && await click('[data-action=time-edit]') && await js(`!!document.querySelector('.hour-grid')`));
 await js(`document.querySelector('#time-new').value = '15:00'`);
 await click('[data-action=time-add]');
 await check('設定：加 15:00，指令跟著寫「每天 09:00、15:00」', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00')`));
@@ -189,6 +190,8 @@ await click('.hour-chip[data-hour="18"]');
 await check('設定：點 18 就排 18:00、那一格變成選中', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00、18:00')`) && await js(`document.querySelector('.hour-chip[data-hour="18"]').classList.contains('on')`));
 await click('.hour-chip[data-hour="18"]');
 await check('設定：再點一下 18 點就拿掉', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00 ')`));
+await click('[data-action=time-edit]');
+await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(await js(`!!document.querySelector('.hour-grid')`)) && await js(`[...document.querySelectorAll('.settings-row')].some((r) => r.textContent.includes('每天 09:00、15:00（台灣時間）'))`));
 
 // 每一頁：電腦、手機都沒有左右捲動
 for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {

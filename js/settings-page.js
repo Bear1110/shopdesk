@@ -60,21 +60,30 @@ function sourceCard() {
  * 「AI agent 什麼時候撈」：每天的時間（台灣時間），可以加、可以拿掉（至少留一個）。存在 settings agent.times（會同步）。
  * 指令跟著寫；網站照這個提醒哪一次還沒進來。改了之後、還沒重新複製指令的話標出來（agent.copiedTimes 記上次複製時的）
  */
+let editingTimes = false; // 「AI agent 什麼時候撈」展開編輯中（點格子會重畫，要記著才不會一點就收起來）
+
 function scheduleRow() {
   const times = agentTimes();
   const copied = db.getSetting('agent.copiedTimes');
   const changed = copied && copied !== times.join(',');
   const odd = times.filter((t) => !t.endsWith(':00')); // 不是整點的（格子上看不出分鐘）另外列出來
+  const warn = changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : '';
+  if (!editingTimes) {
+    return `<div class="settings-row">
+      <div><b>AI agent 什麼時候撈</b><p class="form-hint">每天 <b>${esc(times.join('、'))}</b>（台灣時間）。過了一小時還沒撈到，揀貨和訂單頁會提醒。</p>${warn}</div>
+      <button type="button" class="btn btn-outline btn-sm" data-action="time-edit">${icon('pencil')}編輯</button>
+    </div>`;
+  }
   return `<div class="settings-row">
-    <div><b>AI agent 什麼時候撈</b><p class="form-hint">每天這些時間（台灣時間）。網站照上次複製給 AI agent 的時間，提醒哪一次還沒進來（過了一小時還沒撈到）。</p>
+    <div><b>AI agent 什麼時候撈</b><p class="form-hint">點一下排那個整點，再點一下拿掉（台灣時間）。網站照上次複製給 AI agent 的時間提醒哪一次還沒進來。</p>
       ${clockFace(times)}
-      ${changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : ''}
       ${odd.length ? `<div class="filter-chips">${odd.map((t) => `<span class="filter-chip">${esc(t)}${times.length > 1
         ? ` <button type="button" class="chip-x" data-action="time-remove" data-time="${esc(t)}" aria-label="拿掉 ${esc(t)}">${icon('x')}</button>` : ''}</span>`).join('')}</div>` : ''}
       <details class="clock-custom"><summary>自訂時間（不是整點，例如 21:30）</summary>
         <div class="header-actions"><input type="time" id="time-new" class="input-sm" value="21:30" aria-label="要加的時間">
           <button type="button" class="btn btn-outline btn-sm" data-action="time-add">${icon('plus')}加</button></div>
-      </details></div>
+      </details>${warn}</div>
+    <button type="button" class="btn btn-primary btn-sm" data-action="time-edit">完成</button>
   </div>`;
 }
 
@@ -304,6 +313,7 @@ export const ACTIONS = {
     saveTimes(parseTimes([...agentTimes(), ...t].join(',')));
   },
   'time-remove': (el) => saveTimes(agentTimes().filter((t) => t !== el.dataset.time)),
+  'time-edit': () => { editingTimes = !editingTimes; render(); },
   'clock-hour': (el) => {
     const hh = String(el.dataset.hour).padStart(2, '0');
     const times = agentTimes();
