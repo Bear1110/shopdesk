@@ -8,7 +8,7 @@ import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
-import { pickList, keyLabel, pickSub } from './orders.js';
+import { pickList, keyLabel, pickSub, productSales } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
@@ -208,7 +208,6 @@ export function renderProduct(page, id) {
   const chips = [...onList, ...shopee.filter((k) => !covered.has(k)).map((k) => ({ label: keyLabel(k) || k.replace('｜', ' · '), keys: [k] }))];
   const dl = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
   const info = [ // 有填的才列，全部空白就不畫（不然標題下面空一大塊）
-    dl('推估銷量', p.monthly_out ? `每月約 ${fmt(p.monthly_out, 0)} 件${daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天${daysLeft(p, s) <= LOW_DAYS ? ' <span class="tag tag-warn">快賣完</span>' : ''}` : ''}` : ''),
     dl('條碼', esc(p.barcode)), dl('標籤', tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join(' ')),
     dl('備註', esc(p.note).replace(/\n/g, '<br>')),
   ].join('');
@@ -220,24 +219,48 @@ export function renderProduct(page, id) {
         <div class="header-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-product" data-id="${p.id}">${icon('pencil')}編輯</button></div>
       </div>
       ${priceCard(p)}
-      ${info ? `<dl class="info-grid">${info}</dl>` : ''}
-      <div class="settings-row">
-        <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
-          <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join('\n'))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
-        <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
-      </div>
+      ${salesCard(p, s)}
     </section>
-    ${photoCard(p)}
     <section class="card">
       <div class="card-header">
         <h3>${icon('box')}庫存<small class="card-meta">${fmt(s.qty, 0)} 件 · ${s.lots.length} 批${worthText(p, s)}</small></h3>
         <div class="header-actions"><button type="button" class="btn btn-primary btn-sm" data-action="add-lot" data-id="${p.id}">${icon('plus')}進貨</button></div>
       </div>
-      <p class="form-hint card-hint">先到期的排前面，先賣。改數量要選原因，會記到試算表「庫存異動」。</p>
+      ${guide('怎麼用', '先到期的排前面，先賣。改數量要選原因，會記到試算表「庫存異動」。')}
       ${s.lots.length ? `<div class="lot-list">${s.lots.map((l) => lotRow(l, today, normal)).join('')}</div>` : '<div class="empty-state">沒有庫存。按「進貨」加一批。</div>'}
-    </section>`;
+    </section>
+    <section class="card">
+      <div class="settings-row">
+        <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
+          <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join('\n'))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
+        <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
+      </div>
+      ${info ? `<dl class="info-grid">${info}</dl>` : ''}
+    </section>
+    ${photoCard(p)}`;
   const file = $('#photo-file');
   if (file) file.onchange = () => addPhotos(file);
+}
+
+/**
+ * 最近賣了多少（訂單紀錄算的，js/orders.js 的 productSales）＋照這個速度還能賣幾天。
+ * 舊的「推估銷量」（匯入盤點表時算的 monthly_out）還有的話一起列，對照用
+ */
+function salesCard(p, s) {
+  const today = db.today();
+  const x = productSales(app.model().orders, p.id, { today, days: 30 });
+  const left = x.recent ? Math.round(s.qty / (x.recent / 30)) : null;
+  const old = p.monthly_out ? `<p class="form-hint">以前盤點表推估：每月約 ${fmt(p.monthly_out, 0)} 件${daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天` : ''}。</p>` : '';
+  if (!x.total && !old) return '';
+  return `<div class="sales-box">
+    <div class="price-big">
+      <div><span>近 30 天賣了</span><b>${fmt(x.recent, 0)} 件</b></div>
+      <div><span>訂單</span><b>${x.recentOrders} 筆</b></div>
+      ${left != null ? `<div><span>照這個速度還能賣</span><b>${left} 天</b>${left <= LOW_DAYS ? '<span class="tag tag-warn">快賣完</span>' : ''}</div>` : ''}
+    </div>
+    <p class="form-hint">從訂單紀錄算的（取消的不算）${x.since ? `：讀到 ${esc(x.since)} 以後的訂單，一共 ${fmt(x.total, 0)} 件、${x.totalOrders} 筆` : ''}。</p>
+    ${old}
+  </div>`;
 }
 
 /** 「· 壓了 $X」：全部有成本就是成本；有用售價估的標出來 */
@@ -257,7 +280,7 @@ function photoCard(p) {
       <div class="header-actions">${full ? '' : `<label class="btn btn-outline btn-sm">${icon('plus')}加照片<input type="file" id="photo-file" data-id="${p.id}" accept="image/*" multiple hidden></label>`}</div>
     </div>
     ${list.length ? `<div class="photo-grid">${list.map((x) => `<figure><img src="${esc(x.data)}" alt=""><button type="button" class="photo-x" data-action="photo-delete" data-id="${x.id}" aria-label="刪除這張" title="刪除這張">${icon('x')}</button></figure>`).join('')}</div>`
-      : `<p class="form-hint card-hint">還沒有照片。${p.image ? '揀貨單現在用蝦皮的商品圖；' : ''}加了照片，揀貨單和商品列表就用你的照片（第一張）。照片會壓小存進試算表。</p>`}
+      : `<p class="form-hint">還沒有照片。${p.image ? '揀貨單現在用蝦皮的商品圖；' : ''}加了照片，揀貨單和商品列表就用你的照片（第一張）。</p>`}
   </section>`;
 }
 

@@ -402,3 +402,14 @@ test('pickGroups：照地點分段（照原本順序），沒地點的分「沒�
   const row = (qty) => pickList([{ order_no: 'A', product: 'x', option_id: '1', qty: 3 }], { products: shopeeIndex([{ id: 1, name: 'x', shopee: 'opt:1' }], lots(qty), { normal: '正常' }) })[0];
   assert.deepEqual([row(1).lowStock, row(3).lowStock, row(0).lowStock], [true, false, false]); // 0 件的在「沒有庫存」那段，不另外標
 });
+
+test('productSales：最近 30 天賣了幾件（取消的不算；日期用下單時間，沒有用撈取時間）', async () => {
+  const { productSales } = await import('../js/orders.js');
+  const o = (order_no, state, items) => ({ order_no, state, items });
+  const orders = [
+    o('A', 'open', [{ productId: 1, qty: 2, ordered_at: '2026-12-10 10:00' }, { productId: 2, qty: 5 }]),
+    o('B', 'shipped', [{ productId: 1, qty: 1, fetched_at: '2026-10-01 09:00' }]), // 30 天以前
+    o('C', 'cancelled', [{ productId: 1, qty: 9, ordered_at: '2026-12-12' }]),
+  ];
+  assert.deepEqual(productSales(orders, 1, { today: '2026-12-15' }), { recent: 2, recentOrders: 1, total: 3, totalOrders: 2, since: '2026-10-01' });
+});

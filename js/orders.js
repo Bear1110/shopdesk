@@ -477,6 +477,28 @@ export function applyFilter(orders, id) {
 }
 
 /** 數字摘要：幾筆訂單、幾種商品、幾件、揀好幾種、包好幾筆 */
+/**
+ * 一個商品最近賣了多少：從訂單總覽（allOrders，要給 products，商品才有 productId）算，取消的不算。
+ * 日期用下單時間，沒有的話用撈取時間（清單上的是最新一次撈到的那天，只是大概）。回傳 { recent: 最近 days 天的件數, recentOrders, total: 讀到的訂單裡全部的件數,
+ * totalOrders, since: 讀到的最早一天（訂單紀錄只讀最後一段，約兩個月）}
+ */
+export function productSales(orders, productId, { today, days = 30 } = {}) {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+  const out = { recent: 0, recentOrders: 0, total: 0, totalOrders: 0, since: '' };
+  for (const o of orders) {
+    if (o.state === 'cancelled') continue;
+    const items = o.items.filter((i) => i.productId === productId);
+    if (!items.length) continue;
+    const units = unitsOf(items);
+    const day = items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
+    out.total += units;
+    out.totalOrders++;
+    if (day && (!out.since || day < out.since)) out.since = day;
+    if (day >= from) { out.recent += units; out.recentOrders++; }
+  }
+  return out;
+}
+
 /** 件數加總（揀貨單的列、分段） */
 export const unitsOf = (picks) => picks.reduce((n, p) => n + p.qty, 0);
 

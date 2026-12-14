@@ -192,6 +192,7 @@ await go('#product=1');
 await click('[data-action=edit-price]');
 await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '349'; f.requestSubmit(); })()`);
 await sleep(400);
+await check('商品詳細：近 30 天賣了幾件（Fairy：A1 2 件＋B1 1 件）', await js(`document.querySelector('.sales-box')?.textContent.replace(/\\s+/g, ' ').includes('近 30 天賣了3 件')`), await js(`document.querySelector('.sales-box')?.textContent`));
 await check('改價格：存了以後「價格紀錄」有一筆 $299 → $349', await js(`document.querySelector('.price-history')?.textContent.replace(/\\s+/g, ' ').includes('$299 → $349')`), await js(`document.querySelector('.price-history')?.textContent`));
 
 // 包好了扣庫存、復原
