@@ -52,6 +52,13 @@ export const SCHEMA = {
     columns: { id: 'int', product_id: 'int', data: 'text', created_at: 'text' },
     defaults: {},
   },
+  // 價格紀錄（js/catalog.js 存商品時記）：哪個商品、哪個價格（inventory.PRICE_FIELDS）、從多少改成多少、什麼時候（台灣時間）、誰。
+  // 會同步：商品頁要看得到歷史（「庫存異動」那種只往試算表接、網站不讀的分頁看不到）。刪商品時一起刪
+  prices: {
+    synced: true, sheetId: 9,
+    columns: { id: 'int', product_id: 'int', field: 'text', old: 'real', new: 'real', at: 'text', who: 'text' },
+    defaults: {},
+  },
   // 要接在試算表紀錄分頁（揀貨紀錄、庫存異動）最下面、還沒寫上去的列（js/logs.js）。會同步：哪台裝置都能送出去
   pending_log: {
     synced: true, sheetId: 6,

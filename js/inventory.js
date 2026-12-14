@@ -35,6 +35,18 @@ export const joinKeys = (keys) => [...new Set(keys)].join('\n');
 /** 商品顯示名稱：品牌 名稱 規格 */
 export const productLabel = (p) => [p.brand, p.name, p.spec].filter(Boolean).join(' ');
 
+/** 要記歷史的價格欄位（db 的 prices 表）→ 畫面上的名稱 */
+export const PRICE_FIELDS = { price_auction: '拍賣價', price_mall: '商城價', cost: '預設成本' };
+const priceNum = (v) => (Number(v) || null); // 空白、0、不是數字都當沒填（db 的 real 欄位存空白會變 0，畫面上 0 也是不顯示）
+/**
+ * 存商品時哪些價格變了：[{ field, old, new }]（沒填是 null；存進 db 會變 0）。next 裡沒有的欄位不算（沒改到）。
+ * 新商品 old 傳 {}：有填價格的記一筆「從空白改成 X」，以後看得出一開始賣多少
+ */
+export function priceChanges(old, next) {
+  return Object.keys(PRICE_FIELDS).filter((f) => f in next && priceNum(old[f]) !== priceNum(next[f]))
+    .map((f) => ({ field: f, old: priceNum(old[f]), new: priceNum(next[f]) }));
+}
+
 /** 批的地點（沒寫的顯示成「（沒寫地點）」） */
 export const lotPlace = (l) => l.location || '（沒寫地點）';
 

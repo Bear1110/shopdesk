@@ -1,11 +1,12 @@
-// 商品（catalog 表）的寫入都走這裡：存商品、對／拿掉蝦皮商品、AI 匯入。規則（一個蝦皮選項只能對到一個商品）在這裡檢查，
+// 商品（catalog 表）的寫入都走這裡：存商品（價格有變記一筆 prices）、對／拿掉蝦皮商品、AI 匯入。規則（一個蝦皮選項只能對到一個商品）在這裡檢查，
 // 哪個畫面寫都一樣。庫存批走 js/stock.js、照片走 js/photos.js。
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { shopeeOf, joinKeys, productLabel } from './inventory.js';
+import { shopeeOf, joinKeys, productLabel, priceChanges } from './inventory.js';
+import * as auth from './cloud/auth.js';
 import { sameKey } from './stock-import.js';
-import { itemKeys } from './orders.js';
+import { itemKeys, localTime } from './orders.js';
 import { firstOf } from './lists.js';
 
 /** 這次新加的蝦皮鍵有沒有已經對到別的商品（id：自己，可以是 null）。有的話丟錯。原本就有的不檢查：舊資料重複了也還能改別的欄位 */
@@ -20,8 +21,21 @@ function checkShopee(id, keys) {
 /** 存商品：id 是 null 就新增。v 裡的 shopee 是蝦皮鍵（joinKeys）。回傳存好的那一列 */
 export function saveProduct(id, v) {
   checkShopee(id, shopeeOf(v));
-  return id ? db.update('catalog', id, v) : db.insert('catalog', v);
+  const old = id ? db.get('catalog', id) ?? {} : {};
+  const row = id ? db.update('catalog', id, v) : db.insert('catalog', v);
+  logPrices(row.id, old, v);
+  return row;
 }
+
+/** 價格有變就記一筆（db 的 prices 表），商品頁看得到歷史 */
+function logPrices(productId, old, next) {
+  const at = localTime(db.nowSQL());
+  const who = auth.getEmail() ?? '';
+  for (const c of priceChanges(old, next)) db.insert('prices', { product_id: productId, ...c, at, who });
+}
+
+/** 這個商品的價格歷史，新的在前面 */
+export const priceHistory = (productId) => db.where('prices', (x) => x.product_id === productId).sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
 
 /** 對到蝦皮商品：keys 是那個蝦皮商品所有的身分（pickList 的 keys），全部記下來 */
 export function linkShopee(id, keys) {
@@ -74,11 +88,15 @@ export function importPlan(plan) {
     const fields = Object.fromEntries(Object.entries(x.product).filter(([, v]) => v != null && v !== ''));
     fields.status ??= firstOf('status');
     if (old) {
-      db.update('catalog', old.id, { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall, ...(x.product.status ? { status: x.product.status } : {}) });
+      const next = { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall };
+      db.update('catalog', old.id, { ...next, ...(x.product.status ? { status: x.product.status } : {}) });
+      logPrices(old.id, old, next);
       update++;
       continue;
     }
-    items.push({ product: db.insert('catalog', fields), lots: x.lots });
+    const product = db.insert('catalog', fields);
+    logPrices(product.id, {}, fields);
+    items.push({ product, lots: x.lots });
   }
   const lots = stock.importLots(items, { reason: '匯入' });
   return { fresh: items.length, update, lots };

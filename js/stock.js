@@ -135,5 +135,6 @@ export function removeProduct(product, { note = '' } = {}) {
     db.remove('lots', l.id);
   }
   db.removeWhere('photos', (x) => x.product_id === product.id);
+  db.removeWhere('prices', (x) => x.product_id === product.id);
   db.remove('catalog', product.id);
 }

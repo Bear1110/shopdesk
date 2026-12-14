@@ -6,7 +6,7 @@ import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
-import { joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
+import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, keyLabel, pickSub } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
@@ -92,6 +92,10 @@ function locationTotals(lots) {
   return [...byPlace].map(([loc, n]) => `${esc(loc)} ${fmt(n, 0)}`).join(' · ');
 }
 
+/** 商品列表上的價格：常常要調、要一眼看到，所以用大字（拍賣價；有商城價的話寫在後面） */
+const priceLine = (p) => (p.price_auction || p.price_mall
+  ? `<span class="product-price">${p.price_auction ? money(p.price_auction) : ''}${p.price_mall ? `<small>商城 ${money(p.price_mall)}</small>` : ''}</span>` : '');
+
 /** defaults：清單第一個（狀態、狀況），跟它不一樣的才標出來 */
 function productRow({ p, s }, photo, defaults) {
   const exp = s.expiryStatus === 'expired' ? '<span class="tag tag-bad">有過期的</span>' : s.expiryStatus === 'soon' ? `<span class="tag tag-warn">${esc(s.expiry.slice(0, 7))} 到期</span>` : '';
@@ -102,11 +106,11 @@ function productRow({ p, s }, photo, defaults) {
     ${img ? thumb(img, '', 'product-thumb') : ''}
     <span class="product-main">
       <span class="text-muted">${esc(p.brand)}</span>
-      <b>${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}
+      <b>${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
       <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
     <span class="product-locs text-muted">${locationTotals(s.lots) || '沒有庫存'}</span>
-    <span class="product-qty"><b>${fmt(s.qty, 0)}</b>${p.price_auction ? `<small>${money(p.price_auction)}</small>` : ''}</span>
+    <span class="product-qty"><b>${fmt(s.qty, 0)}</b></span>
   </a>`;
 }
 
@@ -191,7 +195,6 @@ export function renderProduct(page, id) {
   const chips = [...onList, ...shopee.filter((k) => !covered.has(k)).map((k) => ({ label: keyLabel(k) || k.replace('｜', ' · '), keys: [k] }))];
   const dl = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
   const info = [ // 有填的才列，全部空白就不畫（不然標題下面空一大塊）
-    dl('拍賣價', money(p.price_auction)), dl('商城價（開發票）', money(p.price_mall)), dl('預設成本', money(p.cost)),
     dl('推估銷量', p.monthly_out ? `每月約 ${fmt(p.monthly_out, 0)} 件${daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天${daysLeft(p, s) <= LOW_DAYS ? ' <span class="tag tag-warn">快賣完</span>' : ''}` : ''}` : ''),
     dl('條碼', esc(p.barcode)), dl('標籤', tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join(' ')),
     dl('備註', esc(p.note).replace(/\n/g, '<br>')),
@@ -203,6 +206,7 @@ export function renderProduct(page, id) {
         <h3>${esc(productLabel(p))}<small class="card-meta">${esc(p.status || '')}</small></h3>
         <div class="header-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-product" data-id="${p.id}">${icon('pencil')}編輯</button></div>
       </div>
+      ${priceCard(p)}
       ${info ? `<dl class="info-grid">${info}</dl>` : ''}
       <div class="settings-row">
         <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
@@ -274,6 +278,36 @@ function lotRow(l, today, normal) {
 }
 
 // ---------------------------------------------------------------- 視窗
+
+/** 商品詳細的價格：大字＋「改價格」＋最近改過的紀錄（db 的 prices 表，js/catalog.js 存商品時記） */
+function priceCard(p) {
+  const big = Object.entries(PRICE_FIELDS).map(([f, label]) =>
+    `<div><span>${label}</span><b>${p[f] ? money(p[f]) : '—'}</b></div>`).join('');
+  const history = catalog.priceHistory(p.id);
+  const row = (h) => `<li><span class="text-muted">${esc(h.at)}</span> ${PRICE_FIELDS[h.field] ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
+  return `<div class="price-box">
+    <div class="price-big">${big}</div>
+    <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}">${icon('pencil')}改價格</button>
+  </div>
+  ${history.length ? `<details class="price-history"${history.length <= 3 ? ' open' : ''}><summary>價格紀錄（${history.length}）</summary><ul>${history.map(row).join('')}</ul></details>` : ''}`;
+}
+
+/** 只改價格的小視窗（最常改的就是價格，不用打開整個編輯） */
+function priceModal(id) {
+  const p = db.get('catalog', id);
+  formModal({
+    title: `改價格：${productLabel(p)}`,
+    subtitle: '改了會記在「價格紀錄」。',
+    values: p,
+    fields: [
+      { name: 'price_auction', label: '拍賣價（不開發票）', type: 'number', step: 'any' },
+      { name: 'price_mall', label: '商城價（開發票）', type: 'number', step: 'any' },
+      { name: 'cost', label: '預設成本', type: 'number', step: 'any' },
+    ],
+    onSave(v) { catalog.saveProduct(id, v); },
+    afterSave: app.render,
+  });
+}
 
 function productModal(id = null, preset = {}) {
   const p = id ? db.get('catalog', id) : { status: firstOf('status'), ...preset };
@@ -469,6 +503,7 @@ export const ACTIONS = {
   'pf-more': (el) => { state.more[el.dataset.group] = !state.more[el.dataset.group]; app.render(); },
   'new-product': () => productModal(),
   'edit-product': (el) => productModal(Number(el.dataset.id)),
+  'edit-price': (el) => priceModal(Number(el.dataset.id)),
   'product-from-shopee': (el) => productFromShopee(el.dataset.key),
   'link-guess': (el) => linkItem(Number(el.dataset.id), unmapped().find((x) => x.key === el.dataset.key)),
   'link-shopee': (el) => linkShopeeModal(Number(el.dataset.id)),

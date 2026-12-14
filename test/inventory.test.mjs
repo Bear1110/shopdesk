@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as stock from '../js/stock.js';
 import * as logs from '../js/logs.js';
-import { expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue } from '../js/inventory.js';
+import { priceChanges, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue } from '../js/inventory.js';
 import { STOCK_LOG_TAB } from '../js/config.js';
 
 const T = '2026-12-15';
@@ -249,4 +249,18 @@ test('蝦皮商品鍵一行一個：名稱｜規格裡的逗號、頓號不會�
   const keys = ['opt:1', '亞麻餐墊｜米色,45x30', '杯子、碗｜白，大'];
   assert.deepEqual(shopeeOf({ shopee: joinKeys(keys) }), keys);
   assert.deepEqual(shopeeOf({ shopee: 'opt:1,sku:A,亞麻餐墊｜米色,45x30' }), ['opt:1', 'sku:A', '亞麻餐墊｜米色,45x30']); // 舊的
+});
+
+test('價格紀錄：有變的才記（空白當沒有）；新商品記一開始的價格；刪商品一起刪', async () => {
+  assert.deepEqual(priceChanges({ price_auction: 300, price_mall: '' }, { price_auction: '350', price_mall: null, cost: 0 }),
+    [{ field: 'price_auction', old: 300, new: 350 }]); // cost 0、price_mall 空白→null：都是沒填
+  assert.deepEqual(priceChanges({ price_auction: 300 }, { name: '改名' }), []); // 沒改到價格欄位
+  const catalog = await import('../js/catalog.js');
+  db._reset({});
+  const p = catalog.saveProduct(null, { name: '洗碗精', price_auction: 300 });
+  catalog.saveProduct(p.id, { name: '洗碗精', price_auction: 350, price_mall: '' });
+  catalog.saveProduct(p.id, { name: '洗碗精 檸檬' }); // 只改名稱：不記
+  assert.deepEqual(catalog.priceHistory(p.id).map((h) => [h.field, h.old || null, h.new]), [['price_auction', 300, 350], ['price_auction', null, 300]]);
+  stock.removeProduct(db.get('catalog', p.id));
+  assert.equal(db.count('prices'), 0);
 });

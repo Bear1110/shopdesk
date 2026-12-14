@@ -43,7 +43,7 @@
 | 檔案 | 改什麼 |
 | --- | --- |
 | `stock.js` | 庫存批（進貨、改數量、移地點、出貨、取消出貨），每次都記一列「庫存異動」 |
-| `catalog.js` | 商品（存商品、對／拿掉蝦皮商品、AI 匯入、同步時補蝦皮商品的其他身分 `learnKeys`） |
+| `catalog.js` | 商品（存商品＋價格紀錄 `priceHistory`、對／拿掉蝦皮商品、AI 匯入、同步時補蝦皮商品的其他身分 `learnKeys`） |
 | `packing.js` | 畫面寫的勾選（marks）：揀好了、包好了／取消包好（＋扣庫存，扣了哪幾批記在 settings `shipped.*`）、加勾選＋復原（`addMarks`／`removeMarks`） |
 | `photos.js` | 商品照片（壓縮、張數和總量上限） |
 | `lists.js` | 使用者可以自己加的清單（狀態、狀況、原因、地點） |

@@ -107,7 +107,7 @@ const SHEET = [H,
 const SEED = {
   inbox: [{ id: 1, json: JSON.stringify({ values: SHEET, hash: 'seed', readAt: new Date().toISOString() }) }],
   catalog: [
-    { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬320ml', status: '在賣', shopee: 'opt:111\nopt:222' },
+    { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬320ml', status: '在賣', price_auction: 299, shopee: 'opt:111\nopt:222' },
     { id: 2, brand: 'Woody', name: '軟木杯墊', spec: '', status: '在賣', shopee: 'sku:CORK-1' },
     { id: 3, brand: 'Woody', name: '手作木湯匙', spec: '大', status: '在賣', shopee: '' },
   ],
@@ -179,6 +179,15 @@ await sleep(350);
 await check('賣場小分頁：選甲店就沒有乙店的件數', await js(`![...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('乙店'))`));
 await js(`document.querySelector('#shop-tab').value = ''; document.querySelector('#shop-tab').dispatchEvent(new Event('change'))`);
 await sleep(350);
+
+// 價格：商品列表大字、改價格記紀錄
+await go('#products');
+await check('商品列表：價格用大字', await js(`[...document.querySelectorAll('.product-price')].some((e) => e.textContent.includes('299'))`));
+await go('#product=1');
+await click('[data-action=edit-price]');
+await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '349'; f.requestSubmit(); })()`);
+await sleep(400);
+await check('改價格：存了以後「價格紀錄」有一筆 $299 → $349', await js(`document.querySelector('.price-history')?.textContent.replace(/\\s+/g, ' ').includes('$299 → $349')`), await js(`document.querySelector('.price-history')?.textContent`));
 
 // 包好了扣庫存、復原
 await go('#orders');
