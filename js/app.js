@@ -314,10 +314,10 @@ function renderOrders() {
         <h3>${icon('clipboard')}訂單<small class="card-meta">${all.length} 筆 · 包好 ${packed} 筆</small></h3>
         <div class="header-actions">
           <select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${state.orderView === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${state.orderView === 'list' ? 'selected' : ''}>清單</option></select>
-          <select id="order-scope" data-segmented aria-label="範圍"><option value="todo" ${state.orderScope === 'todo' ? 'selected' : ''}>還沒包</option><option value="all" ${state.orderScope === 'all' ? 'selected' : ''}>全部</option></select>
+          <select id="order-scope" data-segmented aria-label="範圍"><option value="todo" ${state.orderScope === 'todo' ? 'selected' : ''}>還沒包</option><option value="all" ${state.orderScope === 'all' ? 'selected' : ''}>含已包好</option></select>
         </div>
       </div>
-      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">照出貨期限排。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>')}
+      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">目前待出貨清單上的訂單，照出貨期限排（以前出過貨的在試算表「訂單紀錄」分頁）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>')}
       ${problem || `${orderFilterChips(scoped)}
       <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
       <div id="order-list">${orderListHTML(filtered, m.lines.length > 0, m.multiShop)}</div>`}
