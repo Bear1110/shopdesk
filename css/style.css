@@ -918,7 +918,8 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .shop-runs .shop-tag { font-size: inherit; color: var(--text-secondary); max-width: 14em; }
 .shop-runs .on, .shop-runs .on .shop-tag { color: var(--text-primary); font-weight: 600; }
 .shop-runs .late { color: var(--yellow); }
-.shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #d9822b; } .shop-c2 { --shop: #8a5cc7; } .shop-c3 { --shop: #2a9d8f; } .shop-c4 { --shop: #d1497b; } .shop-cx { --shop: var(--text-secondary); }
+/* 賣場的顏色：照順序給，跑過 dataviz 的 validate_palette（色弱也分得開、在淺色底上夠清楚） */
+.shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #c8741f; } .shop-c2 { --shop: #2a9d8f; } .shop-c3 { --shop: #8a5cc7; } .shop-c4 { --shop: #b0892a; } .shop-cx { --shop: var(--text-secondary); }
 /* 商品列表：品牌跟名稱同一行（少一行，一個畫面看得到多一點）；沒庫存的數量淡掉 */
 .product-brand { font-weight: 500; color: var(--text-secondary); }
 .product-qty.zero b { color: var(--text-muted); }
@@ -1011,3 +1012,44 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .clock-custom { margin-top: 6px; }
 .clock-custom summary { cursor: pointer; color: var(--text-muted); font-size: 0.85rem; }
 .clock-custom .header-actions { margin-top: 6px; justify-content: flex-start; }
+
+/* ============================================================
+   統計頁（js/stats-page.js）
+   ============================================================ */
+.stat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 14px; }
+.stat-tile { background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat-tile > span { font-size: 0.8rem; color: var(--text-secondary); }
+.stat-tile b { font-size: 1.5rem; line-height: 1.2; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.stat-tile b small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+.stat-delta { font-size: 0.8rem; font-weight: 600; }
+.stat-delta.up { color: var(--green); }
+.stat-delta.down { color: var(--red); }
+.stat-note { font-size: 0.75rem; color: var(--text-muted); }
+.stat-h { margin: 14px 0 6px; font-size: 0.95rem; color: var(--text-heading); }
+.stat-h small { font-weight: 500; color: var(--text-secondary); }
+.stat-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+/* 長條圖：CSS 畫的，滑過看數字（title）。最上面寫最大值當刻度 */
+.chart { position: relative; padding-top: 16px; }
+.chart-max { position: absolute; top: 0; left: 0; font-size: 0.7rem; color: var(--text-muted); }
+.bars { display: flex; align-items: stretch; gap: 2px; height: 140px; border-bottom: 1px solid var(--border-color); border-top: 1px dashed var(--border-color); }
+.bar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; cursor: default; }
+.bar-stack { flex: 1; display: flex; flex-direction: column-reverse; gap: 2px; }
+.seg { display: block; background: var(--shop, var(--accent)); border-radius: 0; min-height: 2px; }
+.bar-stack .seg:last-child { border-radius: 4px 4px 0 0; }
+@media (hover: hover) { .bar:hover .seg { filter: brightness(0.88); } .bar:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); } }
+.bar-x { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; font-size: 0.68rem; color: var(--text-muted); white-space: nowrap; }
+.chart + * { margin-top: 22px; }
+.chart:last-child { margin-bottom: 20px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; }
+.stat-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 4px; }
+.stat-table th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 0.8rem; padding: 4px 6px; border-bottom: 1px solid var(--border-color); }
+.stat-table td { padding: 6px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+.stat-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.stat-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border-color); font-size: 0.88rem; }
+.stat-list li span { color: var(--text-secondary); white-space: nowrap; }
+@media (max-width: 599px) {
+  .stat-tiles { grid-template-columns: 1fr 1fr; }
+  .stat-cols { grid-template-columns: 1fr; }
+  .bars { height: 110px; }
+}

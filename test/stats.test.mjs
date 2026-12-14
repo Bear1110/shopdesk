@@ -1,0 +1,37 @@
+// js/stats.js（統計頁的規則）。資料全部是假的。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { periodStats, orderRevenue, money, shiftDay, firstDay, change } from '../js/stats.js';
+
+const o = (order_no, day, items, extra = {}) => ({ order_no, state: 'open', shop: '甲店', items: items.map((i) => ({ fetched_at: `${day} 09:00`, ...i })), ...extra });
+
+test('錢：認得 $、逗號、元；不是正數當沒有', () => {
+  assert.deepEqual([money('$1,280'), money('99 元'), money(''), money('-5'), money('abc')], [1280, 99, 0, 0, 0]);
+  assert.equal(orderRevenue({ paid: '598', items: [{ subtotal: 1 }] }), 598); // 買家實付優先
+  assert.equal(orderRevenue({ items: [{ subtotal: '100' }, { price: 30, qty: 2 }] }), 160); // 沒有實付：小計、單價×數量
+  assert.equal(orderRevenue({ items: [{ product: 'x', qty: 1 }] }), null); // 都沒有：不知道
+});
+
+test('periodStats：期間內的筆數、件數、營業額、每天（沒單的天也有）、各賣場、星期幾、熱賣；取消的另外算', () => {
+  const orders = [
+    o('A', '2026-12-14', [{ productId: 1, name: 'Fairy 洗碗精', qty: 2, subtotal: 200 }]),
+    o('B', '2026-12-14', [{ productId: 1, name: 'Fairy 洗碗精', qty: 1 }, { product: '木湯匙', variant: '大', qty: 3 }], { shop: '乙店', paid: '500' }),
+    o('C', '2026-12-12', [{ product: '木湯匙', variant: '大', qty: 1 }]), // 沒價格
+    o('D', '2026-12-13', [{ productId: 1, qty: 9 }], { state: 'cancelled' }),
+    o('E', '2026-11-01', [{ productId: 1, qty: 1 }]), // 期間外
+    { order_no: 'F', state: 'open', items: [{ qty: 1 }] }, // 沒日期
+  ];
+  const s = periodStats(orders, { from: '2026-12-12', to: '2026-12-14' });
+  assert.deepEqual([s.orders, s.units, s.revenue, s.priced, s.cancelled, s.undated], [3, 7, 700, 2, 1, 1]);
+  assert.deepEqual(s.days.map((d) => [d.day, d.orders]), [['2026-12-12', 1], ['2026-12-13', 0], ['2026-12-14', 2]]);
+  assert.deepEqual(s.shops.map((x) => [x.shop, x.orders, x.revenue]), [['甲店', 2, 200], ['乙店', 1, 500]]);
+  assert.equal(s.weekday[1], 2); // 2026-12-14 是星期一
+  assert.deepEqual(s.top.map((t) => [t.name, t.units, t.orders]), [['木湯匙 · 大', 4, 2], ['Fairy 洗碗精', 3, 2]]);
+  assert.equal(firstDay(orders), '2026-11-01');
+});
+
+test('日期、增減', () => {
+  assert.equal(shiftDay('2026-12-01', -1), '2026-11-30');
+  assert.equal(change(15, 10), 0.5);
+  assert.equal(change(3, 0), null);
+});

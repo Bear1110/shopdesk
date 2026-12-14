@@ -476,6 +476,9 @@ export function applyFilter(orders, id) {
   return f ? orders.filter(f.test) : orders;
 }
 
+/** 這筆訂單是哪天的（'YYYY-MM-DD'）：下單時間，沒有的話撈取時間（清單上的是最新一次撈到的那天，只是大概）。都沒有回傳 '' */
+export const orderDay = (o) => o.items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
+
 /** today 往前 days 天的日期（'YYYY-MM-DD'） */
 const daysAgo = (today, days) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
 
@@ -490,7 +493,7 @@ export function salesByProduct(orders, { today, days = 30 } = {}) {
   const out = new Map();
   for (const o of orders) {
     if (o.state === 'cancelled') continue;
-    const day = o.items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
+    const day = orderDay(o);
     const byProduct = new Map();
     for (const i of o.items) if (i.productId) byProduct.set(i.productId, (byProduct.get(i.productId) ?? 0) + i.qty);
     for (const [id, units] of byProduct) {

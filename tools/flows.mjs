@@ -241,6 +241,12 @@ await click('[data-action=pack-skip]');
 await check('包貨模式：跳過換下一筆、不記包好', !(await table('marks')).some((m) => m.key === `pack:${second}`) && (await packNo()) !== second);
 await click('dialog[open] [data-action=close-modal]');
 
+// 統計
+await go('#stats');
+await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`document.querySelector('.stat-tile b')?.textContent.trim().startsWith('5') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
+await check('統計：營業額只算有價格的（A1 買家實付 598）、熱賣商品連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-table a[href^="#product="]')`));
+await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
+
 // 設定：撈取時間
 await go('#settings');
 await check('設定：撈取時間平常收起來（只寫每天幾點），按「編輯」才展開', !(await js(`!!document.querySelector('.hour-grid')`)) && await click('[data-action=time-edit]') && await js(`!!document.querySelector('.hour-grid')`));
@@ -262,7 +268,7 @@ await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(
 // 每一頁：電腦、手機都沒有左右捲動
 for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   await size(w, h);
-  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#settings']) {
+  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#stats', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
     await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);

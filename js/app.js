@@ -12,6 +12,7 @@ import { page, state, current, setRender } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as productsPage from './products-page.js';
+import * as statsPage from './stats-page.js';
 import { model } from './model.js';
 import * as settingsPage from './settings-page.js';
 import * as syncUi from './sync-ui.js';
@@ -44,6 +45,7 @@ function onSyncStatus() {
 const PAGES = {
   pick: pickPage.renderPick,
   orders: ordersPage.renderOrders, // #orders=<揀貨單的 key>：只看有那個商品的訂單
+  stats: statsPage.renderStats,
   settings: settingsPage.renderSettings,
   products: () => productsPage.renderProducts(page),
   product: (id) => productsPage.renderProduct(page, Number(id)),

@@ -9,7 +9,7 @@
          │
 寫入   stock.js、catalog.js、packing.js、photos.js、lists.js、batch.js、history.js、inbox.js、logs.js
          │
-規則   orders.js、inventory.js、match.js、stock-import.js（純函式：不碰 db、不碰畫面，都有測試）
+規則   orders.js、inventory.js、match.js、stats.js、stock-import.js（純函式：不碰 db、不碰畫面，都有測試）
          │
 骨架   db.js、ui.js、config.js、cloud/*（從 reze-helper 來的，改了要想想要不要改回骨架）
 ```
@@ -23,11 +23,12 @@
 
 | 檔案 | 做什麼 |
 | --- | --- |
-| `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
+| `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
 | `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序）、各賣場撈取時間（`shopRuns`）、「不在清單上了」的提醒 |
 | `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
 | `orders-page.js` | 訂單：總覽（還沒包／不在清單上／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、不在清單上的確認（已寄出／取消了／全部當作已寄出） |
 | `products-page.js` | 商品列表與詳細：篩選、庫存批（進貨、調整、移地點）、照片、蝦皮對應（猜對應）、AI 匯入、自訂清單卡 |
+| `stats-page.js` | 統計：一段期間（7 天／30 天／全部）的數字卡（跟前一段比）、每天幾筆（照賣場分顏色）、各賣場、星期幾、賣最多的商品、庫存健康（快賣完、賣不動）。圖是 CSS 長條 |
 | `settings-page.js` | 設定：給 AI agent 的指令、欄位對應、貼上清單、Google 同步、匯出／匯入、危險區 |
 | `sync-ui.js` | 右上角同步狀態、登入（過期後點一下重新連線）、選試算表、頁面最上面的提醒條 |
 | `fontsize.js`、`install.js` | 設定頁的「字體大小」「下載 App」卡（骨架） |
@@ -59,6 +60,7 @@
 | `orders.js` | 訂單紀錄怎麼讀：欄位對應、每個賣場最新一次、不在清單上的訂單、揀貨單、訂單總覽和狀態、快速篩選、蝦皮商品的身分、勾選的鍵、給 AI agent 的指令 |
 | `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位 |
 | `match.js` | 猜蝦皮商品對到哪個自己的商品（打分數） |
+| `stats.js` | 統計：一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、熱賣 |
 | `stock-import.js` | AI 匯入的提示詞和回覆解析 |
 
 ## 要改什麼去哪裡
@@ -76,6 +78,7 @@
 | 銷量、快賣完 | `orders.js` 的 `salesByProduct`、`inventory.js` 的 `daysLeft` |
 | 猜對應的規則 | `match.js`（改完拿 `REALDATA/` 跑一次） |
 | 同步時多做一件事 | `cloud/sync.js` 的 `syncOnce`（在拿待同步的修改之前做，才會跟這一輪一起寫回去） |
+| 統計頁的數字、圖 | `stats.js`（怎麼算）、`stats-page.js`（怎麼畫） |
 | 新的一頁 | 新增 `xxx-page.js`：export 畫面函式和 `ACTIONS`，資料從 `view.current()` 拿；在 `app.js` 的 `PAGES`、`ACTIONS` 加上去，`index.html` 加分頁 |
 
 為什麼這樣分、哪些做法是踩過坑才定的：見 [decisions.md](decisions.md)。
