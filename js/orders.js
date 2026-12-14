@@ -205,6 +205,47 @@ export function urgency(shipBy, today) {
 /** 還沒包的訂單的商品（包好了就不用再揀） */
 export const openLines = (lines, marks) => lines.filter((l) => !marks.has(packMark(l.order_no)));
 
+/** 還要揀的訂單編號：還沒包、而且還有商品沒揀（揀完沒包的在訂單頁等著包，不用再揀） */
+export function ordersToPick(lines, marks) {
+  const out = new Set();
+  for (const l of openLines(lines, marks)) if (!marks.has(pickMark(lineKey(l)))) out.add(l.order_no);
+  return out;
+}
+
+/**
+ * 揀貨批次把清單分成三份：batch 這批的商品（還沒包的）、next 新進來的（還要揀、但不在這批，等下一批）、
+ * missing 這批有、但已經不在清單上的訂單編號（可能被取消了）。batchOrders：Set
+ */
+export function batchSplit(lines, marks, batchOrders) {
+  const toPick = ordersToPick(lines, marks);
+  const present = new Set(lines.map((l) => l.order_no));
+  const open = openLines(lines, marks);
+  return {
+    batch: open.filter((l) => batchOrders.has(l.order_no)),
+    next: open.filter((l) => !batchOrders.has(l.order_no) && toPick.has(l.order_no)),
+    missing: [...batchOrders].filter((o) => !present.has(o)),
+  };
+}
+
+/** 下一個批號：每天從 1 開始。seq 是上一批記下的 'YYYY-MM-DD:N'（settings batch.seq） → { no: 'YYYY-MM-DD 第 N 批', seq } */
+export function nextBatchNo(seq, today) {
+  const [day, n] = String(seq ?? '').split(':');
+  const next = day === today ? Number(n || 0) + 1 : 1;
+  return { no: `${today} 第 ${next} 批`, seq: `${today}:${next}` };
+}
+
+/**
+ * 結束一批時寫進「揀貨紀錄」的一列（照 PICK_LOG_TAB.header）。
+ * batch：{ no, started_at, orders: [訂單編號] }；lines／marks：結束當下的清單和勾選；end：結束時間（台灣時間字串）
+ */
+export function batchLogRow(batch, lines, marks, end) {
+  const mine = lines.filter((l) => batch.orders.includes(l.order_no));
+  const units = mine.reduce((n, l) => n + l.qty, 0);
+  const picked = mine.filter((l) => marks.has(pickMark(lineKey(l)))).reduce((n, l) => n + l.qty, 0);
+  const unfinished = [...ordersToPick(mine, marks)];
+  return [batch.no, batch.started_at, end, batch.orders.length, units, picked, unfinished.join(' '), batch.orders.join(' ')];
+}
+
 /** 今天（含已經過期）要出的 */
 export const dueBy = (line, today) => urgency(line.ship_by, today) !== '';
 

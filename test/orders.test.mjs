@@ -236,3 +236,22 @@ test('貼上的表格換成標準欄位：順序照 HEADER_ROW、別的寫法認
   assert.equal(r.選項ID, '');
   assert.equal(parseSheet(out, { today: T }).lines[0].order_no, 'A1'); // 換完還讀得回來
 });
+
+test('揀貨批次：開始時還要揀的訂單（揀完沒包的不算）；之後新進來的放下一批；不在清單上的標出來', async () => {
+  const { ordersToPick, batchSplit, nextBatchNo, batchLogRow } = await import('../js/orders.js');
+  // A1 兩個商品都揀好了（沒包）→ 不用再揀；A2 包好了；A3 還要揀
+  const marks = new Set([...LINES.filter((l) => l.order_no === 'A1').map((l) => pickMark(lineKey(l))), packMark('A2')]);
+  assert.deepEqual([...ordersToPick(LINES, marks)], ['A3']);
+  const split = batchSplit(LINES, marks, new Set(['A3', 'GONE']));
+  assert.deepEqual(split.batch.map((l) => l.order_no), ['A3']);
+  assert.deepEqual(split.missing, ['GONE']);
+  const NEW = [...LINES, { order_no: 'N1', product: '杯子', variant: '白', sku: '', qty: 3 }];
+  assert.deepEqual(batchSplit(NEW, marks, new Set(['A3'])).next.map((l) => l.order_no), ['N1']); // 新進來的不混進這批
+  // 批號每天從 1 開始
+  assert.deepEqual(nextBatchNo('', T), { no: `${T} 第 1 批`, seq: `${T}:1` });
+  assert.deepEqual(nextBatchNo(`${T}:2`, T).seq, `${T}:3`);
+  assert.deepEqual(nextBatchNo('2026-12-14:5', T).seq, `${T}:1`);
+  // 揀貨紀錄的一列
+  const row = batchLogRow({ no: 'B1', started_at: '2026-12-15 15:00', orders: ['A1', 'A3'] }, LINES, marks, '2026-12-15 15:40');
+  assert.deepEqual(row, ['B1', '2026-12-15 15:00', '2026-12-15 15:40', 2, 6, 3, 'A3', 'A1 A3']);
+});

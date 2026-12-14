@@ -17,6 +17,7 @@ import { pickSpreadsheet, pickerAvailable } from './picker.js';
 import * as db from '../db.js';
 import * as inbox from '../inbox.js';
 import * as history from '../history.js';
+import * as outbox from '../outbox.js';
 import { APP_ID, SHEET_MODE, INBOX_TAB } from '../config.js';
 
 const SHEET_ID_KEY = `${APP_ID}.sheetId`;
@@ -186,7 +187,9 @@ async function syncOnce() {
     const { values } = inboxRead;
     let localChanged = inboxRead.changed;
     if (inboxRead.dropped) state.notice = '試算表已經有比較新的清單（AI agent 寫的），你貼的那份沒有寫上去。';
-    localChanged = (await history.afterRead(values, (tab, rows) => s.appendRows(token, tab, rows))) || localChanged;
+    const append = (tab, rows) => s.appendRows(token, tab, rows);
+    localChanged = (await history.afterRead(values, append)) || localChanged;
+    await outbox.flush(append); // 排隊中的紀錄（例如揀貨紀錄）
     taken = db.takePending();
     const remote = await s.readAll(token);
     const writes = {};
