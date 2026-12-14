@@ -105,6 +105,8 @@ function emptyPick(m) {
 
 // ---------------------------------------------------------------- 揀貨單
 
+const rowOpts = (m) => ({ showShop: m.multiShop, flagUnmapped: db.count('catalog') > 0 });
+
 function renderPick() {
   const m = model();
   const lines = scopeLines(m);
@@ -138,7 +140,7 @@ function renderPick() {
       </div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickScope === 'due' ? '今天要出的 ' : ''}${ordersToPick(lines, m.marks).size} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
-      ${picks.length ? `<div class="pick-list ${active ? '' : 'preview'}">${picks.map((p) => pickRow(p, active, m.multiShop)).join('')}</div>` : `<div class="empty-state">${emptyPick(m)}</div>`}
+      ${picks.length ? `<div class="pick-list ${active ? '' : 'preview'}">${picks.map((p) => pickRow(p, active, rowOpts(m))).join('')}</div>` : `<div class="empty-state">${emptyPick(m)}</div>`}
       ${active ? `<button type="button" class="btn btn-primary batch-cta batch-cta-sticky" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
     </section>`;
@@ -162,7 +164,7 @@ function nextBatchSection(next, orders, m) {
     <summary><span class="next-batch-title">${icon('inbox')}下一批</span>
       <span class="tag tag-warn">新進來 ${orders} 筆訂單 · ${units} 件</span>
       <span class="next-batch-note">這批結束後再揀 <span class="next-batch-arrow">${icon('chevron-right')}</span></span></summary>
-    <div class="pick-list preview">${picks.map((p) => pickRow(p, false, m.multiShop)).join('')}</div>
+    <div class="pick-list preview">${picks.map((p) => pickRow(p, false, rowOpts(m))).join('')}</div>
   </details>`;
 }
 
@@ -196,14 +198,17 @@ function endBatch() {
 }
 
 /** active：可以打勾；false 是預覽（還沒開始揀貨、或下一批），只能看 */
-/** showShop：有好幾個賣場時標出這個商品是哪個賣場的（混的話標各幾件） */
-function pickRow(p, active = true, showShop = false) {
+/**
+ * showShop：有好幾個賣場時標出這個商品是哪個賣場的（混的話標各幾件）
+ * flagUnmapped：有建商品的話，還沒對到商品的標「未對應」（揀貨單不知道它放哪、包好了也不會扣庫存）
+ */
+function pickRow(p, active = true, { showShop = false, flagUnmapped = false } = {}) {
   const sub = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : '', p.productNote].filter(Boolean).join(' · ');
   return `<button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'disabled'}>
     <span class="pick-check">${icon('tick')}</span>
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
     ${thumb(p.image)}
-    <span class="pick-main"><b>${esc(p.product)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
+    <span class="pick-main"><b>${esc(p.product)}${flagUnmapped && !p.mapped ? ' <span class="tag tag-warn">未對應</span>' : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="product-tags">${p.shops.map(([shop, n]) => `<span class="tag tag-plain">${esc(shop)}${p.shops.length > 1 ? ` ×${n}` : ''}</span>`).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${p.orders} 單</small>`

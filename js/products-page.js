@@ -10,6 +10,7 @@ import { tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct,
 import * as photos from './photos.js';
 import { pickList, keyLabel, pickSub } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
+import { guess, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
@@ -56,9 +57,17 @@ function editList(name) {
 // ---------------------------------------------------------------- 資料
 
 /** 待出貨清單上、還沒對到任何商品的蝦皮商品 */
-function unmapped(products = db.all('catalog')) {
+function unmapped(products = db.all('catalog'), lines = app.model().lines) {
   const linked = new Set(products.flatMap(shopeeOf));
-  return pickList(app.model().lines).filter((p) => !p.keys.some((k) => linked.has(k)));
+  return pickList(lines).filter((p) => !p.keys.some((k) => linked.has(k)));
+}
+
+/** 「可能是：」最像的幾個自己的商品（js/match.js 猜的），點一下就對上 */
+function guessChips(item, products, lines) {
+  const g = guess(item, products, { lines });
+  if (!g.length) return '';
+  return `<span class="filter-chips"><span class="text-muted">可能是：</span>${g.map((x) =>
+    filterChip({ action: 'link-guess', label: productLabel(x.product), data: { id: x.product.id, key: item.key } })).join('')}</span>`;
 }
 
 const money = (n) => (n ? `$${fmt(n, 0)}` : '');
@@ -113,7 +122,8 @@ export function renderProducts(page) {
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
   const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
   const groups = filterGroups(all, state.filters, state.q);
-  const missing = unmapped(products);
+  const lines = app.model().lines;
+  const missing = unmapped(products, lines);
   const look = { first: photos.firsts(), defaults: { status: firstOf('status'), condition: firstOf('condition') } }; // 列表每列要的，搜尋時重用
   page.innerHTML = `
     <section class="card">
@@ -132,9 +142,9 @@ export function renderProducts(page) {
     </section>
     ${missing.length ? `<section class="card">
       <div class="card-header"><h3>${icon('inbox')}蝦皮上有、還沒建立的商品<small class="card-meta">${missing.length} 個</small></h3></div>
-      <p class="form-hint card-hint">待出貨清單上這些商品還沒對到你的商品：揀貨單不知道它們放哪。建立新商品，或到既有商品裡「加上蝦皮商品」。</p>
+      <p class="form-hint card-hint">待出貨清單上這些商品還沒對到你的商品：揀貨單不知道它們放哪、包好了也不會扣庫存。「可能是」點一下就對上（猜錯可以復原），都不是就建立新商品。</p>
       <div class="product-list">${missing.map((p) => `<div class="product-row">
-        <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc(pickSub(p))}</span></span>
+        <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc(pickSub(p))}</span>${guessChips(p, products, lines)}</span>
         <span></span>
         <button type="button" class="btn btn-outline btn-sm" data-action="product-from-shopee" data-key="${esc(p.key)}">${icon('plus')}建立</button>
       </div>`).join('')}</div>
@@ -370,11 +380,11 @@ function lotEditModal(id) {
 
 function linkShopeeModal(id) {
   const p = db.get('catalog', id);
-  const items = unmapped();
+  const items = unmapped().map((x) => ({ ...x, score: score(x, p) })).sort((a, b) => b.score - a.score); // 最像這個商品的排前面
   openModal(`<div class="modal">
     ${modalHeader('加上蝦皮商品')}
-    <p class="form-hint modal-subtitle">待出貨清單上還沒對到商品的蝦皮商品。點一個，就對到「${esc(productLabel(p))}」。</p>
-    <div class="sheet-list">${items.map((x) => `<button type="button" class="sheet-choice" data-key="${esc(x.key)}"><b>${esc(x.product)}</b><span class="text-muted">${esc(pickSub(x))}</span></button>`).join('')
+    <p class="form-hint modal-subtitle">待出貨清單上還沒對到商品的蝦皮商品，最像的排前面。點一個，就對到「${esc(productLabel(p))}」。</p>
+    <div class="sheet-list">${items.map((x) => `<button type="button" class="sheet-choice" data-key="${esc(x.key)}"><b>${esc(x.product)}${x.score >= MIN_SCORE ? ' <span class="tag tag-plain">很像</span>' : ''}</b><span class="text-muted">${esc(pickSub(x))}</span></button>`).join('')
       || '<p class="form-hint">待出貨清單上的蝦皮商品都已經對到商品了。</p>'}</div>
     <div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn-outline" data-action="close-modal">關閉</button></div>
   </div>`);
@@ -445,6 +455,13 @@ export const ACTIONS = {
   'new-product': () => productModal(),
   'edit-product': (el) => productModal(Number(el.dataset.id)),
   'product-from-shopee': (el) => productFromShopee(el.dataset.key),
+  'link-guess': (el) => {
+    const item = unmapped().find((x) => x.key === el.dataset.key);
+    if (!item) return;
+    try { catalog.linkShopee(Number(el.dataset.id), item.keys); } catch (err) { toast(err.message, 'error'); return; }
+    toast(`已對到「${productLabel(db.get('catalog', Number(el.dataset.id)))}」`, 'success', { action: { label: '復原', run: () => { catalog.unlinkShopee(Number(el.dataset.id), item.keys); app.render(); } } });
+    app.render();
+  },
   'link-shopee': (el) => linkShopeeModal(Number(el.dataset.id)),
   'unlink-shopee': (el) => { catalog.unlinkShopee(Number(el.dataset.id), el.dataset.keys.split(',')); app.render(); },
   'add-lot': (el) => addLotModal(Number(el.dataset.id)),

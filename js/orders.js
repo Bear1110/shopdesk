@@ -320,6 +320,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     keys: [...g.keys],
     orders: g.orders.size,
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
+    mapped: !!info, // 有對到自己的商品
     image: info?.image || g.image,
     location: info?.location ?? '',
     productNote: info?.note ?? '',
