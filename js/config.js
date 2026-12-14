@@ -27,7 +27,7 @@ export const SHEET_MODE = 'pick';
 
 // Google 檔案選擇器（SHEET_MODE 'pick' 選別份、開別人分享的表）用的 API 金鑰。留空就不顯示「選別份」。
 // 跟用戶端 ID 一樣會出現在前端，不是機密；保護靠 Google Cloud 裡的限制：只允許自己的網址、只能呼叫 Google Picker API
-export const PICKER_API_KEY = '';
+export const PICKER_API_KEY = 'AIzaSyAaOHLGxq6Eb-D5GFI-IXx1FOX2MfTBGeo';
 
 // 標記在試算表的 Drive appProperties 上，用來找回網站建立的那份檔案
 export const APP_PROPERTY = { key: APP_ID, value: '1' };
