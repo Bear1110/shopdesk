@@ -78,7 +78,8 @@ const refreshBtn = () => (sync.auth.getEmail()
   ? `<button type="button" class="btn btn-primary btn-sm" data-action="sync-now">${icon('refresh')}重新讀取</button>`
   : `<button type="button" class="btn btn-primary btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button>`);
 
-const scopeLines = (m) => (state.pickScope === 'due' ? m.lines.filter((l) => dueBy(l, m.today)) : m.lines);
+/** 揀貨單要看的：還沒包的訂單（包好了就不用再拿），「今天要出」再只留到期的 */
+const scopeLines = (m) => m.lines.filter((l) => !m.marks.has(packMark(l.order_no)) && (state.pickScope !== 'due' || dueBy(l, m.today)));
 
 // ---------------------------------------------------------------- 揀貨單
 
@@ -99,7 +100,7 @@ function renderPick() {
           ${refreshBtn()}
         </div>
       </div>
-      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">同一個商品的所有訂單合成一列，照儲位排。拿好了點一下打勾。</p>')}
+      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">同一個商品的所有訂單合成一列，照儲位排；包好的訂單不列。拿好了點一下打勾，只拿了一部分的會寫「差幾件」。</p>')}
       ${problem || `
       <div class="stats">
         <div><b>${s.items - s.pickedItems}</b><span>種還沒揀</span></div>
@@ -127,7 +128,9 @@ function pickRow(p) {
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
     ${thumb(p.image)}
     <span class="pick-main"><b>${esc(p.product)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}</span>
-    <span class="pick-qty"><b>×${p.qty}</b><small>${p.orders} 單</small></span>
+    ${p.pickedQty && !p.picked // 揀了一部分（例如新進來一筆）：大字寫還差幾件
+      ? `<span class="pick-qty"><b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${p.orders} 單</small></span>`
+      : `<span class="pick-qty"><b>×${p.qty}</b><small>${p.orders} 單</small></span>`}
   </button>`;
 }
 
