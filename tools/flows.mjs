@@ -9,11 +9,12 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { writeFileSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { writeFileSync, mkdirSync, statSync, readdirSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { resolve, extname, join } from 'node:path';
 
-const ROOT = resolve(import.meta.dirname, '..');
+const ROOT = fileURLToPath(new URL('..', import.meta.url)); // import.meta.dirname 要 Node 20.11 以上
 const OUT = join(ROOT, 'tools', '.flows');
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -35,7 +36,7 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 function candidates() {
   if (process.platform === 'win32') return ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'];
-  if (process.platform !== 'darwin') return ['/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  if (process.platform !== 'darwin') return ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
   const pw = `${homedir()}/Library/Caches/ms-playwright`;
   const ver = (n) => Number(n.split('-').pop());
   let shells = [];
@@ -45,7 +46,8 @@ function candidates() {
   } catch { /* 沒有 Playwright */ }
   return [...shells, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 }
-const BROWSER = process.env.BROWSER ?? candidates().find(existsSync);
+const isFile = (p) => { try { return statSync(p).isFile(); } catch { return false; } }; // 要是執行檔，不是資料夾
+const BROWSER = process.env.BROWSER ?? candidates().find(isFile);
 if (!BROWSER) { console.error('找不到瀏覽器：設 BROWSER=<瀏覽器執行檔路徑>'); process.exit(1); }
 const PORT = 9300 + Math.floor(Math.random() * 500);
 const browser = spawn(BROWSER, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(OUT, 'profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
@@ -190,6 +192,11 @@ await click('.hour-chip[data-hour="18"]');
 await check('設定：點 18 就排 18:00、那一格變成選中', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00、18:00')`) && await js(`document.querySelector('.hour-chip[data-hour="18"]').classList.contains('on')`));
 await click('.hour-chip[data-hour="18"]');
 await check('設定：再點一下 18 點就拿掉', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00 ')`));
+await js(`document.querySelector('#time-new').value = '21:30'`);
+await click('[data-action=time-add]');
+await check('設定：自訂 21:30：列成自己的膠囊、21 那格只標虛線（不打勾）', await js(`[...document.querySelectorAll('.filter-chip')].some((c) => c.textContent.includes('21:30'))`) && await js(`document.querySelector('.hour-chip[data-hour="21"]').classList.contains('part')`));
+await click('[data-action=time-remove][data-time="21:30"]');
+await check('設定：21:30 的 × 只拿掉 21:30', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00 ')`));
 await click('[data-action=time-edit]');
 await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(await js(`!!document.querySelector('.hour-grid')`)) && await js(`[...document.querySelectorAll('.settings-row')].some((r) => r.textContent.includes('每天 09:00、15:00（台灣時間）'))`));
 

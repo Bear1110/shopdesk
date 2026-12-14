@@ -915,6 +915,7 @@ details.guide .pick-list { margin-top: 8px; }
   font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; cursor: pointer;
 }
 .hour-chip .i, .hour-chip svg { width: 14px; height: 14px; margin: 0; }
+.hour-chip.part { border-style: dashed; border-color: var(--accent); } /* 只排了這個小時的非整點（例如 21:30） */
 .hour-chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: transparent; color: var(--text-heading); font-weight: 600; }
 @media (hover: hover) { .hour-chip:not(.on):hover { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
 .hour-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

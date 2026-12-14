@@ -60,7 +60,8 @@ function sourceCard() {
  * 「AI agent 什麼時候撈」：每天的時間（台灣時間），可以加、可以拿掉（至少留一個）。存在 settings agent.times（會同步）。
  * 指令跟著寫；網站照這個提醒哪一次還沒進來。改了之後、還沒重新複製指令的話標出來（agent.copiedTimes 記上次複製時的）
  */
-let editingTimes = false; // 「AI agent 什麼時候撈」展開編輯中（點格子會重畫，要記著才不會一點就收起來）
+let editingTimes = false; // 「AI agent 什麼時候撈」展開編輯中（點格子會重畫，要記著才不會一點就收起來）；換頁就收起來
+window.addEventListener('hashchange', () => { editingTimes = false; });
 
 function scheduleRow() {
   const times = agentTimes();
@@ -88,13 +89,15 @@ function scheduleRow() {
 }
 
 /**
- * 每天幾點撈：24 個鐘點分成凌晨／早上／下午／晚上四排（Material 的篩選膠囊），點一下排那個整點、再點一下拿掉（那個小時的時間都拿掉）
+ * 每天幾點撈：24 個鐘點分成凌晨／早上／下午／晚上四排（Material 的篩選膠囊），點一下排那個整點、再點一下拿掉。
+ * 只排了那個小時的非整點（例如 21:30）：格子標一個小點（不打勾，免得看成 21:00），非整點的用下面自己的 × 拿掉
  */
 function clockFace(times) {
-  const hours = new Set(times.map((t) => Number(t.slice(0, 2))));
+  const hours = new Set(times.filter((t) => t.endsWith(':00')).map((t) => Number(t.slice(0, 2))));
+  const partly = new Set(times.filter((t) => !t.endsWith(':00')).map((t) => Number(t.slice(0, 2))));
   const PARTS = [['凌晨', 0], ['早上', 6], ['下午', 12], ['晚上', 18]];
   return `<div class="hour-grid" role="group" aria-label="每天幾點撈：點一下排、再點一下拿掉">${PARTS.map(([label, from]) => `<span class="hour-part">${label}</span>
-    ${Array.from({ length: 6 }, (_, k) => from + k).map((h) => `<button type="button" class="hour-chip${hours.has(h) ? ' on' : ''}" data-action="clock-hour" data-hour="${h}" aria-pressed="${hours.has(h)}">${hours.has(h) ? icon('tick') : ''}${String(h).padStart(2, '0')}</button>`).join('')}`).join('')}
+    ${Array.from({ length: 6 }, (_, k) => from + k).map((h) => `<button type="button" class="hour-chip${hours.has(h) ? ' on' : partly.has(h) ? ' part' : ''}" data-action="clock-hour" data-hour="${h}" aria-pressed="${hours.has(h)}">${hours.has(h) ? icon('tick') : ''}${String(h).padStart(2, '0')}</button>`).join('')}`).join('')}
   </div>`;
 }
 const saveTimes = (times) => { db.setSetting('agent.times', times.join(',')); render(); };
@@ -314,13 +317,12 @@ export const ACTIONS = {
   },
   'time-remove': (el) => saveTimes(agentTimes().filter((t) => t !== el.dataset.time)),
   'time-edit': () => { editingTimes = !editingTimes; render(); },
-  'clock-hour': (el) => {
-    const hh = String(el.dataset.hour).padStart(2, '0');
+  'clock-hour': (el) => { // 只動那個整點（非整點的用自己的 × 拿掉）
+    const t = `${String(el.dataset.hour).padStart(2, '0')}:00`;
     const times = agentTimes();
-    const inHour = times.filter((t) => t.startsWith(`${hh}:`));
-    if (!inHour.length) return saveTimes(parseTimes([...times, `${hh}:00`].join(',')));
-    if (inHour.length === times.length) return toast('至少要留一個時間', 'info');
-    saveTimes(times.filter((t) => !inHour.includes(t)));
+    if (!times.includes(t)) return saveTimes(parseTimes([...times, t].join(',')));
+    if (times.length === 1) return toast('至少要留一個時間', 'info');
+    saveTimes(times.filter((x) => x !== t));
   },
   export: () => downloadFile(`${APP_ID}-backup-${db.today()}.json`, JSON.stringify(db.exportAll(), null, 1)),
   'clear-local': () => clearLocal(),
