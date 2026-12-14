@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
+import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
 import { pickList, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc } from './ui.js';
@@ -145,8 +146,8 @@ function togglePick(key) {
   if (!p) return;
   const lks = p.lineKeys.map(pickMark);
   const done = lks.every((k) => m.marks.has(k));
-  if (done) db.removeWhere('marks', (r) => lks.includes(r.key));
-  else for (const k of lks) if (!m.marks.has(k)) db.insert('marks', { key: k, at: db.nowSQL() });
+  if (done) packing.removeMarks(lks);
+  else packing.addMarks(lks);
   render();
 }
 

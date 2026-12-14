@@ -1,0 +1,78 @@
+# 模組地圖（js/ 每個檔案做什麼、誰可以用誰、要改什麼去哪裡）
+
+沒有 build，瀏覽器直接載入 ES modules。檔案分五層，**只能往下呼叫**（上層 import 下層，不能反過來）：
+
+```
+畫面   app.js → *-page.js、sync-ui.js → view.js
+         │
+資料   model.js（畫面要的資料，只讀）
+         │
+寫入   stock.js、catalog.js、packing.js、photos.js、lists.js、batch.js、history.js、inbox.js、logs.js
+         │
+規則   orders.js、inventory.js、match.js、stock-import.js（純函式：不碰 db、不碰畫面，都有測試）
+         │
+骨架   db.js、ui.js、config.js、cloud/*（從 reze-helper 來的，改了要想想要不要改回骨架）
+```
+
+- **畫面**不直接 `db.insert/update` 業務資料：改庫存走 `stock.js`、改商品走 `catalog.js`、勾選（揀好、包好、確認寄出／取消）走 `packing.js`。
+  例外只有設定頁的欄位對應（`db.setSetting`）和危險區（整個刪掉）。
+- **規則**不能 import `db.js`、`ui.js`：要資料的話由呼叫的人傳進來。這樣才能用 `node --test` 測。
+- `ui.js` 一載入就會碰 DOM（`document.getElementById`）：會被 `node --test` 載入的檔案（寫入、規則層）不能 import 它。
+
+## 畫面層
+
+| 檔案 | 做什麼 |
+| --- | --- |
+| `app.js` | 骨架：路由（`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
+| `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁、「不在清單上了」的提醒 |
+| `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
+| `orders-page.js` | 訂單：總覽（還沒包／不在清單上／全部）、包好了（扣庫存＋復原）、不在清單上的確認（已寄出／取消了／全部當作已寄出） |
+| `products-page.js` | 商品列表與詳細：篩選、庫存批（進貨、調整、移地點）、照片、蝦皮對應（猜對應）、AI 匯入、自訂清單卡 |
+| `settings-page.js` | 設定：給 AI agent 的指令、欄位對應、貼上清單、Google 同步、匯出／匯入、危險區 |
+| `sync-ui.js` | 右上角同步狀態、登入（過期後點一下重新連線）、選試算表、頁面最上面的提醒條 |
+| `fontsize.js`、`install.js` | 設定頁的「字體大小」「下載 App」卡（骨架） |
+
+## 資料層
+
+| 檔案 | 做什麼 |
+| --- | --- |
+| `model.js` | `model({ shop })`：從訂單紀錄的本機副本＋打勾記錄算出畫面要的東西。同一份清單只解析一次（訂單紀錄一千多列）。`lines`／`past` 已經照選的賣場篩好，`allLines` 是全部賣場的（揀貨批次、包好用）；`split`（揀貨批次）、`orders`（訂單總覽）、`products`（蝦皮商品 → 儲位、照片）用到才算 |
+
+## 寫入層
+
+| 檔案 | 改什麼 |
+| --- | --- |
+| `stock.js` | 庫存批（進貨、改數量、移地點、出貨、取消出貨），每次都記一列「庫存異動」 |
+| `catalog.js` | 商品（存商品、對／拿掉蝦皮商品、AI 匯入、同步時補蝦皮商品的其他身分 `learnKeys`） |
+| `packing.js` | 畫面寫的勾選（marks）：揀好了、包好了／取消包好（＋扣庫存，扣了哪幾批記在 settings `shipped.*`）、加勾選＋復原（`addMarks`／`removeMarks`） |
+| `photos.js` | 商品照片（壓縮、張數和總量上限） |
+| `lists.js` | 使用者可以自己加的清單（狀態、狀況、原因、地點） |
+| `batch.js` | 揀貨批次（開始、結束、揀貨中新進來的訂單） |
+| `history.js` | 同步時：出貨了的訂單把包好時間寫進包貨紀錄、清掉勾選；欄位對應的設定 `aliasSettings` |
+| `inbox.js` | 訂單紀錄最後一段的本機副本（`inbox` 表，不同步）、貼上的清單（同步時接在訂單紀錄下面） |
+| `logs.js` | 要接在紀錄分頁最下面的列（揀貨紀錄、庫存異動）先排隊，同步時寫上去 |
+
+## 規則層（純函式，測試在 `test/<同名>.test.mjs`）
+
+| 檔案 | 規則 |
+| --- | --- |
+| `orders.js` | 訂單紀錄怎麼讀：欄位對應、每個賣場最新一次、不在清單上的訂單、揀貨單、訂單總覽和狀態、快速篩選、蝦皮商品的身分、勾選的鍵、給 AI agent 的指令 |
+| `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位 |
+| `match.js` | 猜蝦皮商品對到哪個自己的商品（打分數） |
+| `stock-import.js` | AI 匯入的提示詞和回覆解析 |
+
+## 要改什麼去哪裡
+
+| 想改 | 去 |
+| --- | --- |
+| 訂單紀錄的欄位、AI agent 的指令 | `orders.js` 的 `FIELDS`（新欄位只能加最後）、`agentPrompt` |
+| 什麼算「現在要出的」「不在清單上了」 | `orders.js` 的 `parseSheet`、`allOrders` |
+| 揀貨單怎麼合併、排序 | `orders.js` 的 `pickList` |
+| 訂單卡長怎樣、訂單頁的按鈕 | `orders-page.js` |
+| 包好時怎麼扣庫存 | `packing.js`（流程）、`stock.js` 的 `ship`、`inventory.js` 的 `goodLots`（扣哪批） |
+| 商品頁的篩選、排序 | `inventory.js` 的 `FILTER_GROUPS`、`SORTS` |
+| 猜對應的規則 | `match.js`（改完拿 `REALDATA/` 跑一次） |
+| 同步時多做一件事 | `cloud/sync.js` 的 `syncOnce`（在拿待同步的修改之前做，才會跟這一輪一起寫回去） |
+| 新的一頁 | 新增 `xxx-page.js`：export 畫面函式和 `ACTIONS`，資料從 `view.current()` 拿；在 `app.js` 的 `PAGES`、`ACTIONS` 加上去，`index.html` 加分頁 |
+
+為什麼這樣分、哪些做法是踩過坑才定的：見 [decisions.md](decisions.md)。

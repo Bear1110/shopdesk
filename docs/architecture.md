@@ -4,27 +4,9 @@
 
 ```
 index.html            導覽列、CSP、#page（畫面）、#modal（共用的 <dialog>）、#toast-container
-css/style.css         全部樣式（finance-watcher 深色主題）
-js/config.js          APP_ID、APP_NAME、CLIENT_ID（★ 開新專案改這裡）
-js/db.js              本機資料：SCHEMA（★ 改這裡）、localStorage、待同步、合併、備份
-js/cloud/auth.js      Google 登入（GIS token model）
-js/cloud/sheets.js    Google Sheets / Drive API
-js/cloud/sync.js      同步排程與狀態（右上角 sync-pill 讀這個）
-js/orders.js          訂單清單的規則（揀貨單、訂單總覽、欄位對應、給 AI agent 的指令）
-js/inbox.js           訂單紀錄最後一段的本機副本＋貼上的清單（同步時接在訂單紀錄下面）
-js/ui.js              畫面元件（圖示、訊息、視窗、按鈕組、表單、確認、列印）
-js/update.js          偵測新版本
-js/install.js         設定頁的「下載 App」（安裝成 App）
-js/fontsize.js        設定頁的「字體大小」（標準／大／特大，每台裝置自己記）
-js/model.js           畫面要的資料（解析過的清單、揀貨批次、訂單總覽、商品儲位；同一份清單只算一次）
-js/view.js            各頁共用：畫面狀態 state、current()、render()、清單來源說明、賣場小分頁
-js/pick-page.js       揀貨單（#pick）
-js/orders-page.js     訂單（#orders）：總覽、包好了、不在清單上的確認
-js/products-page.js   商品（#products、#product=<id>）
-js/settings-page.js   設定（#settings）
-js/sync-ui.js         同步狀態、登入、選試算表、提醒條
-js/app.js             骨架：路由、事件分派、開機（各頁的 ACTIONS 併在這裡）
-test/                 node --test
+css/style.css         全部樣式
+js/                   每個檔案做什麼、誰可以用誰、要改什麼去哪裡：見 modules.md
+test/                 node --test（規則層每個檔案一份）
 ```
 
 ## 原則

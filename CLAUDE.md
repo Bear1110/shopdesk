@@ -31,6 +31,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，一天可�
 
 ## 檔案怎麼分
 
+完整的模組地圖（每個檔案做什麼、分層、只能往下呼叫、要改什麼去哪裡）在 [docs/modules.md](docs/modules.md)；**加檔案、搬函式之後要更新它**。
 一頁一個檔案（`js/pick-page.js`、`orders-page.js`、`products-page.js`、`settings-page.js`），各自 `export` 畫面函式和 `ACTIONS`，`app.js` 只有路由、事件分派、開機。
 各頁要的資料從 `view.js` 的 `current()` 拿（= `js/model.js` 的 `model({ shop })`，已經照選的賣場篩好；`allLines` 是全部賣場的），不要自己 parse 清單。
 規則（純函式）放 `orders.js`／`inventory.js`／`match.js` 這些有測試的模組；改資料的放 `stock.js`／`catalog.js`／`packing.js`。新頁面照這個切法加一個檔案。
