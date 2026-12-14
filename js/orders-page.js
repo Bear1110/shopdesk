@@ -61,6 +61,8 @@ const orderNotes = (o) => [
   ...[['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
     .map(([k, v]) => `<p class="order-alert">${icon('message')}<span><b>${k}</b>：${esc(v)}</span></p>`),
 ].join('');
+/** 買家、物流、期限（訂單卡、包貨模式） */
+const metaLine = (o) => `<p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>`;
 /** 一單好幾件：寫出來，包的時候數一下 */
 const countLine = (o) => (o.units > 1 ? `<p class="order-count">共 ${o.units} 件${o.items.length > 1 ? `（${o.items.length} 種）` : ''}</p>` : '');
 const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單號', 'order-no order-sub') : '');
@@ -101,7 +103,7 @@ function orderCard(o, showShop) {
       ${copyBtn(o.order_no, '訂單編號')}
       ${orderTags(o, showShop)}
     </div>
-    <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+    ${metaLine(o)}
     ${o.tracking ? `<p class="text-muted">物流單號 ${trackingBtn(o)}</p>` : ''}
     ${countLine(o)}
     <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b>×${i.qty}</b></li>`).join('')}</ul>
@@ -175,7 +177,7 @@ function packOne(orderNo, m = current()) {
 
 let pack = null; // { orderNo, checked: Set<商品的位置>, skipped: Set<訂單編號>, done: 包了幾筆 }
 
-const packQueue = () => searched(ordersFor(current(), 'todo').filtered).filter((o) => !pack.skipped.has(o.order_no));
+const packQueue = (m) => searched(ordersFor(m, 'todo').filtered).filter((o) => !pack.skipped.has(o.order_no));
 
 function startPack() {
   pack = { orderNo: '', checked: new Set(), skipped: new Set(), done: 0 };
@@ -183,8 +185,10 @@ function startPack() {
   modal.addEventListener('close', () => { pack = null; render(); }, { once: true });
 }
 
-function drawPack() {
-  const queue = packQueue();
+/** fresh：重算佇列（包好、跳過、復原之後）；打勾只換畫面，用上次算的（不用每點一下就重算全部訂單） */
+function drawPack(fresh = true) {
+  if (fresh || !pack.view) { const m = current(); pack.view = { queue: packQueue(m), shops: m.multiShop && m.shopNames }; }
+  const { queue, shops } = pack.view;
   const o = queue.find((x) => x.order_no === pack.orderNo) ?? queue[0];
   if (!o) {
     openModal(`<div class="modal pack-modal">${modalHeader('包貨')}
@@ -192,14 +196,14 @@ function drawPack() {
       <div class="form-actions"><span class="spacer"></span>${pack.skipped.size ? '<button type="button" class="btn btn-outline" data-action="pack-again">回頭包跳過的</button>' : ''}<button type="button" class="btn btn-primary" data-action="close-modal">完成</button></div></div>`);
     return;
   }
-  if (o.order_no !== pack.orderNo) pack = { ...pack, orderNo: o.order_no, checked: new Set() };
+  if (o.order_no !== pack.orderNo) { pack.orderNo = o.order_no; pack.checked = new Set(); }
   const left = o.items.length - pack.checked.size;
   const item = (i, n) => `<button type="button" class="pack-item ${pack.checked.has(n) ? 'done' : ''}" data-action="pack-tick" data-i="${n}" aria-pressed="${pack.checked.has(n)}">
       <span class="pick-check">${icon('tick')}</span>${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b class="pack-qty">×${i.qty}</b></button>`;
   openModal(`<div class="modal pack-modal">
     ${modalHeader(`包貨 · 還有 ${queue.length} 筆`)}
-    <div class="pack-head">${copyBtn(o.order_no, '訂單編號')}${orderTags(o, current().multiShop && current().shopNames)}</div>
-    <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+    <div class="pack-head">${copyBtn(o.order_no, '訂單編號')}${orderTags(o, shops)}</div>
+    ${metaLine(o)}
     ${orderNotes(o)}
     ${countLine(o)}
     <div class="pack-items">${o.items.map(item).join('')}</div>
@@ -212,7 +216,7 @@ function drawPack() {
 
 const PACK_ACTIONS = {
   'pack-start': () => startPack(),
-  'pack-tick': (el) => { const n = Number(el.dataset.i); if (!pack.checked.delete(n)) pack.checked.add(n); drawPack(); },
+  'pack-tick': (el) => { const n = Number(el.dataset.i); if (!pack.checked.delete(n)) pack.checked.add(n); drawPack(false); },
   'pack-skip': () => { pack.skipped.add(pack.orderNo); drawPack(); },
   'pack-again': () => { pack.skipped.clear(); drawPack(); },
   'pack-done': () => { packOne(pack.orderNo); pack.done++; drawPack(); },

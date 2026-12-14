@@ -390,3 +390,15 @@ test('揀貨單：帶可以出的件數（available），比要拿的少時畫�
   assert.equal(p.available, 1);
   assert.equal(pickList([{ order_no: 'A', product: 'y', qty: 1 }])[0].available, null); // 沒對到：不知道
 });
+
+test('pickGroups：照地點分段（照原本順序），沒地點的分「沒有庫存」「還沒對應」放最後；lowStock 比要拿的少才標', async () => {
+  const { pickGroups } = await import('../js/orders.js');
+  const p = (product, location, mapped, qty = 1) => ({ product, location, mapped, qty });
+  const groups = pickGroups([p('未對應', '', false), p('A1', 'A倉', true, 2), p('沒貨', '', true), p('家1', '家裡', true), p('A2', 'A倉', true)]);
+  assert.deepEqual(groups.map((g) => [g.label, g.items.map((x) => x.product), g.units]),
+    [['A倉', ['A1', 'A2'], 3], ['家裡', ['家1'], 1], ['沒有庫存（找不到放哪）', ['沒貨'], 1], ['還沒對應（不知道放哪）', ['未對應'], 1]]);
+  const { shopeeIndex } = await import('../js/inventory.js');
+  const lots = (qty) => new Map([[1, { lots: [{ product_id: 1, qty, condition: '正常', location: '家裡', expiry: '' }] }]]);
+  const row = (qty) => pickList([{ order_no: 'A', product: 'x', option_id: '1', qty: 3 }], { products: shopeeIndex([{ id: 1, name: 'x', shopee: 'opt:1' }], lots(qty), { normal: '正常' }) })[0];
+  assert.deepEqual([row(1).lowStock, row(3).lowStock, row(0).lowStock], [true, false, false]); // 0 件的在「沒有庫存」那段，不另外標
+});

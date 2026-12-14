@@ -399,7 +399,8 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
     mapped: !!info, // 有對到自己的商品
     ...ownFields(info, g.image),
-    available: info ? info.available ?? null : null, // 可以出的件數（對到商品才有）
+    available: info?.available ?? null, // 可以出的件數（對到商品才有）
+    lowStock: info?.available > 0 && info.available < g.qty, // 有庫存但比要拿的少（0 件的在 pickGroups 的「沒有庫存」那段）
     location: info?.location ?? '',
     productNote: info?.note ?? '',
     picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),
@@ -476,11 +477,34 @@ export function applyFilter(orders, id) {
 }
 
 /** 數字摘要：幾筆訂單、幾種商品、幾件、揀好幾種、包好幾筆 */
+/** 件數加總（揀貨單的列、分段） */
+export const unitsOf = (picks) => picks.reduce((n, p) => n + p.qty, 0);
+
+/**
+ * 揀貨單照地點分段（pickList 的列，已經照地點排好）：[{ key, label, items, units }]。
+ * 有地點的照原本順序；沒地點的放最後兩段：「沒有庫存」（對到商品但沒有可以出的批）、「還沒對應」（不知道放哪）
+ */
+export function pickGroups(picks) {
+  const byLoc = new Map();
+  const noStock = [];
+  const unmapped = [];
+  for (const p of picks) {
+    if (!p.location) (p.mapped ? noStock : unmapped).push(p);
+    else if (byLoc.has(p.location)) byLoc.get(p.location).push(p);
+    else byLoc.set(p.location, [p]);
+  }
+  return [
+    ...[...byLoc].map(([loc, items]) => ({ key: `loc:${loc}`, label: loc, items })),
+    { key: 'no-stock', label: '沒有庫存（找不到放哪）', items: noStock },
+    { key: 'unmapped', label: '還沒對應（不知道放哪）', items: unmapped },
+  ].filter((g) => g.items.length).map((g) => ({ ...g, units: unitsOf(g.items) }));
+}
+
 export function summary(picks, orders) {
   return {
     orders: orders.length,
     items: picks.length,
-    units: picks.reduce((n, p) => n + p.qty, 0),
+    units: unitsOf(picks),
     pickedItems: picks.filter((p) => p.picked).length,
     pickedUnits: picks.reduce((n, p) => n + p.pickedQty, 0),
     packed: orders.filter((o) => o.packed).length,

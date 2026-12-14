@@ -5,7 +5,7 @@ import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
-import { pickList, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
+import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, guide } from './ui.js';
 import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote } from './view.js';
 
@@ -24,29 +24,21 @@ const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames, flagUnm
 
 let doneOpen = false; // 「已揀好」那段有沒有展開：打勾會重畫，展開了就一直開著
 
-/** 分段的標題：地點；沒地點的分成「沒有庫存」（對到了但沒有可以出的批）和「還沒對應」（不知道放哪），放最後 */
-const groupOf = (p) => (p.location ? { key: `loc:${p.location}`, label: p.location } : p.mapped ? { key: '~1', label: '沒有庫存（找不到放哪）' } : { key: '~2', label: '還沒對應（不知道放哪）' });
-
 /**
- * 揀貨清單：還沒揀的照地點分段（「家裡 · 2 種 5 件」），揀好的收到最下面「已揀好」（點開看、可以取消）。
- * 這張單上都沒有照片就不留照片欄（不然每列一塊空白框）
+ * 揀貨清單：還沒揀的照地點分段（orders.pickGroups：「家裡 · 2 種 5 件」），揀好的收到最下面「已揀好」（點開看、可以取消）。
+ * 這張單上都沒有照片就不留照片欄（不然每列一塊空白框）。split：false 的話不分已揀好（下一批的預覽）
  */
-function pickSections(picks, active, opts, { done = true } = {}) {
+function pickSections(picks, active, opts, { split = true } = {}) {
   const o = { ...opts, noThumb: !picks.some((p) => p.image) };
-  const todo = done ? picks.filter((p) => !p.picked) : picks;
-  const groups = new Map();
-  for (const p of todo) {
-    const g = groupOf(p);
-    if (!groups.has(g.key)) groups.set(g.key, { ...g, items: [] });
-    groups.get(g.key).items.push(p);
-  }
-  // 有地點的照原本順序在前，沒地點的兩段在最後
-  const sections = [...groups.values()].sort((a, b) => (a.key[0] === '~' ? a.key : '').localeCompare(b.key[0] === '~' ? b.key : '')).map((g) => `<div class="pick-group">
-    <h4>${esc(g.label)}<small>${g.items.length} 種 · ${g.items.reduce((n, p) => n + p.qty, 0)} 件</small></h4>
+  const todo = split ? picks.filter((p) => !p.picked) : picks;
+  const picked = split ? picks.filter((p) => p.picked) : [];
+  // 沒在用商品（一個都沒建）：都不知道放哪，不分段、不寫地點（不然整張單頂著一個「還沒對應」）
+  const grouped = opts.flagUnmapped;
+  const sections = !grouped ? todo.map((p) => pickRow(p, active, o)).join('') : pickGroups(todo).map((g) => `<div class="pick-group">
+    <h4>${esc(g.label)}<small>${g.items.length} 種 · ${g.units} 件</small></h4>
     ${g.items.map((p) => pickRow(p, active, o)).join('')}</div>`).join('');
-  const picked = done ? picks.filter((p) => p.picked) : [];
-  const doneHtml = picked.length ? `<details class="pick-done" id="pick-done"${doneOpen ? ' open' : ''}><summary>${icon('tick')}已揀好 ${picked.length} 種 · ${picked.reduce((n, p) => n + p.qty, 0)} 件</summary>
-    ${picked.map((p) => pickRow(p, active, { ...o, showLoc: true })).join('')}</details>` : '';
+  const doneHtml = picked.length ? `<details class="pick-done" id="pick-done"${doneOpen ? ' open' : ''}><summary>${icon('tick')}已揀好 ${picked.length} 種 · ${unitsOf(picked)} 件</summary>
+    ${picked.map((p) => pickRow(p, active, { ...o, showLoc: grouped })).join('')}</details>` : '';
   return `<div class="pick-list ${active ? '' : 'preview'} ${o.noThumb ? 'no-thumb' : ''}">${sections || (picked.length ? '<div class="empty-state">都揀好了 🎉</div>' : '')}${doneHtml}</div>`;
 }
 
@@ -106,13 +98,13 @@ const hhmm = (s) => String(s ?? '').match(/(\d{1,2}:\d{2})/)?.[1] ?? '';
  */
 function nextBatchSection(next, orders, m) {
   const picks = pickList(next, { products: m.products, marks: m.marks });
-  const units = picks.reduce((n, p) => n + p.qty, 0);
+  const units = unitsOf(picks);
   const opts = rowOpts(m);
   return `<details class="next-batch">
     <summary><span class="next-batch-title">${icon('inbox')}下一批</span>
       <span class="tag tag-warn">新進來 ${orders} 筆訂單 · ${units} 件</span>
       <span class="next-batch-note">這批結束後再揀 <span class="next-batch-arrow">${icon('chevron-right')}</span></span></summary>
-    ${pickSections(picks, false, opts, { done: false })}
+    ${pickSections(picks, false, opts, { split: false })}
   </details>`;
 }
 
@@ -168,8 +160,8 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmap
     <a class="pick-orders" href="#orders=${encodeURIComponent(p.key)}" title="看是哪幾筆訂單">${p.orders} 單</a></div>`;
 }
 
-/** 庫存不夠：網站記的可以出的件數比這列要拿的少（0 件的已經在「沒有庫存」那段）。包好時才發現就太晚了 */
-const shortTag = (p) => (p.available != null && p.available > 0 && p.available < p.qty
+/** 庫存不夠（orders.pickList 的 lowStock）：包好時才發現就太晚了 */
+const shortTag = (p) => (p.lowStock
   ? ` <span class="tag tag-bad" title="網站記的庫存比要拿的少：先確認架上還有沒有">庫存只剩 ${p.available}</span>` : '');
 
 /** 點一列：這個商品（這批、目前範圍內）的所有訂單一起打勾／取消 */
@@ -187,11 +179,11 @@ function togglePick(key) {
 
 function printPick() {
   const m = current();
-  const picks = pickList(scopeLines(m), { products: m.products, marks: m.marks });
+  const picks = pickGroups(pickList(scopeLines(m), { products: m.products, marks: m.marks })).flatMap((g) => g.items); // 跟畫面一樣的順序（地點分段，沒地點的在最後）
   const shops = (p) => (m.multiShop && p.shops.length ? `<br>${p.shops.map(([s, n]) => `${esc(shopLabel(s))} ${n}`).join('　')}` : '');
   const rows = picks.map((p) => `<tr><td class="print-box">☐</td><td>${esc(p.location)}</td><td><b>${esc(p.name || p.product)}</b>${p.name ? `<br>蝦皮：${esc(p.product)}` : ''}${p.variant ? `<br>${esc(p.variant)}` : ''}${shops(p)}</td><td>${esc(p.sku)}</td><td class="num">${p.qty}</td><td class="num">${p.orders}</td></tr>`).join('');
   printDoc(`<div class="print-sheet"><h2>揀貨單 ${esc(m.batch?.no ?? m.today)}${state.pickScope === 'due' ? '（今天要出）' : ''}</h2>
-    <p>${esc(sourceMeta(m))} · ${picks.length} 種 · ${picks.reduce((n, p) => n + p.qty, 0)} 件</p>
+    <p>${esc(sourceMeta(m))} · ${picks.length} 種 · ${unitsOf(picks)} 件</p>
     <table><thead><tr><th></th><th>儲位</th><th>商品</th><th>貨號</th><th class="num">數量</th><th class="num">訂單</th></tr></thead><tbody>${rows}</tbody></table></div>`,
   `揀貨單-${m.today}`);
 }
