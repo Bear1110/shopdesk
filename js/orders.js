@@ -37,6 +37,10 @@ export const FIELDS = [
   { key: 'paid', order: true, label: '買家實付', aliases: ['實付金額', '訂單金額', '訂單總金額', 'total', 'paid'] },
   // 有好幾個賣場時，這筆訂單是哪個賣場的。放最後：「訂單紀錄」是一直往下加的，新欄位接在右邊，舊的列才不會錯位
   { key: 'shop', order: true, label: '賣場', aliases: ['賣場名稱', '商店', '店名', '商店名稱', '店鋪', 'shop', 'shopname', 'store'] },
+  // 這筆訂單在蝦皮「待出貨」裡是「待處理」還是「已處理」（按了安排出貨、印了寄件單）
+  { key: 'status', order: true, label: '狀態', aliases: ['訂單狀態', '處理狀態', 'status'] },
+  // 蝦皮賣家中心這筆訂單的網址（AI agent 打開訂單時的網址）：訂單卡上「在蝦皮開啟」
+  { key: 'link', order: true, label: '訂單連結', aliases: ['連結', '訂單網址', '網址', 'url', 'link'] },
 ];
 
 export const HEADER_ROW = FIELDS.map((f) => f.label);
@@ -140,6 +144,9 @@ export const itemKey = (line) => itemKeys(line)[0];
 /** 這一列對到的商品資訊（index：蝦皮商品鍵 → 資訊，例如 shopeeIndex）：任何一個身分對上就算 */
 export const infoOf = (line, index) => itemKeys(line).map((k) => index[k] ?? (index.get ? index.get(k) : undefined)).find(Boolean);
 
+/** 揀貨單上這一列是哪一個（pickList 的 key）：對到商品的用商品（兩個賣場、好幾個身分合成一列），沒對到的用 itemKey */
+export const pickKeyOf = (line, products, info = infoOf(line, products)) => (info?.productId ? `prod:${info.productId}` : itemKey(line));
+
 export function itemKeys(line) {
   const sku = line.option_sku || line.sku;
   return [line.option_id && `opt:${line.option_id}`, sku && `sku:${sku}`, `${line.product}｜${line.variant}`].filter(Boolean);
@@ -167,25 +174,35 @@ export const lineKey = (line) => `${line.order_no}#${itemKey(line)}`;
 /** 存在 marks 表的鍵：揀好了 pick:<lineKey>、包好了 pack:<訂單編號> */
 export const pickMark = (lk) => `pick:${lk}`;
 export const packMark = (orderNo) => `pack:${orderNo}`;
+/** 不在清單上的訂單，使用者確認「取消了」（不扣庫存） */
+export const voidMark = (orderNo) => `void:${orderNo}`;
 /** 這筆訂單在進行中的揀貨批次裡（js/batch.js） */
 export const batchMark = (orderNo) => `batch:${orderNo}`;
 
-/**
- * 整份分頁（二維陣列，第一列是標題）→ 這一批要出的商品。
- * 回傳 { lines, fetchedAt, batches, rows, unknown, missing }：
- *   lines     最新一批的商品（同一筆訂單同一個商品重複寫兩次只算一次，後面的蓋前面的）
- *   fetchedAt 最新一批的撈取時間（原樣，沒有這欄就是 ''）
- *   batches   分頁裡有幾批（不同天）；AI agent 用「往下加」的寫法時會大於 1
- *   rows      有資料的列數（不含標題）
- */
-/** 一個賣場的清單比最新的舊超過這麼多天就不算了（AI agent 不再撈那個賣場） */
-export const SHOP_STALE_DAYS = 3;
+/** 撈取時間 → 'YYYY-MM-DD HH:MM'（沒寫時間當 00:00）。認不得回傳 '' */
+export function normRun(s, today = '') {
+  const day = normDate(s, today);
+  if (!isDate(day)) return '';
+  const t = String(s).match(/(\d{1,2}):(\d{2})/);
+  return `${day} ${t ? `${pad(t[1])}:${t[2]}` : '00:00'}`;
+}
+const minutesOf = (run) => Date.parse(run.replace(' ', 'T')) / 60000;
+/** 同一次撈取：AI agent 一頁一頁寫，撈取時間可能差幾分鐘。最新的往前這麼多分鐘內都算同一次 */
+export const RUN_GAP = 30;
 
+/**
+ * 「訂單紀錄」分頁（二維陣列，第一列是標題；AI agent 每次撈完接在最下面）→ 現在要出的商品＋以前撈到過、現在不在的訂單。
+ * 回傳 { lines, past, fetchedAt, shops, batches, rows, unknown, missing }：
+ *   lines     每個賣場最新一次撈取的商品（同一筆訂單同一個商品寫兩次只算一次，後面的蓋前面的）
+ *   past      以前撈到過、最新一次沒有的訂單：[{ order_no, shop, last: 最後一次撈到的時間, lines }]（出貨、取消，或被改了狀態）
+ *   fetchedAt 最新一次的撈取時間（原樣）；shops 每個賣場最新一次 [{ shop（沒寫的是 ''）, day, run, fetchedAt }]
+ *   batches   分頁裡有幾天的資料；rows 有資料的列數（不含標題）
+ */
 export function parseSheet(values, { extra = {}, today = '' } = {}) {
   const [headers = [], ...body] = values ?? [];
   const { cols, extraCols, unknown, missing } = mapHeaders(headers, extra);
   const rows = body.filter(hasData);
-  const empty = { lines: [], fetchedAt: '', shops: [], batches: 0, rows: rows.length, unknown, missing };
+  const empty = { lines: [], past: [], fetchedAt: '', shops: [], batches: 0, rows: rows.length, unknown, missing };
   if (missing.length) return empty;
 
   const parsed = rows.map((r) => {
@@ -196,39 +213,48 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     line.image = normImage(line.image);
     line.extra = {};
     extraCols.forEach((i, j) => { if (cell(r, i)) line.extra[unknown[j]] = cell(r, i); });
-    line.batch = line.fetched_at ? normDate(line.fetched_at, today).slice(0, 10) : '';
+    line.run = line.fetched_at ? normRun(line.fetched_at, today) : '';
     return line;
   });
 
-  // 每個賣場只看它最新的那一天（某個賣場今天沒撈成，還是看得到它昨天的）。不算進來的：
-  // 比最新的一天舊超過 SHOP_STALE_DAYS 天的賣場（大概不撈了）、還沒有「賣場」欄時的舊資料（有寫賣場的更新了就是被取代了）。
-  // 沒寫撈取時間的列（例如自己手動加的）一律算進去
-  const batchList = [...new Set(parsed.map((l) => l.batch).filter(Boolean))].sort();
-  const byShop = new Map(); // 賣場 → { shop, day, fetchedAt }
+  // 每個賣場只看它最新的一次撈取（某個賣場今天沒撈成，還是看得到它上一次的；很久沒撈的「不是今天的」提醒會一直在）。
+  // 還沒有「賣場」欄時的舊資料：有寫賣場的撈得比它新，就是被取代了。沒寫撈取時間的列（例如自己手動加的）一律算進去
+  const days = new Set(parsed.map((l) => l.run.slice(0, 10)).filter(Boolean));
+  const byShop = new Map(); // 賣場 → { shop, run: 最新一次 }
   for (const l of parsed) {
-    if (!l.batch) continue;
-    const s = byShop.get(l.shop);
-    if (!s || l.batch > s.day) byShop.set(l.shop, { shop: l.shop, day: l.batch, fetchedAt: l.fetched_at });
-    else if (l.batch === s.day && l.fetched_at > s.fetchedAt) s.fetchedAt = l.fetched_at;
+    if (l.run && !(l.run <= (byShop.get(l.shop)?.run ?? ''))) byShop.set(l.shop, { shop: l.shop, run: l.run });
   }
-  const newest = batchList.at(-1) ?? '';
   const named = [...byShop.values()].filter((s) => s.shop);
-  for (const s of [...byShop.values()]) {
-    const stale = (Date.parse(newest) - Date.parse(s.day)) / 86400000 > SHOP_STALE_DAYS;
-    if (stale || (!s.shop && named.some((n) => n.day > s.day))) byShop.delete(s.shop);
-  }
-  const shops = [...byShop.values()];
-  const current = parsed.filter((l) => !l.batch || byShop.get(l.shop)?.day === l.batch);
+  for (const s of [...byShop.values()]) if (!s.shop && named.some((n) => n.run > s.run)) byShop.delete('');
+  const inLatest = (l) => { const s = byShop.get(l.shop); return !!s && minutesOf(s.run) - minutesOf(l.run) <= RUN_GAP; };
+  const isCurrent = (l) => !l.run || inLatest(l);
+  const shops = [...byShop.values()].map((s) => ({
+    ...s, day: s.run.slice(0, 10),
+    fetchedAt: parsed.filter((l) => l.shop === s.shop && l.run && inLatest(l)).map((l) => l.fetched_at).sort().at(-1) ?? '',
+  }));
   const fetchedAt = shops.map((s) => s.fetchedAt).sort().at(-1) ?? '';
 
-  const byKey = new Map();
-  for (const l of current) {
-    if (!l.order_no || !l.product) continue; // 只有撈取時間的列：代表「今天撈過、沒有待出貨」
-    const { batch, ...line } = l;
-    byKey.set(lineKey(line), line);
-  }
-  // shops：算進來的賣場 [{ shop（沒寫的是 ''）, day, fetchedAt }]：顯示撈取時間、提醒哪個賣場今天還沒進來
-  return { lines: [...byKey.values()], fetchedAt, shops, batches: batchList.length, rows: rows.length, unknown, missing };
+  const dedupe = (list) => { // 同一筆訂單同一個商品只留一列（後面的蓋前面的）
+    const byKey = new Map();
+    for (const l of list) {
+      if (!l.order_no || !l.product) continue; // 只有撈取時間的列：代表「撈過、沒有待出貨」
+      const { run, ...line } = l;
+      byKey.set(lineKey(line), line);
+    }
+    return [...byKey.values()];
+  };
+  const lines = dedupe(parsed.filter(isCurrent));
+
+  // 以前撈到過、現在不在的訂單：每筆用它最後一次撈到的那幾列
+  const open = new Set(lines.map((l) => l.order_no));
+  const gone = new Map(); // 訂單 → 列
+  for (const l of parsed) if (l.order_no && l.run && !open.has(l.order_no)) (gone.get(l.order_no) ?? gone.set(l.order_no, []).get(l.order_no)).push(l);
+  const past = [...gone].map(([order_no, list]) => {
+    const last = list.reduce((m, l) => (l.run > m ? l.run : m), '');
+    const mine = list.filter((l) => minutesOf(last) - minutesOf(l.run) <= RUN_GAP);
+    return { order_no, shop: mine[0].shop, last, lines: dedupe(mine) };
+  }).filter((p) => p.lines.length);
+  return { lines, past, fetchedAt, shops, batches: days.size, rows: rows.length, unknown, missing };
 }
 
 /** 'A-2' < 'A-10'；空的排最後 */
@@ -306,7 +332,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   for (const l of lines) {
     const keys = itemKeys(l);
     const info = infoOf(l, products);
-    const gk = info?.productId ? `prod:${info.productId}` : keys[0];
+    const gk = pickKeyOf(l, products, info);
     const g = groups.get(gk) ?? { key: gk, info, keys: new Set(), product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
     for (const x of keys) g.keys.add(x);
@@ -367,7 +393,7 @@ export const ORDER_FILTERS = [
 ];
 
 /** 依清單上出現的值自動長出來的篩選（id 是 前綴＋值）。之後要「依買家」「依付款方式」就在這裡加一筆 */
-const DYNAMIC_FILTERS = [{ prefix: 'shop:', field: 'shop' }, { prefix: 'carrier:', field: 'carrier' }];
+const DYNAMIC_FILTERS = [{ prefix: 'carrier:', field: 'carrier' }]; // 賣場用頁面最上面的小分頁切
 const valueFilter = ({ prefix, field }, value) => ({ id: prefix + value, label: value, test: (o) => o[field] === value });
 
 /** id → 篩選；認不得的回傳 null（當成全部） */
@@ -420,25 +446,28 @@ export function parseMark(key) {
 }
 
 /**
- * 出貨了的訂單：不在清單上、而且最後一次打勾超過 graceDays 天（AI agent 偶爾漏撈一筆時不會誤判）。
+ * 出貨了的訂單：不在清單上、而且離開清單（lastSeen：訂單 → 最後一次撈到的時間，parseSheet 的 past）和最後一次打勾都超過 graceDays 天
+ * （AI agent 偶爾漏撈一筆時不會誤判）。按了「取消了」的（void）留 VOID_DAYS 天，訂單總覽才看得出是取消的。
  * 回傳 { log: [{ order_no, at }] 有「包好了」的（要寫進包貨紀錄）, remove: [這些訂單的所有勾選鍵] }。
  * 清單是空的時候什麼都不做（可能只是還沒讀到）。
  */
-export function shippedOrders(marks, lines, today, graceDays = 3) {
+export const VOID_DAYS = 30;
+export function shippedOrders(marks, lines, today, graceDays = 3, lastSeen = {}) {
   if (!lines.length || !isDate(today)) return { log: [], remove: [] };
   const live = new Set(lines.map((l) => l.order_no));
-  const cutoff = new Date(Date.parse(today) - graceDays * 86400000).toISOString().slice(0, 10);
+  const cutoff = (days) => new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10);
   const byOrder = new Map();
   for (const m of marks) {
     const { kind, order } = parseMark(m.key);
     if (live.has(order)) continue;
-    const g = byOrder.get(order) ?? { keys: [], pack: null, last: '' };
+    const g = byOrder.get(order) ?? { keys: [], pack: null, void: false, last: String(lastSeen[order] ?? '') };
     g.keys.push(m.key);
     if (kind === 'pack') g.pack = m.at;
+    if (kind === 'void') g.void = true;
     if (String(m.at) > g.last) g.last = String(m.at);
     byOrder.set(order, g);
   }
-  const done = [...byOrder].filter(([, g]) => g.last.slice(0, 10) < cutoff);
+  const done = [...byOrder].filter(([, g]) => g.last.slice(0, 10) < cutoff(g.void ? VOID_DAYS : graceDays));
   return {
     log: done.filter(([, g]) => g.pack).map(([order_no, g]) => ({ order_no, at: g.pack })),
     remove: done.flatMap(([, g]) => g.keys),
@@ -478,26 +507,47 @@ export function parseDelimited(text) {
 }
 
 /** 給 AI agent 的指令（使用者複製貼到 AI agent 的排程任務裡）。只有格式說明，不含任何資料。 */
-export function agentPrompt({ sheetUrl = '<試算表網址>', tab, archiveTab }) {
-  return `每天早上 9:00 幫我做這件事：
+export function agentPrompt({ sheetUrl = '<試算表網址>', archiveTab }) {
+  return `每天早上 9:00 幫我做這件事（一天想多撈幾次也可以，例如下午再一次，每次都照下面做）：
 
-1. 撈出蝦皮賣家中心「待出貨」的所有訂單（每一頁都要看完）。
+1. 到蝦皮賣家中心「我的銷售 → 待出貨」，「訂單狀態」選「全部」（待處理和已處理都要），撈出所有訂單（每一頁都要看完）。
+   有好幾個賣場的話，每個賣場各做一次第 1～4 步。
 2. 打開這份 Google 試算表：${sheetUrl}
-   找到「${tab}」分頁。第一列是標題，不要改。
-3. 把第 2 列以下「賣場」欄是這個賣場的舊資料清掉（別的賣場的列不要動；第一次用、還沒有「賣場」欄的舊資料也一起清掉），再把這次撈到的資料寫在最下面：
+   找到「${archiveTab}」分頁。第一列是標題，不要改。
+3. 把這次撈到的資料接在「${archiveTab}」的最下面（從第一個空白列開始寫）：
+   - **不要清掉、不要改、不要刪**上面任何一列（這是永久的紀錄，網站自己會看最新一次撈的是哪些）
    - 一筆訂單裡的「每一個商品規格」寫一列（同一筆訂單有 3 種規格就寫 3 列，訂單資料每列都重複填）
    - 欄位照第一列的標題填，拿不到的留空白。要填的欄位：
      ${HEADER_ROW.join('、')}
      第一列少了哪一欄，就把那一欄的標題加在第一列最右邊再填（不要改已經有的標題、不要調順序）
-   - 賣場：這個蝦皮賣場的名稱（賣家中心左上角的賣場名稱），每一列都要填。有好幾個賣場的話，每個賣場分開做一次第 1～5 步，寫進同一份試算表、同樣的分頁
-   - 撈取時間：這次撈取的時間，格式 2026-12-15 09:00，每一列都填一樣的
+   - 撈取時間：這次撈取的時間，格式 2026-12-15 09:00，這次寫的每一列都填一樣的
+   - 賣場：這個蝦皮賣場的名稱（賣家中心左上角），每一列都要填
+   - 狀態：這筆訂單在「待出貨」裡是「待處理」還是「已處理」
+   - 選項ID：一定要填（商品規格的 ID），照原樣寫，不要變成科學記號（例如 2.06912E+11）；商品ID、物流單號、訂單編號也一樣
+   - 訂單連結：打開這筆訂單時瀏覽器網址列的網址（拿不到就留空白）
    - 日期用 2026/12/16 或 2026/12/16 20:52 這種格式
-   - 商品ID、選項ID、物流單號、訂單編號照原樣寫，不要變成科學記號（例如 2.06912E+11）
    - 商品圖片：選項的圖片網址（https:// 開頭那串），只要網址，不要貼圖片、不要用 =IMAGE()
-4. 如果今天沒有待出貨的訂單，還是要寫一列：只填「賣場」和「撈取時間」，其他空白（讓我知道你今天有撈過）。
-5. 把第 3、4 步寫進「${tab}」的同一批資料，再「接在」同一份試算表「${archiveTab}」分頁的最下面：
-   - 從第一個空白列開始寫，**不要清掉、不要改、不要刪**上面的任何資料（這是永久的紀錄）
-   - 欄位一樣照「${archiveTab}」第一列的標題填；第一列少了哪一欄，就加在最右邊
-   - 同一筆訂單昨天寫過、今天還在待出貨，今天照樣再寫一次（我要靠每天出現的日期算出貨花了幾天）
-6. 完成後回報：每個賣場撈到幾筆訂單、幾列商品，兩個分頁都寫好了沒。`;
+4. 如果這次沒有待出貨的訂單，還是要寫一列：只填「撈取時間」和「賣場」，其他空白（讓我知道你撈過、清單是空的）。
+5. 完成後回報：每個賣場撈到幾筆訂單、寫了幾列。`;
+}
+
+/** 不在清單上多久以內算「不見了、要確認」；超過就當作已經寄出 */
+export const GONE_HOURS = 48;
+const ORDER_STATE_RANK = { open: 0, gone: 1, shipped: 2, cancelled: 2 };
+
+/**
+ * 訂單總覽：清單上的（state 'open'）＋以前撈到過、現在不在的（past）。不在的：
+ *   'cancelled' 按了「取消了」、'shipped' 包好了（或按了「已寄出」）或不見超過 GONE_HOURS、'gone' 其他（要使用者確認）。
+ * 清單上的照 orderList 排在前面，再來要確認的、其他照最後一次撈到的時間新到舊
+ */
+export function allOrders({ lines, past }, { marks = new Set(), today = '', now = new Date() } = {}) {
+  const open = orderList(lines, { marks, today }).map((o) => ({ ...o, state: 'open' }));
+  const lastOf = new Map(past.map((p) => [p.order_no, p.last]));
+  const hours = (run) => (now - Date.parse(run.replace(' ', 'T'))) / 3600000;
+  const gone = orderList(past.flatMap((p) => p.lines), { marks }).map((o) => {
+    const last = lastOf.get(o.order_no);
+    const state = marks.has(voidMark(o.order_no)) ? 'cancelled' : o.packed ? 'shipped' : hours(last) <= GONE_HOURS ? 'gone' : 'shipped';
+    return { ...o, state, last, urgency: '' };
+  }).sort((a, b) => ORDER_STATE_RANK[a.state] - ORDER_STATE_RANK[b.state] || b.last.localeCompare(a.last));
+  return [...open, ...gone];
 }

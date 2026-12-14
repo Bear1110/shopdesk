@@ -152,9 +152,9 @@ test('商品鍵、給 AI agent 的指令', () => {
   assert.equal(itemKey({ sku: 'X', option_sku: 'X-L', product: 'p', variant: '' }), 'sku:X-L');
   assert.equal(itemKey({ sku: 'X', product: 'p', variant: '' }), 'sku:X');
   assert.equal(itemKey({ sku: '', product: 'p', variant: 'v' }), 'p｜v');
-  const p = agentPrompt({ sheetUrl: 'https://example.com/s', tab: '蝦皮待出貨' });
+  const p = agentPrompt({ sheetUrl: 'https://example.com/s', archiveTab: '訂單紀錄' });
   assert.match(p, /https:\/\/example\.com\/s/);
-  assert.match(p, /「蝦皮待出貨」分頁/);
+  assert.match(p, /「訂單紀錄」分頁/);
   for (const h of HEADER_ROW) assert.match(p, new RegExp(h)); // 每個欄位都有說明
 });
 
@@ -202,9 +202,11 @@ test('商品鍵給人看的文字、篩選 id 解析', async () => {
 });
 
 test('給 AI agent 的指令：兩個分頁都寫，訂單紀錄只能往下加', () => {
-  const p = agentPrompt({ sheetUrl: 'https://example.com/s', tab: '蝦皮待出貨', archiveTab: '訂單紀錄' });
-  assert.match(p, /「訂單紀錄」分頁的最下面/);
+  const p = agentPrompt({ sheetUrl: 'https://example.com/s', archiveTab: '訂單紀錄' });
+  assert.match(p, /接在「訂單紀錄」的最下面/);
   assert.match(p, /不要清掉、不要改、不要刪/);
+  assert.match(p, /「訂單狀態」選「全部」/); // 已處理（按了安排出貨）的也要撈，不然會不見
+  assert.doesNotMatch(p, /待出貨」分頁/); // 舊的清掉重寫分頁不用了
 });
 
 test('揀貨只看還沒包的訂單', async () => {
@@ -246,9 +248,9 @@ test('揀貨批次：開始時還要揀的訂單（揀完沒包的不算）；�
   assert.deepEqual(parseMark(batchMark('A9')), { kind: 'batch', order: 'A9' });
 });
 
-test('好幾個賣場：每個賣場只看自己最新的那天；賣場篩選、只有一種值不列；新欄位在最後', async () => {
+test('好幾個賣場：每個賣場只看自己最新的一次；物流只有一種值不列；新欄位在最後', async () => {
   const { quickFilters } = await import('../js/orders.js');
-  assert.equal(HEADER_ROW.at(-1), '賣場'); // 訂單紀錄一直往下加，新欄位只能接在右邊
+  assert.deepEqual(HEADER_ROW.slice(-3), ['賣場', '狀態', '訂單連結']); // 訂單紀錄一直往下加，新欄位只能接在右邊
   const values = [H,
     row({ 賣場: '甲店', 撈取時間: '2026-12-14 09:00', 訂單編號: 'A-OLD', 商品名稱: '杯子' }),
     row({ 賣場: '甲店', 撈取時間: '2026-12-15 09:00', 訂單編號: 'A-NEW', 商品名稱: '杯子' }),
@@ -257,11 +259,10 @@ test('好幾個賣場：每個賣場只看自己最新的那天；賣場篩選�
   const p = parseSheet(values, { today: T });
   assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['A-NEW', 'B-1']);
   assert.deepEqual(p.shops.map((x) => [x.shop, x.day]), [['甲店', '2026-12-15'], ['乙店', '2026-12-14']]);
+  assert.deepEqual(p.past.map((x) => x.order_no), ['A-OLD']);
   const orders = orderList(p.lines, { today: T });
-  const chips = quickFilters(orders).map((f) => f.id);
-  assert.ok(chips.includes('shop:甲店') && chips.includes('shop:乙店'));
-  assert.ok(!quickFilters([orders[0]]).some((f) => f.id.startsWith('shop:'))); // 只有一個賣場：不列
-  assert.match(agentPrompt({ tab: '待出貨', archiveTab: '訂單紀錄' }), /賣場/);
+  assert.ok(!quickFilters(orders).some((f) => f.id.startsWith('shop:'))); // 賣場用頁面上面的小分頁切
+  assert.match(agentPrompt({ archiveTab: '訂單紀錄' }), /賣場/);
 });
 
 test('好幾個賣場：揀貨單記每個賣場各幾件、每個賣場最新的撈取時間', () => {
@@ -273,19 +274,58 @@ test('好幾個賣場：揀貨單記每個賣場各幾件、每個賣場最新�
   assert.deepEqual(p.shops.map((x) => x.fetchedAt), ['2026-12-15 09:00', '2026-12-15 09:10']);
 });
 
-test('好幾個賣場：太久沒撈的賣場、沒寫賣場的舊資料（有寫的更新了）不算；對到同一個商品的合成一列', () => {
+test('好幾個賣場：沒寫賣場的舊資料（有寫的更新了）被取代；很久沒撈的賣場還在（不會默默不見）；對到同一個商品的合成一列', () => {
   const p = parseSheet([H,
     row({ 撈取時間: '2026-12-13 09:00', 訂單編號: 'LEGACY', 商品名稱: '杯子' }), // 還沒有賣場欄時寫的，沒清掉
     row({ 賣場: '甲店', 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 選項ID: '111', 數量: 2 }),
     row({ 賣場: '乙店', 撈取時間: '2026-12-15 09:10', 訂單編號: 'B1', 商品名稱: '杯子（乙店）', 選項ID: '222', 數量: 1 }),
     row({ 賣場: '丙店', 撈取時間: '2026-12-01 09:00', 訂單編號: 'C1', 商品名稱: '不撈了' }),
   ], { today: T });
-  assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['A1', 'B1']);
-  assert.deepEqual(p.shops.map((x) => x.shop), ['甲店', '乙店']);
+  assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['A1', 'B1', 'C1']);
+  assert.deepEqual(p.shops.map((x) => x.shop), ['甲店', '乙店', '丙店']);
+  assert.deepEqual(p.past.map((x) => x.order_no), ['LEGACY']);
   const info = { location: 'A-2', productId: 5 };
-  const picks = pickList(p.lines, { products: { 'opt:111': info, 'opt:222': info } });
+  const picks = pickList(p.lines.filter((l) => l.order_no !== 'C1'), { products: { 'opt:111': info, 'opt:222': info } });
   assert.equal(picks.length, 1);
   assert.equal(picks[0].qty, 3);
   assert.equal(picks[0].location, 'A-2');
   assert.equal(picks[0].lineKeys.length, 2);
+});
+
+test('同一天撈好幾次：每次分開看（下午有、晚上沒有的就是不在清單上了）；同一次的撈取時間差幾分鐘算同一次', () => {
+  const p = parseSheet([H,
+    row({ 賣場: '甲店', 撈取時間: '2026-12-14 15:00', 訂單編號: 'NOON', 商品名稱: '杯子' }),
+    row({ 賣場: '甲店', 撈取時間: '2026-12-14 15:00', 訂單編號: 'BOTH', 商品名稱: '杯墊', 狀態: '待處理' }),
+    row({ 賣場: '甲店', 撈取時間: '2026-12-14 21:21', 訂單編號: 'BOTH', 商品名稱: '杯墊', 狀態: '已處理' }),
+    row({ 賣場: '甲店', 撈取時間: '2026-12-14 21:24', 訂單編號: 'NIGHT', 商品名稱: '湯匙' }), // 同一次、晚了 3 分鐘寫的
+  ], { today: '2026-12-14' });
+  assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['BOTH', 'NIGHT']);
+  assert.equal(p.lines.find((l) => l.order_no === 'BOTH').status, '已處理'); // 用最新一次的
+  assert.deepEqual(p.past.map((x) => [x.order_no, x.last]), [['NOON', '2026-12-14 15:00']]);
+  assert.equal(p.shops[0].run, '2026-12-14 21:24');
+});
+
+test('訂單總覽：清單上的、不見了要確認的、確認寄出／包好的、取消的、很久以前的當作已寄出', async () => {
+  const { allOrders, voidMark } = await import('../js/orders.js');
+  const line = (order_no) => ({ order_no, product: '杯子', variant: '', qty: 1, ship_by: '' });
+  const parsed = {
+    lines: [line('OPEN')],
+    past: [
+      { order_no: 'GONE', last: '2026-12-14 15:00', lines: [line('GONE')] },
+      { order_no: 'PACKED', last: '2026-12-14 15:00', lines: [line('PACKED')] },
+      { order_no: 'VOID', last: '2026-12-14 15:00', lines: [line('VOID')] },
+      { order_no: 'OLD', last: '2026-12-01 09:00', lines: [line('OLD')] },
+    ],
+  };
+  const marks = new Set([packMark('PACKED'), voidMark('VOID')]);
+  const all = allOrders(parsed, { marks, today: '2026-12-14', now: new Date('2026-12-14T22:00') });
+  assert.deepEqual(Object.fromEntries(all.map((o) => [o.order_no, o.state])), { OPEN: 'open', GONE: 'gone', PACKED: 'shipped', VOID: 'cancelled', OLD: 'shipped' });
+  assert.deepEqual(all.slice(0, 2).map((o) => o.order_no), ['OPEN', 'GONE']); // 清單上的、要確認的排前面
+});
+
+test('出貨了的訂單：離開清單多久用最後一次撈到的時間算（包好很久、物流才收走的，勾選不會一離開就被清掉）；取消的留 30 天', () => {
+  const marks = [{ key: packMark('X'), at: '2026-12-01 01:00:00' }, { key: 'void:Y', at: '2026-12-10 01:00:00' }];
+  const lines = [{ order_no: 'OTHER' }];
+  assert.deepEqual(shippedOrders(marks, lines, '2026-12-15', 3, { X: '2026-12-14 21:00' }).remove, []); // 昨天還在清單上
+  assert.deepEqual(shippedOrders(marks, lines, '2026-12-20', 3, { X: '2026-12-14 21:00' }).remove, [packMark('X')]);
 });

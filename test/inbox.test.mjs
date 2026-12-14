@@ -1,65 +1,60 @@
-// js/inbox.js：貼上的清單什麼時候寫進試算表、什麼時候以 AI agent 的為準。資料全部是假的。
+// js/inbox.js：「訂單紀錄」最後一段存在這台電腦；貼上的清單照分頁的標題接在最下面。資料全部是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as inbox from '../js/inbox.js';
-import { HEADER_ROW } from '../js/orders.js';
+import { parseSheet } from '../js/orders.js';
 
-const H = ['訂單編號', '商品名稱'];
-const AGENT = [H, ['M1', '洗碗精']];
-const AGENT_NEW = [H, ['M2', '杯子']];
-const PASTED = [H, ['P1', '杯墊']];
+const H = ['撈取時間', '賣場', '訂單編號', '商品名稱'];
+const SHEET = [H, ['2026-12-14 09:00', '甲店', 'M1', '洗碗精']];
 
-/** 同步讀到 sheet 之後：回傳 afterRead 的結果和有沒有寫上去 */
+/** 同步讀到 sheet 之後：回傳 afterRead 的結果、接上去的列、改過的標題 */
 async function sync(sheet) {
-  const writes = [];
-  const r = await inbox.afterRead(sheet, async (v) => { writes.push(v); });
-  return { ...r, wrote: writes[0] ?? null };
+  const appended = [];
+  let header = null;
+  const r = await inbox.afterRead(sheet, async (rows) => { appended.push(...rows); }, async (h) => { header = h; });
+  return { ...r, appended, header };
 }
 
-test('貼上的換成標準欄位；分頁沒變過就寫上去，寫完就是試算表的內容、不算作廢', async () => {
+test('讀到的存起來；沒變就不用重畫', async () => {
   db._reset({});
-  await sync(AGENT);
-  inbox.paste(PASTED);
-  const box = inbox.current();
-  assert.equal(box.source, 'paste');
-  assert.deepEqual(box.values[0], HEADER_ROW); // 標準欄位：AI agent 照著寫的第一列不會被換掉
-  const r = await sync(AGENT);
-  assert.deepEqual(r.wrote, box.values);
-  assert.deepEqual([r.changed, r.dropped], [true, false]);
-  assert.equal(inbox.current().source, 'sheet');
-  assert.equal((await sync(box.values)).wrote, null); // 寫過了，不再寫
+  const a = await sync(SHEET);
+  assert.equal(a.changed, true);
+  assert.deepEqual(inbox.current().values, SHEET);
+  assert.equal(inbox.current().pending, 0);
+  assert.equal((await sync(SHEET)).changed, false);
+  assert.equal((await sync([...SHEET, ['2026-12-14 21:00', '甲店', 'M2', '杯子']])).changed, true);
 });
 
-test('貼上之後 AI agent 寫了新的：以分頁為準，貼上的作廢並回報', async () => {
+test('貼上的：畫面馬上看得到；同步時照分頁的標題順序接在最下面（分頁沒有的欄位加在標題最右邊），撈取時間是貼上的時間、賣場照選的', async () => {
   db._reset({});
-  await sync(AGENT);
-  inbox.paste(PASTED);
-  const r = await sync(AGENT_NEW);
-  assert.equal(r.wrote, null);
-  assert.equal(r.dropped, true);
-  assert.deepEqual(inbox.current().values, AGENT_NEW);
+  await sync(SHEET);
+  const n = inbox.paste([['商品名稱', '訂單編號', '數量'], ['杯墊', 'P1', '2']], '甲店', new Date(2026, 11, 14, 22, 5));
+  assert.equal(n, 1);
+  const cur = inbox.current();
+  assert.equal(cur.pending, 1);
+  const p = parseSheet(cur.values, { today: '2026-12-14' });
+  assert.deepEqual(p.lines.map((l) => l.order_no), ['P1']); // 貼上的就是甲店最新的一次：M1 不在了
+  assert.deepEqual(p.past.map((x) => x.order_no), ['M1']);
+  const r = await sync(SHEET);
+  assert.deepEqual(r.header, [...H, '數量']); // 分頁沒有「數量」：加在最右邊
+  assert.deepEqual(r.appended, [['2026-12-14 22:05', '甲店', 'P1', '杯墊', '2']]);
+  assert.equal(inbox.current().pending, 0); // 寫上去了
+  assert.equal(inbox.current().values.length, 3);
 });
 
-test('沒登入時貼的（從來沒讀過分頁）：分頁是空的才寫，有東西就以分頁為準', async () => {
+test('分頁是空的（新的表）：貼上的照標準標題寫，連標題一起', async () => {
   db._reset({});
-  inbox.paste(PASTED);
-  assert.notEqual((await sync([HEADER_ROW])).wrote, null);
-  db._reset({});
-  inbox.paste(PASTED);
-  assert.equal((await sync(AGENT)).dropped, true);
-});
-
-test('尾巴的空格子不算內容不同', async () => {
-  db._reset({});
-  await sync([['a', 'b', ''], ['1', '', ''], []]);
-  assert.equal((await sync([['a', 'b'], ['1']])).changed, false); // 試算表讀回來的樣子：同一份
+  inbox.paste([['訂單編號', '商品名稱'], ['P1', '杯墊']]);
+  const r = await sync([]);
+  assert.equal(r.header[1], '訂單編號');
+  assert.equal(r.appended[0][1], 'P1');
 });
 
 test('解開過的清單會留著；從別處清掉本機資料不會拿到舊的', async () => {
   db._reset({});
-  await sync(AGENT);
-  assert.equal(inbox.current(), inbox.current()); // 同一份，沒有再解一次
+  await sync(SHEET);
+  assert.ok(inbox.current());
   db._reset({});
   assert.equal(inbox.current(), null);
 });

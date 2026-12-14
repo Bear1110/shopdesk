@@ -4,11 +4,11 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as inbox from './inbox.js';
-import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB } from './config.js';
+import { APP_ID, APP_NAME, CLIENT_ID, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB } from './config.js';
 import * as batches from './batch.js';
 import { aliasSettings } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
-  pickMark, packMark, shopLabel, batchSplit, batchStats, ordersToPick } from './orders.js';
+  pickMark, packMark, voidMark, shopLabel, batchSplit, batchStats, ordersToPick, allOrders, pickKeyOf } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc, thumb, filterChip, copyText, local } from './ui.js';
 import { watchForUpdate } from './update.js';
@@ -22,7 +22,8 @@ import { fontSizeCard } from './fontsize.js';
 
 const page = $('#page');
 // 訂單的顯示方式（卡片／清單）每台裝置自己記（local）：手機跟電腦習慣可能不一樣
-const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card', q: { orders: '' } };
+// shop：好幾個賣場時，頁面上面的小分頁選哪個（'' 全部），每台裝置自己記；orderItem：訂單頁只看含某個揀貨單商品的（#orders=<揀貨單的 key>）
+const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card', q: { orders: '' }, shop: local.get('shop', ''), orderItem: '' };
 let updateReady = false; // 網站有新版本
 
 // ---------------------------------------------------------------- 資料（每次重畫從清單＋打勾記錄算出來）
@@ -37,9 +38,12 @@ function model() {
   const batch = batches.current(marks);
   let split = null;
   let products = null;
+  const shopNames = (parsed?.shops ?? []).map((s) => s.shop).filter(Boolean);
+  const shop = shopNames.includes(state.shop) ? state.shop : ''; // 選的賣場不在清單上了：當作全部
   return {
-    box, parsed, today, lines, marks, batch,
-    multiShop: (parsed?.shops.length ?? 0) > 1, // 好幾個賣場：訂單、揀貨單、印出來的揀貨單標出賣場
+    box, parsed, today, lines, marks, batch, shopNames, shop,
+    inShop: (x) => !shop || x.shop === shop, // 頁面上面選了賣場：只看那個賣場的（列、訂單、past 都有 shop）
+    multiShop: !shop && (parsed?.shops.length ?? 0) > 1, // 看全部而且有好幾個賣場：訂單、揀貨單、印出來的揀貨單標出賣場
     // 揀貨單用（用到才算）：batch 這批的、next 下一批（沒有進行中的批次時就是全部還要揀的）、missing 這批但不在清單上的
     get split() { return (split ??= batchSplit(lines, marks, batch?.orders ?? new Set())); },
     // 揀貨單用（用到才算）：蝦皮商品鍵 → { location, note, image }
@@ -52,15 +56,14 @@ const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', { month:
 /** 「12/15 09:00 撈取」或「貼上的清單」 */
 function sourceMeta(m) {
   if (!m.box) return '還沒有清單';
-  if (m.box.source === 'paste') return `貼上的清單 · ${shortTime(m.box.readAt)}`;
+  if (m.box.pending) return `貼上的 ${m.box.pending} 列還沒寫進試算表`;
   if (m.multiShop) return `${m.parsed.shops.map((s) => `${shopLabel(s.shop)} ${s.fetchedAt}`).join(' · ')} 撈取`;
   return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
 /** 清單不是今天撈的：提醒（AI agent 可能沒跑） */
 function staleNote(m) {
-  if (m.box?.source === 'paste') return '';
-  const late = (m.parsed?.shops ?? []).filter((s) => s.day !== m.today);
+  const late = (m.parsed?.shops ?? []).filter((s) => s.day !== m.today && m.inShop(s));
   if (!late.length) return '';
   const which = m.multiShop ? late.map((s) => `「${shopLabel(s.shop)}」是 ${s.day}`).join('、') : `這份清單是 ${late[0].day}`;
   return `<p class="form-hint card-hint"><span class="tag tag-warn">不是今天的</span> ${esc(which)} 撈的，今天的還沒進來。AI agent 跑完後按「重新讀取」。</p>`;
@@ -71,7 +74,7 @@ function sourceProblem(m) {
   if (!m.box) {
     const signedIn = !!sync.auth.getEmail();
     return `<div class="empty-state">還沒有待出貨清單。<br>${signedIn
-      ? `AI agent 把資料寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁後，按「重新讀取」。`
+      ? `AI agent 把資料接在試算表的「${esc(sync.tabTitle(ARCHIVE_TAB))}」分頁後，按「重新讀取」。`
       : '用 Google 登入後，網站會建立一份試算表給 AI agent 寫；也可以先貼上清單試試看。'}
       <div class="settings-actions empty-actions"><a class="btn btn-outline btn-sm" href="#settings">設定 AI agent</a>
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button></div></div>`;
@@ -94,13 +97,33 @@ const refreshBtn = (cls = 'btn-primary') => {
 };
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
-const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
+const shownLines = (m) => (m.batch ? m.split.batch : m.split.next).filter(m.inShop);
 function scopeLines(m) {
   return state.pickScope === 'due' ? shownLines(m).filter((l) => dueBy(l, m.today)) : shownLines(m);
 }
 function emptyPick(m) {
   if (state.pickScope === 'due' && shownLines(m).length) return '今天沒有到期的訂單。切到「全部」看全部。';
   return m.batch ? '這批的訂單都包好或不在清單上了。按「結束這批」。' : '沒有要揀的：都揀好或包好了 🎉';
+}
+
+/** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
+function shopTabs(m) {
+  if (m.shopNames.length < 2) return '';
+  return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
+    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+}
+function bindShopTab() {
+  const el = $('#shop-tab');
+  if (el) el.onchange = () => { state.shop = el.value; local.set('shop', el.value); render(); };
+}
+
+/** 訂單總覽（js/orders.js 的 allOrders）：只看選的賣場 */
+const everyOrder = (m) => allOrders({ lines: m.lines.filter(m.inShop), past: (m.parsed?.past ?? []).filter(m.inShop) }, { marks: m.marks, today: m.today });
+
+/** 最新一次沒撈到、還沒確認的訂單：提醒到訂單頁確認（寄出了？取消了？） */
+function goneNote(m) {
+  const n = everyOrder(m).filter((o) => o.state === 'gone').length;
+  return n ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${n} 筆訂單這次沒撈到，可能寄出了或取消了。<a href="#orders" data-action="show-gone">到訂單確認</a></p>` : '';
 }
 
 // ---------------------------------------------------------------- 揀貨單
@@ -116,7 +139,7 @@ function renderPick() {
   const problem = sourceProblem(m);
   const pct = s.units ? Math.round((s.pickedUnits / s.units) * 100) : 0;
   const active = !!m.batch;
-  const next = active ? m.split.next : [];
+  const next = active ? m.split.next.filter(m.inShop) : [];
   const nextOrders = new Set(next.map((l) => l.order_no)).size;
   const hint = active
     ? `這批的訂單在按「開始揀貨」時就定了，之後新進來的放到下一批。拿好了點一下打勾，揀完按「結束這批」。`
@@ -126,12 +149,14 @@ function renderPick() {
       <div class="card-header">
         <h3>${icon('box')}揀貨單<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
         <div class="header-actions">
+          ${shopTabs(m)}
           <select id="pick-scope" data-segmented aria-label="範圍"><option value="all" ${state.pickScope === 'all' ? 'selected' : ''}>全部</option><option value="due" ${state.pickScope === 'due' ? 'selected' : ''}>今天要出</option></select>
           <button type="button" class="btn btn-outline btn-sm" data-action="print-pick" ${picks.length ? '' : 'disabled'}>${icon('printer')}列印</button>
           ${refreshBtn('btn-outline')}
         </div>
       </div>
       ${staleNote(m) || (problem ? '' : `<p class="form-hint card-hint">${hint}</p>`)}
+      ${problem ? '' : goneNote(m)}
       ${active && m.split.missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上</span> 這批有 ${m.split.missing.length} 筆訂單已經不在待出貨清單上（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}
       ${problem || `
       <div class="stats">
@@ -149,6 +174,7 @@ function renderPick() {
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`;
   const scope = $('#pick-scope');
   if (scope) scope.onchange = () => { state.pickScope = scope.value; render(); };
+  bindShopTab();
 }
 
 /** '2026-12-15 15:00' 這類文字裡的時:分（試算表可能改過格式） */
@@ -174,7 +200,7 @@ function nextBatchSection(next, orders, m) {
 function startBatch() {
   const m = model();
   const due = state.pickScope === 'due';
-  const r = batches.start(m.lines, m.marks, { due, today: m.today });
+  const r = batches.start(m.lines.filter(m.inShop), m.marks, { due, today: m.today }); // 選了賣場：這批只有那個賣場的
   if (r) toast(`開始揀貨：${r.no}，${due ? '今天要出的 ' : ''}${r.count} 筆訂單`);
   render();
 }
@@ -206,16 +232,18 @@ function endBatch() {
  */
 function pickRow(p, active = true, { showShop = false, flagUnmapped = false } = {}) {
   const sub = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : '', p.productNote].filter(Boolean).join(' · ');
-  return `<button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'disabled'}>
+  const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
+  return `<div class="pick-item"><button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'disabled'}>
     <span class="pick-check">${icon('tick')}</span>
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
     ${thumb(p.image)}
     <span class="pick-main"><b>${esc(p.product)}${flagUnmapped && !p.mapped ? ' <span class="tag tag-warn">未對應</span>' : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="product-tags">${p.shops.map(([shop, n]) => `<span class="tag tag-plain">${esc(shop)}${p.shops.length > 1 ? ` ×${n}` : ''}</span>`).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
-      ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${p.orders} 單</small>`
-      : `<b>×${p.qty}</b><small>${p.orders} 單</small>`}</span>
-  </button>`;
+      ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`
+      : `<b>×${p.qty}</b><small>${orders}</small>`}</span>
+  </button>
+    <a class="pick-orders" href="#orders=${encodeURIComponent(p.key)}" title="看是哪幾筆訂單">${p.orders} 單</a></div>`;
 }
 
 /** 點一列：這個商品（這批、目前範圍內）的所有訂單一起打勾／取消 */
@@ -246,10 +274,21 @@ function printPick() {
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
 
-/** 這次畫面的訂單，一次算好往下傳：all 全部 → scoped「還沒包／全部」（篩選膠囊的筆數照這個算）→ filtered 套用篩選 */
+const SCOPES = {
+  todo: { label: '還沒包', test: (o) => o.state === 'open' && !o.packed },
+  gone: { label: '不在清單上', test: (o) => o.state === 'gone' },
+  all: { label: '全部', test: () => true },
+};
+
+/**
+ * 這次畫面的訂單，一次算好往下傳：every 總覽（清單上的＋以前撈到的）→ 只看某個商品的（#orders=<key>）→ scoped 照範圍
+ * （篩選膠囊的筆數照這個算）→ filtered 套用篩選
+ */
 function ordersFor(m) {
-  const all = orderList(m.lines, { marks: m.marks, today: m.today });
-  const scoped = all.filter((o) => state.orderScope === 'all' || !o.packed);
+  const every = everyOrder(m);
+  const item = state.orderItem;
+  const all = item ? every.filter((o) => o.items.some((i) => pickKeyOf(i, m.products) === item)) : every;
+  const scoped = all.filter(SCOPES[state.orderScope].test);
   return { all, scoped, filtered: applyFilter(scoped, state.orderFilter) };
 }
 
@@ -257,9 +296,20 @@ function ordersFor(m) {
 const searched = (orders) => orders.filter((o) =>
   matches(state.q.orders, o.order_no, o.shop, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.product} ${i.variant}`)));
 
-const orderTags = (o, showShop) => `${showShop && o.shop ? `<span class="tag tag-plain">${esc(o.shop)}</span>` : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed ? '<span class="tag">包好了</span>' : ''}`;
+const STATE_TAG = {
+  gone: '<span class="tag tag-warn">不在清單上了</span>', shipped: '<span class="tag">已寄出</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
+};
+const orderTags = (o, showShop) => `${showShop && o.shop ? `<span class="tag tag-plain">${esc(o.shop)}</span>` : ''}${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
+/** 訂單的按鈕：清單上的「包好了」；不在清單上、還沒確認的「已寄出／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
+const orderActions = (o) => [
+  o.link ? `<a class="btn btn-ghost btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '',
+  o.state === 'open' ? packBtn(o) : '',
+  o.state === 'gone' ? `<button type="button" class="btn btn-outline btn-sm" data-action="gone-cancel" data-order="${esc(o.order_no)}">取消了</button>
+    <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}已寄出</button>` : '',
+].join('');
+const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancelled';
 /** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label） */
 const itemLabel = (i) => `<span class="item-label">${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
 const orderNotes = (o) => [['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
@@ -277,7 +327,7 @@ function orderListHTML(filtered, hasLines, showShop) {
   const orders = searched(filtered);
   if (!orders.length) {
     const narrowed = state.q.orders || state.orderFilter !== 'all';
-    return `<div class="empty-state">${narrowed ? '沒有符合的訂單' : state.orderScope === 'todo' && hasLines ? '全部包好了 🎉' : '沒有訂單'}</div>`;
+    return `<div class="empty-state">${narrowed ? '沒有符合的訂單' : state.orderScope === 'gone' ? '沒有要確認的訂單' : state.orderScope === 'todo' && hasLines ? '全部包好了 🎉' : '沒有訂單'}</div>`;
   }
   return state.orderView === 'list' ? orderTable(orders, showShop) : `<div class="order-grid">${orders.map((o) => orderCard(o, showShop)).join('')}</div>`;
 }
@@ -286,18 +336,18 @@ function orderListHTML(filtered, hasLines, showShop) {
 function orderTable(orders, showShop) {
   return `<table class="order-table">
     <thead><tr><th>訂單</th><th>期限</th><th>商品</th><th class="num">件</th><th>物流</th><th></th></tr></thead>
-    <tbody>${orders.map((o) => `<tr class="${o.packed ? 'row-skip done' : ''} ${o.urgency}">
+    <tbody>${orders.map((o) => `<tr class="${finished(o) ? 'row-skip done' : ''} ${o.urgency}">
       <td class="o-no">${copyBtn(o.order_no, '訂單編號')}<div class="order-head">${orderTags(o, showShop)}</div><div class="text-muted">${esc(o.buyer)}</div></td>
       <td class="o-date">${esc(o.ship_by)}</td>
       <td class="o-items">${o.items.map((i) => `<div class="${i.picked ? 'picked' : ''}">${itemLabel(i)} <b>×${i.qty}</b></div>`).join('')}${orderNotes(o)}</td>
       <td class="num o-units">${o.units}</td>
       <td class="o-carrier">${esc(o.carrier)}<br>${trackingBtn(o)}</td>
-      <td class="o-act">${packBtn(o)}</td>
+      <td class="o-act">${orderActions(o)}</td>
     </tr>`).join('')}</tbody></table>`;
 }
 
 function orderCard(o, showShop) {
-  return `<article class="order-card ${o.packed ? 'done' : ''} ${o.urgency}">
+  return `<article class="order-card ${finished(o) ? 'done' : ''} ${o.urgency}">
     <div class="order-head">
       ${copyBtn(o.order_no, '訂單編號')}
       ${orderTags(o, showShop)}
@@ -306,29 +356,37 @@ function orderCard(o, showShop) {
     ${o.tracking ? `<p class="text-muted">物流單號 ${trackingBtn(o)}</p>` : ''}
     <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b>×${i.qty}</b></li>`).join('')}</ul>
     ${orderNotes(o)}
-    <div class="order-actions">${packBtn(o)}</div>
+    <div class="order-actions">${orderActions(o)}</div>
   </article>`;
 }
 
 function renderOrders() {
   const m = model();
   const { all, scoped, filtered } = ordersFor(m);
-  const packed = all.filter((o) => o.packed).length;
+  const count = (scope) => all.filter(SCOPES[scope].test).length;
+  const gone = count('gone');
+  if (state.orderScope === 'gone' && !gone) state.orderScope = 'todo';
   const problem = sourceProblem(m);
+  const itemName = state.orderItem && (pickList(m.lines.filter(m.inShop), { products: m.products }).find((p) => p.key === state.orderItem)?.product ?? '這個商品');
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('clipboard')}訂單<small class="card-meta">${all.length} 筆 · 包好 ${packed} 筆</small></h3>
+        <h3>${icon('clipboard')}訂單<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
+          ${shopTabs(m)}
           <select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${state.orderView === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${state.orderView === 'list' ? 'selected' : ''}>清單</option></select>
-          <select id="order-scope" data-segmented aria-label="範圍"><option value="todo" ${state.orderScope === 'todo' ? 'selected' : ''}>還沒包</option><option value="all" ${state.orderScope === 'all' ? 'selected' : ''}>含已包好</option></select>
+          <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
+            `<option value="${k}" ${state.orderScope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
         </div>
       </div>
-      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">目前待出貨清單上的訂單，照出貨期限排（以前出過貨的在試算表「訂單紀錄」分頁）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>')}
+      ${staleNote(m) || (problem ? '' : `<p class="form-hint card-hint">「還沒包」是最新一次撈到、還沒按包好的；「全部」還有以前撈到過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>`)}
+      ${gone && state.orderScope !== 'gone' && !problem ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${gone} 筆訂單這次沒撈到，可能寄出了或取消了：切到「不在清單上」確認。</p>` : ''}
+      ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
       ${problem || `${orderFilterChips(scoped)}
       <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
       <div id="order-list">${orderListHTML(filtered, m.lines.length > 0, m.multiShop)}</div>`}
     </section>`;
+  bindShopTab();
   const scope = $('#order-scope');
   scope.onchange = () => { state.orderScope = scope.value; render(); };
   const view = $('#order-view');
@@ -352,27 +410,40 @@ function togglePack(orderNo) {
   render();
 }
 
+/** 不在清單上的訂單確認寄出了：跟包好了一樣（對到商品的扣庫存，可以復原） */
+function goneShipped(orderNo) {
+  const m = model();
+  const lines = m.parsed?.past.find((p) => p.order_no === orderNo)?.lines ?? [];
+  const r = packing.pack(orderNo, { ...m, lines });
+  toast(db.count('catalog') ? packMessage(r, '已標成寄出') : '已標成寄出', 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } } });
+  render();
+}
+
+/** 不在清單上的訂單確認取消了：不扣庫存 */
+function goneCancel(orderNo) {
+  const key = voidMark(orderNo);
+  db.insert('marks', { key, at: db.nowSQL() });
+  toast('已標成取消（不扣庫存）', 'success', { action: { label: '復原', run: () => { db.removeWhere('marks', (r) => r.key === key); render(); } } });
+  render();
+}
+
 /** 「已包好。扣庫存：Fairy 洗碗精 檸檬 −2（A倉）；庫存不夠：…；1 件還沒對應商品，沒扣」 */
-function packMessage(r) {
+function packMessage(r, done = '已包好') {
   const parts = [
     r.shipped.length && `扣庫存：${r.shipped.map((s) => `${productLabel(s.product)} −${s.n}（${s.places.join('、')}）`).join('、')}`,
     r.short.length && `庫存不夠：${r.short.map((s) => `${productLabel(s.product)} 差 ${s.n}`).join('、')}`,
     r.unmapped && `${r.unmapped} 件還沒對到商品，沒扣（到「商品」對應）`,
   ].filter(Boolean);
-  return `已包好。${parts.join('；') || '沒有要扣的庫存。'}`;
+  return `${done}。${parts.join('；') || '沒有要扣的庫存。'}`;
 }
 
 // ---------------------------------------------------------------- 清單來源（設定頁的第一張卡）
 
-const prompt = () => agentPrompt({
-  sheetUrl: sync.sheetURL() ?? undefined,
-  tab: sync.tabTitle(INBOX_TAB),
-  archiveTab: sync.tabTitle(ARCHIVE_TAB),
-});
+const prompt = () => agentPrompt({ sheetUrl: sync.sheetURL() ?? undefined, archiveTab: sync.tabTitle(ARCHIVE_TAB) });
 
 function sourceCard() {
   const m = model();
-  const tab = sync.sheetTab(INBOX_TAB);
+  const tab = sync.sheetTab(ARCHIVE_TAB);
   /** 一個分頁一列：名稱、說明、「開啟分頁」 */
   const tabRow = (t, label, hint) => {
     const link = sync.sheetTab(t);
@@ -382,13 +453,12 @@ function sourceCard() {
   const headers = m.box?.values?.[0] ?? [];
   const mapped = headers.length ? mapHeaders(headers, aliasSettings()) : null;
   return `<section class="card">
-    <div class="card-header"><h3>${icon('inbox')}蝦皮待出貨清單${info('AI agent 每天把蝦皮的待出貨訂單寫進試算表的一個分頁，網站同步時順便讀進來。網站只有在你「貼上清單」時會改那個分頁。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
-    <p class="form-hint card-hint">每天 9 點 AI agent 撈蝦皮待出貨 → 寫進試算表的分頁 → 這裡整理成揀貨單和訂單。</p>
+    <div class="card-header"><h3>${icon('inbox')}蝦皮訂單${info('AI agent 每次撈完蝦皮的待出貨，就把訂單接在試算表「訂單紀錄」分頁的最下面（從來不清）；網站同步時讀最後一段，自己算出每個賣場最新一次撈到哪些。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
+    <p class="form-hint card-hint">AI agent 撈蝦皮待出貨 → 接在試算表的「訂單紀錄」最下面 → 這裡整理成揀貨單和訂單。最新一次沒撈到的訂單不會直接不見，會請你確認寄出了還是取消了。</p>
     ${tab ? [
-      tabRow(INBOX_TAB, '待出貨', 'AI agent 每天清掉重寫。AI agent 要能編輯這份試算表：幫它接 Google 試算表時用跟這裡同一個帳號，或把這份試算表共用（編輯權限）給它用的帳號。'),
-      tabRow(ARCHIVE_TAB, '訂單紀錄', 'AI agent 每天把同一批接在最下面、不會清掉：出貨後的訂單都留在這裡，之後做統計用。'),
+      tabRow(ARCHIVE_TAB, '訂單紀錄', 'AI agent 每次撈完就接在最下面、不會清掉，網站看最後一段。AI agent 要能編輯這份試算表：幫它接 Google 試算表時用跟這裡同一個帳號，或把這份試算表共用（編輯權限）給它用的帳號。'),
       tabRow(PACK_LOG_TAB, '包貨紀錄', '訂單出貨後，網站把它「包好了」的時間接在這裡（台灣時間）。'),
-    ].join('') : `<div class="settings-row"><div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 AI agent 寫的「' + esc(INBOX_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div></div>`}
+    ].join('') : `<div class="settings-row"><div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 AI agent 寫的「' + esc(ARCHIVE_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div></div>`}
     <div class="settings-row">
       <div><b>給 AI agent 的指令</b><p class="form-hint">複製後貼到 AI agent 的排程任務（每天 9:00）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="copy-prompt">${icon('copy')}複製指令</button>
@@ -401,7 +471,7 @@ function sourceCard() {
       <button type="button" class="btn btn-outline btn-sm" data-action="edit-mapping">調整</button>
     </div>
     <div class="settings-row">
-      <div><b>貼上清單</b><p class="form-hint">AI agent 那天沒跑時：從蝦皮匯出檔、試算表或 Excel 複製（含標題列）貼上，同步時會寫進「待出貨」分頁。</p></div>
+      <div><b>貼上清單</b><p class="form-hint">AI agent 那天沒跑時：從蝦皮匯出檔、試算表或 Excel 複製（含標題列）貼上，同步時接在「訂單紀錄」最下面。</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上…</button>
     </div>
   </section>`;
@@ -428,10 +498,13 @@ function mappingModal() {
 }
 
 function pasteModal() {
+  const shops = model().shopNames;
   openModal(`<div class="modal modal-wide">
     ${modalHeader('貼上清單')}
     <p class="form-hint modal-subtitle">從試算表或 Excel 選取整個表格（含第一列標題）複製，貼在下面。CSV 也可以。</p>
-    <p class="form-hint">先存在這台電腦，下次同步時寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁（<b>蓋掉</b>裡面的內容，跟 AI agent 每天做的一樣），之後其他裝置也看得到。在那之前 AI agent 如果寫了新的，就以 AI agent 的為準。</p>
+    <p class="form-hint">先存在這台電腦，下次同步時接在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」的最下面（不會蓋掉任何東西），之後其他裝置也看得到。
+      貼上的就當作這個賣場最新的一次撈取：這個賣場不在這份清單裡的訂單，會變成「不在清單上了」請你確認。</p>
+    ${shops.length ? `<label class="form-group"><span>賣場</span><select id="paste-shop" data-segmented>${shops.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>` : ''}
     <textarea id="paste-text" class="mono" rows="9" placeholder="${esc(FIELDS.map((f) => f.label).join('\t'))}"></textarea>
     <p class="form-hint" id="paste-preview"></p>
     <p class="form-error"></p>
@@ -449,9 +522,9 @@ function pasteModal() {
     $('#paste-commit').disabled = !ok;
   };
   $('#paste-commit').onclick = () => {
-    inbox.paste(values);
+    inbox.paste(values, $('#paste-shop')?.value ?? '');
     sync.syncNow(); // 有登入就馬上寫上去；沒登入的話等登入後的第一次同步
-    toast(sync.auth.getEmail() ? '已換成貼上的清單，正在寫進試算表' : '已換成貼上的清單（登入後會寫進試算表）');
+    toast(sync.auth.getEmail() ? '已加上貼上的清單，正在寫進試算表' : '已加上貼上的清單（登入後會寫進試算表）');
     closeModal();
     location.hash = '#pick';
     render();
@@ -782,7 +855,8 @@ function refreshSettingsIfIdle() {
 // ---------------------------------------------------------------- 路由與事件
 
 const PAGES = {
-  pick: renderPick, orders: renderOrders, settings: renderSettings,
+  pick: renderPick, settings: renderSettings,
+  orders: (item) => { state.orderItem = item ? decodeURIComponent(item) : ''; renderOrders(); }, // #orders=<揀貨單的 key>：只看有那個商品的訂單
   products: () => productsPage.renderProducts(page),
   product: (id) => productsPage.renderProduct(page, Number(id)),
 };
@@ -800,6 +874,9 @@ function render() {
 const ACTIONS = {
   'toggle-pick': (el) => togglePick(el.dataset.key),
   'toggle-pack': (el) => togglePack(el.dataset.order),
+  'gone-shipped': (el) => goneShipped(el.dataset.order),
+  'gone-cancel': (el) => goneCancel(el.dataset.order),
+  'show-gone': () => { state.orderScope = 'gone'; location.hash = '#orders'; render(); },
   'order-filter': (el) => { state.orderFilter = el.dataset.filter === state.orderFilter ? 'all' : el.dataset.filter; render(); }, // 再點一次取消
   'print-pick': () => printPick(),
   'start-batch': () => startBatch(),

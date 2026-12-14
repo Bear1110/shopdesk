@@ -10,8 +10,8 @@ js/db.js              本機資料：SCHEMA（★ 改這裡）、localStorage、
 js/cloud/auth.js      Google 登入（GIS token model）
 js/cloud/sheets.js    Google Sheets / Drive API
 js/cloud/sync.js      同步排程與狀態（右上角 sync-pill 讀這個）
-js/orders.js          待出貨清單的規則（揀貨單、訂單、欄位對應）
-js/inbox.js           待出貨清單的原始資料（AI agent 寫的分頁／貼上的）
+js/orders.js          訂單清單的規則（揀貨單、訂單總覽、欄位對應、給 AI agent 的指令）
+js/inbox.js           訂單紀錄最後一段的本機副本＋貼上的清單（同步時接在訂單紀錄下面）
 js/ui.js              畫面元件（圖示、訊息、視窗、按鈕組、表單、確認、列印）
 js/update.js          偵測新版本
 js/install.js         設定頁的「下載 App」（安裝成 App）

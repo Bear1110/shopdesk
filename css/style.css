@@ -739,6 +739,12 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-qty b { font-size: 1.25rem; color: var(--text-heading); }
 .pick-qty small { color: var(--text-muted); font-size: 0.75rem; }
 .pick-row.done { opacity: 0.55; }
+/* 揀貨單一列外面包一層：右下角「N 單」是連到訂單頁的連結，蓋在按鈕上（按鈕裡不能放連結），位置由按鈕裡的 .pick-orders-slot 留著 */
+.pick-item { position: relative; }
+.pick-orders-slot { visibility: hidden; }
+.pick-orders { position: absolute; right: 12px; bottom: 10px; font-size: 0.75rem; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.order-actions { gap: 6px; flex-wrap: wrap; }
+.o-act { white-space: nowrap; }
 .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: var(--radius-sm); background: var(--bg-card); display: block; }
 .thumb-empty { border: 1px dashed var(--border-color); }
 .order-items li { align-items: center; }

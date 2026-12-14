@@ -4,7 +4,7 @@
 // matched by header name, so reordering columns in the sheet is safe; columns
 // the sheet lacks are appended on the right.
 
-import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, INBOX_TAB, EXTRA_TABS, LOG_TABS } from '../config.js';
+import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, EXTRA_TABS, LOG_TABS } from '../config.js';
 import { SCHEMA, SYNCED_TABLES, RETIRED_SHEET_IDS } from '../db.js';
 import { HEADER_ROW } from '../orders.js';
 
@@ -20,6 +20,9 @@ export const SHEET_IDS = Object.fromEntries(SYNCED_TABLES.map((t) => [t, SCHEMA[
   for (const id of used) if (RETIRED_SHEET_IDS.includes(id)) throw new Error(`sheetId ${id} 已經停用，請換一個新的`);
   for (const t of LOG_TABS) if (used.includes(t.sheetId)) throw new Error(`「${t.title}」分頁的 sheetId 跟資料表重複了`);
 }
+
+/** 「訂單紀錄」每次同步讀最後幾列：大約兩個月（一天撈兩次、一次十幾二十列）。存在瀏覽器裡，不能太大 */
+export const TAIL_ROWS = 1500;
 
 // A cell holds at most 50,000 characters.
 const MAX_CELL = 49000;
@@ -188,16 +191,6 @@ export class Spreadsheet {
     return rangeOf(this.tabLink(tab).title, a1);
   }
 
-  /**
-   * 把 EXTRA_TABS 某個分頁整份換成 values（第一列是標題）。old：分頁現在的內容（剛讀過的，用來知道要清多少）。
-   * 跟 writeTables 一樣先寫再清（overwrite），中途失敗也不會變成空的。
-   */
-  async replaceTab(token, tab, values, old = []) {
-    const width = Math.max(0, ...values.map((r) => r.length), ...old.map((r) => r.length));
-    const padded = values.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? '')); // 比舊的窄：右邊多出來的格子寫成空白
-    await this.overwrite(token, [{ range: this.tabRange(tab, 'A1'), values: padded }], tailClear((a1) => this.tabRange(tab, a1), padded.length, old.length));
-  }
-
   /** 接在 EXTRA_TABS 某個分頁的最下面（不動上面的資料）。rows：二維陣列 */
   async appendRows(token, tab, rows) {
     if (!rows.length) return;
@@ -205,13 +198,33 @@ export class Spreadsheet {
   }
 
   /**
-   * 讀「待出貨」分頁：二維陣列，分頁不見了回傳 null。
+   * 讀分頁的第一列（標題）＋最後 n 列（「訂單紀錄」一直往下加，不整份讀，讀的量不會越來越大）。分頁不見了回傳 null。
+   * 先問分頁有幾列（格子數，可能比資料多：新的分頁預設 1000 列空的），從最後往前讀一段；那段大多是空的就再往前一段。
    * 數字讀原始值（12 位數的選項ID 被顯示成 2.06912E+11 也不受影響），日期讀成畫面上的文字（不會變成序號）。
    */
-  async readInbox(token) {
-    if (!this.titles[INBOX_TAB.sheetId]) return null;
-    const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(this.tabRange(INBOX_TAB))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
-    return data.values ?? [];
+  async readTail(token, tab, n = TAIL_ROWS) {
+    if (!this.titles[tab.sheetId]) return null;
+    const meta = await api(token, `${SHEETS}/${this.id}?fields=sheets.properties(sheetId,gridProperties.rowCount)`);
+    let end = meta.sheets?.find((x) => x.properties.sheetId === tab.sheetId)?.properties.gridProperties?.rowCount ?? 1;
+    const opts = 'valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING';
+    let header = null;
+    let rows = [];
+    for (let tries = 0; tries < 6 && end >= 2; tries++) {
+      const start = Math.max(2, end - n + 1);
+      const ranges = [...(header ? [] : [this.tabRange(tab, '1:1')]), this.tabRange(tab, `${start}:${end}`)];
+      const data = await api(token, `${SHEETS}/${this.id}/values:batchGet?${ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join('&')}&${opts}`);
+      const vr = data.valueRanges ?? [];
+      if (!header) header = vr[0]?.values?.[0] ?? [];
+      rows = [...(vr.at(-1)?.values ?? []), ...rows];
+      if (start <= 2 || rows.filter((r) => r?.some((c) => String(c ?? '') !== '')).length >= n / 2) break;
+      end = start - 1;
+    }
+    return [header ?? [], ...rows];
+  }
+
+  /** 換掉分頁的第一列（標題）：貼上的清單有分頁沒有的欄位時，加在最右邊 */
+  async writeHeader(token, tab, header) {
+    await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(this.tabRange(tab, 'A1'))}?valueInputOption=RAW`, { method: 'PUT', body: { values: [header] } });
   }
 
   /** Read every synced tab: { table: [row objects] }. */

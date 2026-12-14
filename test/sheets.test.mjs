@@ -1,8 +1,8 @@
-// js/cloud/sheets.js 寫「待出貨」分頁的方式（不打真的 API：攔 fetch 看送出去的請求）。
+// js/cloud/sheets.js 讀寫 SCHEMA 以外分頁的方式（不打真的 API：攔 fetch 看送出去的請求）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Spreadsheet } from '../js/cloud/sheets.js';
-import { INBOX_TAB, PACK_LOG_TAB } from '../js/config.js';
+import { ARCHIVE_TAB, PACK_LOG_TAB } from '../js/config.js';
 
 function fakeFetch(oldValues) {
   const calls = [];
@@ -14,16 +14,23 @@ function fakeFetch(oldValues) {
   return calls;
 }
 
-test('貼上的清單整份換掉待出貨分頁：先寫（舊的比較寬就補空白），再清掉多出來的列；不用先讀', async () => {
-  const calls = fakeFetch([]);
-  const s = new Spreadsheet('ID', { [INBOX_TAB.sheetId]: '蝦皮待出貨' });
-  await s.replaceTab('T', INBOX_TAB, [['訂單編號', '商品名稱'], ['A1', '杯子']], [['a', 'b', 'c'], ['1', '2', '3'], ['4', '5', '6']]);
-  const [write, clear] = calls;
-  assert.equal(calls.length, 2);
-  assert.match(write.url, /values:batchUpdate/);
-  assert.equal(write.body.data[0].range, "'蝦皮待出貨'!A1");
-  assert.deepEqual(write.body.data[0].values, [['訂單編號', '商品名稱', ''], ['A1', '杯子', '']]);
-  assert.deepEqual(clear.body.ranges, ["'蝦皮待出貨'!3:3"]);
+test('訂單紀錄只讀最後一段：先問有幾列，讀標題＋最後 n 列；那段資料不夠就往前再讀，讀到第 2 列為止', async () => {
+  const calls = [];
+  const pages = [
+    { sheets: [{ properties: { sheetId: ARCHIVE_TAB.sheetId, gridProperties: { rowCount: 2500 } } }] },
+    { valueRanges: [{ values: [['訂單編號']] }, { values: [['A9']] }] }, // 1501:2500 只有一列（下面是空的格子）
+    { valueRanges: [{ values: [['A2'], ['A3']] }] }, // 501:1500
+    { valueRanges: [{ values: [['A1']] }] }, // 2:500
+  ];
+  globalThis.fetch = async (url) => { calls.push(decodeURIComponent(url)); return { ok: true, status: 200, json: async () => pages.shift() }; };
+  const s = new Spreadsheet('ID', { [ARCHIVE_TAB.sheetId]: '訂單紀錄' });
+  const v = await s.readTail('T', ARCHIVE_TAB, 1000);
+  assert.deepEqual(v, [['訂單編號'], ['A1'], ['A2'], ['A3'], ['A9']]);
+  assert.match(calls[1], /'訂單紀錄'!1:1.*'訂單紀錄'!1501:2500/);
+  assert.match(calls[2], /'訂單紀錄'!501:1500/);
+  assert.doesNotMatch(calls[2], /!1:1/); // 標題只讀一次
+  assert.match(calls[3], /'訂單紀錄'!2:500/);
+  assert.equal(calls.length, 4);
 });
 
 test('包貨紀錄接在最下面；沒有東西就不打 API', async () => {

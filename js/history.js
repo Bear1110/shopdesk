@@ -1,6 +1,6 @@
 // 資料不丟：每次同步讀到「待出貨」分頁之後做的事（js/cloud/sync.js 呼叫）。
 //
-// - 出貨了（不在清單上）的訂單：「包好了」的時間（台灣時間）接在試算表「包貨紀錄」分頁最下面，
+// - 出貨了（不在最新的清單上）的訂單：「包好了」的時間（台灣時間）接在試算表「包貨紀錄」分頁最下面，
 //   再把這筆訂單的勾選從 marks 刪掉。marks 只留清單上還在的訂單，不會越來越大（它每次同步都整份上下傳、也存在瀏覽器裡）
 //
 // 跑在同步裡、用試算表讀到的原始內容：貼上的清單不會被拿來記商品或判斷誰出貨了。
@@ -21,11 +21,13 @@ export const aliasSettings = () => Object.fromEntries(FIELDS.map((f) => [f.key, 
 export async function afterRead(values, append) {
   if (!values) return false;
   const today = db.today();
-  const { lines } = parseSheet(values, { extra: aliasSettings(), today });
+  const { lines, past } = parseSheet(values, { extra: aliasSettings(), today });
   if (!lines.length) return false; // 空的（AI agent 還沒寫、或那天沒訂單）：不拿來判斷誰出貨了
   let changed = false;
 
-  const { log, remove } = shippedOrders(db.all('marks'), lines, today);
+  // 離開清單多久用「最後一次撈到」算（不是打勾的時間）：包好很久、物流才收走的訂單，勾選不會一離開清單就被清掉
+  const lastSeen = Object.fromEntries(past.map((p) => [p.order_no, p.last]));
+  const { log, remove } = shippedOrders(db.all('marks'), lines, today, 3, lastSeen);
   if (log.length) await append(PACK_LOG_TAB, log.map((r) => [r.order_no, localTime(r.at), localTime(db.nowSQL())]));
   if (remove.length) { // 先寫進包貨紀錄（失敗就丟錯、不刪），成功了才刪勾選
     const keys = new Set(remove);

@@ -35,8 +35,9 @@ export const APP_PROPERTY = { key: APP_ID, value: '1' };
 // 試算表裡 SCHEMA 以外的分頁：網站建立試算表時一起建（第一列寫好標題），只會被接在最下面、不整份重寫。
 // 靠 sheetId 找（使用者改分頁名稱網站還是找得到，但 AI agent 是照名稱找的，改了要跟 AI agent 說）。
 // sheetId 跟 db.js 的 SCHEMA 共用同一組編號：只能新增、不能改號。
-//   INBOX_TAB   待出貨：AI agent 每天清掉重寫，網站同步時讀（揀貨、訂單用）
-//   ARCHIVE_TAB 訂單紀錄：AI agent 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大），之後做統計時才讀
+//   ARCHIVE_TAB 訂單紀錄：AI agent 每次撈完「待出貨」就接在最下面、永遠不清。網站同步時讀最後一段（TAIL_ROWS 列），
+//               自己算出每個賣場最新一次撈到的訂單（揀貨、訂單都從這裡來）；貼上的清單也接在這裡
+//   INBOX_TAB   蝦皮待出貨：舊做法（AI agent 每次清掉重寫，會讓沒處理的訂單一起不見）。不再建、不再讀，編號留著認得舊的表
 //   PACK_LOG_TAB 包貨紀錄：網站寫的（js/history.js），訂單出貨後把「包好了」的時間（台灣時間）接在最下面。網站也不讀它
 // header：第一列的標題（沒寫的是待出貨的標題 orders.HEADER_ROW）
 export const INBOX_TAB = { sheetId: 900, title: '蝦皮待出貨' };
@@ -48,6 +49,6 @@ export const PICK_LOG_TAB = { sheetId: 903, title: '揀貨紀錄', header: ['批
 export const STOCK_LOG_TAB = { sheetId: 904, title: '庫存異動', header: ['時間', '商品', '品牌', '規格', '地點', '到期日', '狀況', '變動', '變動後', '原因', '備註', '誰'] };
 //   HISTORY_TAB 盤點歷史：匯入舊盤點表時寫過一次（每個商品每個月底的庫存）。匯入功能已經拿掉，分頁和編號留著
 export const HISTORY_TAB = { sheetId: 905, title: '盤點歷史', header: ['品牌', '名稱', '條碼', '（右邊是每個月底的庫存，月份見下一列）'] };
-export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB, STOCK_LOG_TAB];
-/** 紀錄（js/logs.js）認得的分頁：EXTRA_TABS 加上不再自動建立、但可能還有排隊紀錄的盤點歷史 */
-export const LOG_TABS = [...EXTRA_TABS, HISTORY_TAB];
+export const EXTRA_TABS = [ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB, STOCK_LOG_TAB];
+/** 認得的分頁（紀錄排隊 js/logs.js、判斷是不是這個網站的表）：EXTRA_TABS 加上不再建立的舊分頁 */
+export const LOG_TABS = [...EXTRA_TABS, INBOX_TAB, HISTORY_TAB];

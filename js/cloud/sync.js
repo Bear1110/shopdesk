@@ -21,7 +21,7 @@ import * as batch from '../batch.js';
 import * as logs from '../logs.js';
 import { learnKeys } from '../catalog.js';
 import { parseSheet } from '../orders.js';
-import { APP_ID, SHEET_MODE, INBOX_TAB } from '../config.js';
+import { APP_ID, SHEET_MODE, ARCHIVE_TAB } from '../config.js';
 
 const SHEET_ID_KEY = `${APP_ID}.sheetId`;
 const LOST_KEY = `${APP_ID}.sheetLost`; // lost access to the last sheet: never pick one silently
@@ -184,12 +184,14 @@ async function syncOnce() {
   let taken = null;
   try {
     const s = await ensureSheet(token);
-    // 先讀「待出貨」：有還沒寫上去的貼上清單、而且分頁沒被 AI agent 改過，就整份寫上去（見 js/inbox.js）。
-    // 再整理商品集合、包貨紀錄（js/history.js）：這些本機修改要在拿待同步的修改之前做，才會跟這一輪一起寫回去
-    const inboxRead = await inbox.afterRead(await s.readInbox(token), (pasted, old) => s.replaceTab(token, INBOX_TAB, pasted, old));
-    const { values } = inboxRead;
-    let localChanged = inboxRead.changed;
-    if (inboxRead.dropped) state.notice = '試算表已經有比較新的清單（AI agent 寫的），你貼的那份沒有寫上去。';
+    // 先讀「訂單紀錄」最後一段：有還沒寫上去的貼上清單就接在最下面（見 js/inbox.js）。
+    // 再整理包貨紀錄（js/history.js）、蝦皮商品的身分：這些本機修改要在拿待同步的修改之前做，才會跟這一輪一起寫回去
+    const { values, changed } = await inbox.afterRead(
+      await s.readTail(token, ARCHIVE_TAB),
+      (rows) => s.appendRows(token, ARCHIVE_TAB, rows),
+      (header) => s.writeHeader(token, ARCHIVE_TAB, header),
+    );
+    let localChanged = changed;
     const append = (tab, rows) => s.appendRows(token, tab, rows);
     localChanged = (await history.afterRead(values, append)) || localChanged;
     localChanged = (await logs.flush(append)) || localChanged; // 排隊中的紀錄（揀貨紀錄、庫存異動）
