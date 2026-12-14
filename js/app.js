@@ -25,6 +25,7 @@ const local = {
 };
 const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card', q: { orders: '' } };
 let updateReady = false; // 網站有新版本
+let showShop = false; // 有兩個以上的賣場才在訂單、揀貨單標賣場（renderOrders／renderPick 依 model().multiShop 設定）
 
 // ---------------------------------------------------------------- 資料（每次重畫從清單＋打勾記錄算出來）
 
@@ -40,6 +41,7 @@ function model() {
   let products = null;
   return {
     box, parsed, today, lines, marks, batch,
+    multiShop: Object.keys(parsed?.shopDays ?? {}).filter(Boolean).length > 1, // 好幾個賣場：訂單、揀貨單標出賣場
     // 揀貨單用（用到才算）：batch 這批的、next 下一批（沒有進行中的批次時就是全部還要揀的）、missing 這批但不在清單上的
     get split() { return (split ??= batchSplit(lines, marks, batch?.orders ?? new Set())); },
     // 揀貨單用（用到才算）：蝦皮商品鍵 → { location, note, image }
@@ -53,6 +55,7 @@ const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', { month:
 function sourceMeta(m) {
   if (!m.box) return '還沒有清單';
   if (m.box.source === 'paste') return `貼上的清單 · ${shortTime(m.box.readAt)}`;
+  if (m.multiShop) return Object.entries(m.parsed.shopFetched).map(([shop, t]) => `${shop || '沒寫賣場'} ${t}`).join(' · ') + ' 撈取';
   return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
@@ -107,6 +110,7 @@ function emptyPick(m) {
 
 function renderPick() {
   const m = model();
+  showShop = m.multiShop;
   const lines = scopeLines(m);
   const picks = pickList(lines, { products: m.products, marks: m.marks });
   const s = summary(picks, orderList(lines, { marks: m.marks, today: m.today }));
@@ -202,7 +206,8 @@ function pickRow(p, active = true) {
     <span class="pick-check">${icon('tick')}</span>
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
     ${thumb(p.image)}
-    <span class="pick-main"><b>${esc(p.product)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}</span>
+    <span class="pick-main"><b>${esc(p.product)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
+      ? `<span class="product-tags">${p.shops.map(([shop, n]) => `<span class="tag tag-plain">${esc(shop)}${p.shops.length > 1 ? ` ×${n}` : ''}</span>`).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${p.orders} 單</small>`
       : `<b>×${p.qty}</b><small>${p.orders} 單</small>`}</span>
@@ -245,8 +250,6 @@ function ordersFor(m) {
 const searched = (orders) => orders.filter((o) =>
   matches(state.q.orders, o.order_no, o.shop, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.product} ${i.variant}`)));
 
-// 有兩個以上的賣場才標賣場（renderOrders 設定）
-let showShop = false;
 const orderTags = (o) => `${showShop && o.shop ? `<span class="tag tag-plain">${esc(o.shop)}</span>` : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed ? '<span class="tag">包好了</span>' : ''}`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
@@ -304,7 +307,7 @@ function renderOrders() {
   const { all, scoped, filtered } = ordersFor(m);
   const packed = all.filter((o) => o.packed).length;
   const problem = sourceProblem(m);
-  showShop = new Set(all.map((o) => o.shop).filter(Boolean)).size > 1;
+  showShop = m.multiShop;
   page.innerHTML = `
     <section class="card">
       <div class="card-header">

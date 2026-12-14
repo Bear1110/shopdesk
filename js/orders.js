@@ -171,7 +171,7 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
   const [headers = [], ...body] = values ?? [];
   const { cols, extraCols, unknown, missing } = mapHeaders(headers, extra);
   const rows = body.filter(hasData);
-  const empty = { lines: [], fetchedAt: '', shopDays: {}, batches: 0, rows: rows.length, unknown, missing };
+  const empty = { lines: [], fetchedAt: '', shopDays: {}, shopFetched: {}, batches: 0, rows: rows.length, unknown, missing };
   if (missing.length) return empty;
 
   const parsed = rows.map((r) => {
@@ -190,6 +190,8 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
   const batchList = [...new Set(parsed.map((l) => l.batch).filter(Boolean))].sort();
   const latest = new Map();
   for (const l of parsed) if (l.batch > (latest.get(l.shop) ?? '')) latest.set(l.shop, l.batch);
+  const shopFetched = {}; // 每個賣場最新那次的撈取時間（畫面上顯示）
+  for (const l of parsed) if (l.batch && l.batch === latest.get(l.shop) && l.fetched_at > (shopFetched[l.shop] ?? '')) shopFetched[l.shop] = l.fetched_at;
   const current = parsed.filter((l) => !l.batch || l.batch === latest.get(l.shop));
   const fetchedAt = current.map((l) => l.fetched_at).filter(Boolean).sort().at(-1) ?? '';
 
@@ -200,7 +202,7 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     byKey.set(lineKey(line), line);
   }
   // shopDays：每個賣場最新的撈取日（沒寫賣場的是 ''），用來提醒哪個賣場今天還沒進來
-  return { lines: [...byKey.values()], fetchedAt, shopDays: Object.fromEntries(latest), batches: batchList.length, rows: rows.length, unknown, missing };
+  return { lines: [...byKey.values()], fetchedAt, shopDays: Object.fromEntries(latest), shopFetched, batches: batchList.length, rows: rows.length, unknown, missing };
 }
 
 /** 'A-2' < 'A-10'；空的排最後 */
@@ -276,11 +278,12 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
     const k = itemKey(l);
-    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
+    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
     if (!g.product_id) g.product_id = l.product_id ?? '';
     g.qty += l.qty;
     g.orders.add(l.order_no);
+    if (l.shop) g.shops.set(l.shop, (g.shops.get(l.shop) ?? 0) + l.qty);
     g.lineKeys.push(lineKey(l));
     if (marks.has(pickMark(lineKey(l)))) g.pickedQty += l.qty;
     groups.set(k, g);
@@ -288,6 +291,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   return [...groups.values()].map((g) => ({
     ...g,
     orders: g.orders.size,
+    shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
     image: products[g.key]?.image || g.image,
     location: products[g.key]?.location ?? '',
     productNote: products[g.key]?.note ?? '',

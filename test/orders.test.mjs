@@ -263,3 +263,12 @@ test('好幾個賣場：每個賣場只看自己最新的那天；賣場篩選�
   assert.ok(!quickFilters([orders[0]]).some((f) => f.id.startsWith('shop:'))); // 只有一個賣場：不列
   assert.match(agentPrompt({ tab: '待出貨', archiveTab: '訂單紀錄' }), /賣場/);
 });
+
+test('好幾個賣場：揀貨單記每個賣場各幾件、每個賣場最新的撈取時間', () => {
+  const p = parseSheet([H,
+    row({ 賣場: '甲店', 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 數量: 2 }),
+    row({ 賣場: '乙店', 撈取時間: '2026-12-15 09:10', 訂單編號: 'B1', 商品名稱: '杯子', 數量: 1 }),
+  ], { today: T });
+  assert.deepEqual(pickList(p.lines)[0].shops, [['甲店', 2], ['乙店', 1]]);
+  assert.deepEqual(p.shopFetched, { 甲店: '2026-12-15 09:00', 乙店: '2026-12-15 09:10' });
+});
