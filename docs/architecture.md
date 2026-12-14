@@ -49,3 +49,5 @@ test/                 node --test
 
 `start.bat`（雙擊）＝ `python -m http.server 8020 --bind 127.0.0.1`。直接雙擊 `index.html` 是空白頁（瀏覽器不允許從 file:// 載入模組）。
 資料綁定網址：一直用同一個網址（`localhost:8020`）打開，換 port 等於換一個空的資料庫。
+
+為什麼是現在這樣（訂單來源、庫存、對應、試算表）見 [decisions.md](decisions.md)。
