@@ -4,6 +4,7 @@
 
 ```sh
 node --test          # 在專案資料夾裡；不用裝任何套件（Node 22+）
+node --experimental-websocket tools/flows.mjs   # 主要流程的瀏覽器測試（自己開伺服器、塞假資料、真的點），全部 ✓ 才算；失敗截圖在 tools/.flows/
 ```
 
 - `test/core.test.mjs`：骨架（型別整理、待同步、同步合併、備份、分頁編號）。保留。

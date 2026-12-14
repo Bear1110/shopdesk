@@ -1,0 +1,204 @@
+// 主要流程的瀏覽器測試：自己開伺服器、自己塞假資料、真的點按鈕，檢查結果。改了畫面或流程跑一次。
+//
+//   node --experimental-websocket tools/flows.mjs        （Node 22 以上不用加 --experimental-websocket）
+//
+// 全部通過 exit 0；有失敗的印出哪一項、exit 1，截圖在 tools/.flows/（不進 git）。
+// 瀏覽器自動找（同 tools/shot.mjs），找不到就設 BROWSER=<瀏覽器執行檔路徑>。資料全部是假的。
+// node --test 測規則（純函式）；這支測「畫面接起來對不對」：按鈕有沒有反應、資料有沒有寫對、手機會不會左右捲、有沒有錯誤。
+
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { writeFileSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { resolve, extname, join } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const OUT = join(ROOT, 'tools', '.flows');
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+if (typeof WebSocket === 'undefined') { console.error('Node 20 要加 --experimental-websocket（或換 Node 22 以上）'); process.exit(1); }
+
+// ---------------------------------------------------------------- 伺服器、瀏覽器
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  try {
+    const body = await readFile(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
+    res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? (path.endsWith('/') ? 'text/html' : 'application/octet-stream') });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+
+function candidates() {
+  if (process.platform === 'win32') return ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'];
+  if (process.platform !== 'darwin') return ['/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  const pw = `${homedir()}/Library/Caches/ms-playwright`;
+  const ver = (n) => Number(n.split('-').pop());
+  let shells = [];
+  try {
+    shells = readdirSync(pw).filter((n) => n.startsWith('chromium_headless_shell-')).sort((x, y) => ver(y) - ver(x))
+      .map((d) => `${pw}/${d}/chrome-headless-shell-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}/chrome-headless-shell`);
+  } catch { /* 沒有 Playwright */ }
+  return [...shells, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+}
+const BROWSER = process.env.BROWSER ?? candidates().find(existsSync);
+if (!BROWSER) { console.error('找不到瀏覽器：設 BROWSER=<瀏覽器執行檔路徑>'); process.exit(1); }
+const PORT = 9300 + Math.floor(Math.random() * 500);
+const browser = spawn(BROWSER, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(OUT, 'profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let target;
+for (let i = 0; i < 150 && !target; i++) {
+  try { target = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* 還沒起來 */ }
+  if (!target) await sleep(200);
+}
+if (!target) { console.error('瀏覽器沒有啟動'); process.exit(1); }
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r));
+let seq = 0;
+const waiting = new Map();
+const errors = [];
+ws.addEventListener('message', (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+});
+const send = (method, params = {}) => new Promise((res) => { const id = ++seq; waiting.set(id, res); ws.send(JSON.stringify({ id, method, params })); });
+/** 在頁面裡執行 JS（可以 await），回傳結果；丟錯就記下來 */
+const js = async (expr) => {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) errors.push(`操作出錯：${r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text}`);
+  return r.result?.result?.value;
+};
+const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+const shot = async (name) => {
+  const r = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.result.data, 'base64'));
+};
+const go = async (hash) => { await js(`location.hash = ${JSON.stringify(hash)}`); await sleep(350); };
+const click = async (selector) => { const ok = await js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.click(); return !!el; })()`); await sleep(350); return ok; };
+const table = (name) => js(`JSON.parse(localStorage.getItem('shopdesk.t.${name}.v1') || '[]')`);
+
+// ---------------------------------------------------------------- 假資料
+
+/** 台灣時間 'YYYY-MM-DD HH:MM'，hours 小時前 */
+const tw = (hoursAgo) => new Date(Date.now() - hoursAgo * 3600000 + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+const today = tw(0).slice(0, 10);
+const H = ['撈取時間', '賣場', '訂單編號', '買家帳號', '物流方式', '商品名稱', '規格', '數量', '選項ID', '商品貨號', '最晚出貨日', '狀態', '訂單連結'];
+const row = (o) => H.map((h) => o[h] ?? '');
+const NOW_RUN = tw(1);
+const OLD_RUN = tw(5);
+const SHEET = [H,
+  row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today }),
+  row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'G1', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1' }), // 之後沒撈到：不在清單上
+  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today }),
+  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A2', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1', 狀態: '已處理', 訂單連結: 'https://seller.shopee.tw/portal/sale/order/1' }),
+  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A3', 商品名稱: '手作木湯匙', 規格: '大', 數量: 1, 選項ID: '444' }), // 還沒對應：猜對應
+  row({ 撈取時間: NOW_RUN, 賣場: '乙店', 訂單編號: 'B1', 商品名稱: 'Fairy 洗碗精（乙店）', 規格: '檸檬', 數量: 1, 選項ID: '222' }),
+];
+const SEED = {
+  inbox: [{ id: 1, json: JSON.stringify({ values: SHEET, hash: 'seed', readAt: new Date().toISOString() }) }],
+  catalog: [
+    { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬320ml', status: '在賣', shopee: 'opt:111\nopt:222' },
+    { id: 2, brand: 'Woody', name: '軟木杯墊', spec: '', status: '在賣', shopee: 'sku:CORK-1' },
+    { id: 3, brand: 'Woody', name: '手作木湯匙', spec: '大', status: '在賣', shopee: '' },
+  ],
+  lots: [
+    { id: 11, product_id: 1, location: '家裡', qty: 10, expiry: '2099-01', condition: '正常', cost: 0, moved_at: '' },
+    { id: 12, product_id: 2, location: 'A倉', qty: 5, expiry: '', condition: '正常', cost: 0, moved_at: '' },
+  ],
+  marks: [], settings: [], photos: [], pending_log: [],
+};
+
+// ---------------------------------------------------------------- 檢查
+
+const results = [];
+async function check(name, ok, detail = '') {
+  results.push({ name, ok: !!ok });
+  console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : `  ${detail}`}`);
+  if (!ok) await shot(`失敗-${results.length}`);
+}
+
+await send('Runtime.enable'); await send('Page.enable');
+await size(1280, 900);
+await send('Page.navigate', { url: BASE });
+await sleep(1200);
+await js(`localStorage.clear(); ${Object.entries(SEED).map(([t, rows]) => `localStorage.setItem('shopdesk.t.${t}.v1', ${JSON.stringify(JSON.stringify(rows))});`).join(' ')} window.print = () => {};`);
+await send('Page.reload');
+await sleep(1500);
+
+// 揀貨單：兩個賣場的同一個商品合成一列、標各幾件
+await go('#pick');
+const fairy = await js(`[...document.querySelectorAll('.pick-row')].find((r) => r.textContent.includes('Fairy'))?.textContent.replace(/\\s+/g, ' ')`);
+await check('揀貨單：兩個賣場的同一個商品合成一列（甲店 ×2、乙店 ×1）', fairy?.includes('甲店 ×2') && fairy?.includes('乙店 ×1'), fairy);
+await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));
+await check('揀貨單：最新一次沒撈到的訂單有提醒', await js(`document.querySelector('[data-action=show-gone]') != null`));
+
+// 開始揀貨、打勾
+await click('[data-action=start-batch]');
+await click('.pick-row:not([disabled])');
+await check('打勾：開始揀貨後點一列，那一列的訂單都打勾', (await table('marks')).some((m) => m.key.startsWith('pick:')));
+
+// 「N 單」連到訂單頁
+await click('.pick-item:has(.pick-row) .pick-orders');
+await check('揀貨單的「N 單」：跳到訂單頁、只看那個商品的訂單', (await js('location.hash')).startsWith('#orders=') && await js(`!!document.querySelector('.filter-chip.active')`));
+
+// 賣場小分頁
+await go('#pick');
+await js(`document.querySelector('#shop-tab').value = '甲店'; document.querySelector('#shop-tab').dispatchEvent(new Event('change'))`);
+await sleep(350);
+await check('賣場小分頁：選甲店就沒有乙店的件數', await js(`![...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('乙店'))`));
+await js(`document.querySelector('#shop-tab').value = ''; document.querySelector('#shop-tab').dispatchEvent(new Event('change'))`);
+await sleep(350);
+
+// 包好了扣庫存、復原
+await go('#orders');
+await click('[data-action=toggle-pack][data-order="A1"]');
+const lot = async () => (await table('lots')).find((l) => l.id === 11)?.qty;
+const toastText = await js(`[...document.querySelectorAll('#toast-container .toast')].map((t) => t.textContent).join(' / ')`);
+await check('包好了：扣庫存（10 → 8）、提示扣了什麼', (await lot()) === 8 && toastText.includes('扣庫存'), `qty=${await lot()} toast=${toastText}`);
+await js(`[...document.querySelectorAll('#toast-container button')].find((b) => b.textContent.includes('復原'))?.click()`);
+await sleep(350);
+await check('包好了的「復原」：庫存加回去（8 → 10）', (await lot()) === 10, `qty=${await lot()}`);
+await check('訂單卡：已處理標「已安排出貨」、有訂單連結就有「在蝦皮開啟」', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A2')); return !!c && c.textContent.includes('已安排出貨') && !!c.querySelector('a[target=_blank]'); })()`));
+
+// 不在清單上：確認已寄出（訂單頁的範圍選「不在清單上」）
+await js(`document.querySelector('#order-scope').value = 'gone'; document.querySelector('#order-scope').dispatchEvent(new Event('change'))`);
+await sleep(350);
+await check('不在清單上：最新一次沒撈到的 G1 在這裡', await js(`[...document.querySelectorAll('.order-card')].some((c) => c.textContent.includes('G1'))`));
+await click('[data-action=gone-shipped][data-order="G1"]');
+await check('不在清單上「已寄出」：記成包好、扣庫存（杯墊 5 → 4）', (await table('marks')).some((m) => m.key === 'pack:G1') && (await table('lots')).find((l) => l.id === 12)?.qty === 4);
+
+// 猜對應
+await go('#products');
+await check('猜對應：手作木湯匙列出「可能是」', await js(`[...document.querySelectorAll('[data-action=link-guess]')].some((b) => b.textContent.includes('手作木湯匙'))`));
+await js(`[...document.querySelectorAll('[data-action=link-guess]')].find((b) => b.textContent.includes('手作木湯匙'))?.click()`);
+await sleep(350);
+await check('猜對應：點了就對上（記下選項ID 和名稱｜規格）', (await table('catalog')).find((p) => p.id === 3)?.shopee.includes('opt:444'));
+
+// 設定：撈取時間
+await go('#settings');
+await js(`document.querySelector('#time-new').value = '15:00'`);
+await click('[data-action=time-add]');
+await check('設定：加 15:00，指令跟著寫「每天 09:00、15:00」', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00')`));
+
+// 每一頁：電腦、手機都沒有左右捲動
+for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
+  await size(w, h);
+  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#settings']) {
+    await go(hash);
+    if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
+    await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);
+  }
+}
+await check('整個過程沒有錯誤', !errors.length, errors.join(' / '));
+
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed}／${results.length} 通過${failed ? `，${failed} 個失敗（截圖在 tools/.flows/）` : ''}`);
+browser.kill();
+server.close();
+process.exit(failed ? 1 : 0);
