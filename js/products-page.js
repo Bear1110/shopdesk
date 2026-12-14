@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as stock from './stock.js';
 import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader } from './ui.js';
-import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds } from './inventory.js';
+import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, keyLabel } from './orders.js';
 import { planFromAI, planSummary, sameKey, IMPORT_PROMPT } from './stock-import.js';
@@ -115,13 +115,13 @@ export function renderProducts(page) {
     .filter(({ p, s }) => matchesFilters(p, s, state.filters, today, state.q))
     .sort(SORTS[state.sort].cmp);
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
-  const totalValue = rows.reduce((n, r) => n + r.s.value, 0);
+  const worth = rows.reduce((t, r) => { const v = stockValue(r.p, r.s); return { value: t.value + v.value, estimated: t.estimated + v.estimated }; }, { value: 0, estimated: 0 });
   const groups = filterGroups(products, stockMap, state.filters, today, state.q);
   const missing = unmapped(m, products);
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('tag')}商品<small class="card-meta">${rows.length} 種 · ${fmt(totalQty, 0)} 件${totalValue ? ` · 成本 ${money(totalValue)}` : ''}</small></h3>
+        <h3>${icon('tag')}商品<small class="card-meta">${rows.length} 種 · ${fmt(totalQty, 0)} 件${worth.value ? ` · 壓了 ${money(worth.value)}${worth.estimated ? '（部分用售價估）' : ''}` : ''}</small></h3>
         <div class="header-actions">
           <select id="pf-sort" data-segmented aria-label="排序">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
           <button type="button" class="btn btn-outline btn-sm" data-action="import-products">${icon('sparkles')}匯入</button>
@@ -195,7 +195,7 @@ export function renderProduct(page, id) {
     ${photoCard(p)}
     <section class="card">
       <div class="card-header">
-        <h3>${icon('box')}庫存<small class="card-meta">${fmt(s.qty, 0)} 件 · ${s.lots.length} 批${s.value ? ` · 成本 ${money(s.value)}` : ''}</small></h3>
+        <h3>${icon('box')}庫存<small class="card-meta">${fmt(s.qty, 0)} 件 · ${s.lots.length} 批${worthText(p, s)}</small></h3>
         <div class="header-actions"><button type="button" class="btn btn-primary btn-sm" data-action="add-lot" data-id="${p.id}">${icon('plus')}進貨</button></div>
       </div>
       <p class="form-hint card-hint">先到期的排前面，先賣。改數量要選原因，會記到試算表「庫存異動」。</p>
@@ -203,6 +203,13 @@ export function renderProduct(page, id) {
     </section>`;
   const file = $('#photo-file');
   if (file) file.onchange = () => addPhotos(file);
+}
+
+/** 「· 壓了 $X」：全部有成本就是成本；有用售價估的標出來 */
+function worthText(p, s) {
+  const v = stockValue(p, s);
+  if (!v.value) return '';
+  return ` · 壓了 ${money(v.value)}${v.estimated ? (v.estimated === v.value ? '（用售價估，還沒填成本）' : '（部分用售價估）') : ''}`;
 }
 
 function photoCard(p) {

@@ -130,3 +130,12 @@ test('刪掉商品：批、照片一起刪，有庫存的記一列', () => {
   stock.removeProduct(p);
   assert.deepEqual([db.count('catalog'), db.count('lots'), db.count('photos')], [0, 0, 0]);
 });
+
+test('壓的錢：這批進價 → 商品預設成本 → 售價估', async () => {
+  const { stockValue } = await import('../js/inventory.js');
+  const s = { lots: [{ qty: 2, cost: 40 }, { qty: 3, cost: 0 }, { qty: 1, cost: 0 }] };
+  assert.deepEqual(stockValue({ cost: 30, price_auction: 99 }, s), { value: 80 + 90 + 30, estimated: 0 });
+  assert.deepEqual(stockValue({ price_auction: 99 }, s), { value: 80 + 4 * 99, estimated: 4 * 99 });
+  assert.deepEqual(stockValue({ price_mall: 120 }, { lots: [{ qty: 1, cost: 0 }] }), { value: 120, estimated: 120 });
+  assert.deepEqual(stockValue({}, { lots: [{ qty: 5, cost: 0 }] }), { value: 0, estimated: 0 });
+});

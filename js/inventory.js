@@ -143,13 +143,29 @@ export function filterGroups(products, stock, filters, today, query = '') {
   }).filter((g) => g.options.length);
 }
 
+/**
+ * 庫存壓了多少錢：每批用「這批進價 → 商品預設成本 → 售價（拍賣價、再來商城價）」第一個有的乘數量。
+ * 回傳 { value, estimated }：estimated 是其中用售價估的部分（沒填成本時先用售價看大概，會比真的成本高）
+ */
+export function stockValue(p, s) {
+  let value = 0;
+  let estimated = 0;
+  const price = p.price_auction || p.price_mall || 0;
+  for (const l of s.lots) {
+    const cost = l.cost || p.cost;
+    if (cost) value += cost * l.qty;
+    else if (price) { value += price * l.qty; estimated += price * l.qty; }
+  }
+  return { value, estimated };
+}
+
 /** 排序方式 */
 export const SORTS = {
   name: { label: '名稱', cmp: (a, b) => productLabel(a.p).localeCompare(productLabel(b.p), 'zh-Hant') },
   qty: { label: '庫存多', cmp: (a, b) => b.s.qty - a.s.qty },
   // 已經過期的不算（要看過期的用「提醒 → 有過期的」篩選）
   expiry: { label: '先到期', cmp: (a, b) => (a.s.nextExpiry || '9999').localeCompare(b.s.nextExpiry || '9999') },
-  value: { label: '庫存成本高', cmp: (a, b) => b.s.value - a.s.value }, // 進價×數量：哪些商品壓了最多錢
+  value: { label: '壓的錢多', cmp: (a, b) => stockValue(b.p, b.s).value - stockValue(a.p, a.s).value }, // 成本×數量（沒成本用售價估）：哪些商品壓了最多錢
 };
 
 /**
