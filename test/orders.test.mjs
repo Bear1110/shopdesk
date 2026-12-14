@@ -379,3 +379,14 @@ test('對到自己的商品：pickList 和 allOrders 都帶自己的名稱、照
   assert.equal(shopeeSub({ product: '英國進口 Fairy', variant: '檸檬', sku: 'F1', name: 'Fairy 洗碗精' }), '蝦皮：英國進口 Fairy（檸檬 · 貨號 F1）');
   assert.equal(shopeeSub({ product: '木湯匙', variant: '大', sku: '大' }), '大');
 });
+
+test('揀貨單：帶可以出的件數（available），比要拿的少時畫面標「庫存只剩」', async () => {
+  const { shopeeIndex } = await import('../js/inventory.js');
+  const products = shopeeIndex([{ id: 1, name: '洗碗精', shopee: 'opt:111' }], new Map([[1, { lots: [
+    { product_id: 1, qty: 1, condition: '正常', location: '家裡', expiry: '' },
+    { product_id: 1, qty: 5, condition: '破損', location: '家裡', expiry: '' }, // 狀況不正常的不算
+  ] }]]), { normal: '正常', today: '2026-12-15' });
+  const [p] = pickList([{ order_no: 'A', product: 'x', option_id: '111', qty: 3 }], { products });
+  assert.equal(p.available, 1);
+  assert.equal(pickList([{ order_no: 'A', product: 'y', qty: 1 }])[0].available, null); // 沒對到：不知道
+});

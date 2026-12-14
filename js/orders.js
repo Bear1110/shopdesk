@@ -399,6 +399,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
     mapped: !!info, // 有對到自己的商品
     ...ownFields(info, g.image),
+    available: info ? info.available ?? null : null, // 可以出的件數（對到商品才有）
     location: info?.location ?? '',
     productNote: info?.note ?? '',
     picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),

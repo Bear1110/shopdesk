@@ -159,7 +159,7 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmap
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}
     ${img}
-    <span class="pick-main"><b>${esc(p.name || p.product)}${p.productId ? ` <span class="pick-go" data-action="goto-product" data-id="${p.productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : ''}${flagUnmapped && !p.mapped ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(p.key)}" title="到商品頁對應">未對應 ›</span>` : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
+    <span class="pick-main"><b>${esc(p.name || p.product)}${p.productId ? ` <span class="pick-go" data-action="goto-product" data-id="${p.productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : ''}${shortTag(p)}${flagUnmapped && !p.mapped ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(p.key)}" title="到商品頁對應">未對應 ›</span>` : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`
@@ -167,6 +167,10 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmap
   </button>
     <a class="pick-orders" href="#orders=${encodeURIComponent(p.key)}" title="看是哪幾筆訂單">${p.orders} 單</a></div>`;
 }
+
+/** 庫存不夠：網站記的可以出的件數比這列要拿的少（0 件的已經在「沒有庫存」那段）。包好時才發現就太晚了 */
+const shortTag = (p) => (p.available != null && p.available > 0 && p.available < p.qty
+  ? ` <span class="tag tag-bad" title="網站記的庫存比要拿的少：先確認架上還有沒有">庫存只剩 ${p.available}</span>` : '');
 
 /** 點一列：這個商品（這批、目前範圍內）的所有訂單一起打勾／取消 */
 function togglePick(key) {
