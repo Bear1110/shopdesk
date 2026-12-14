@@ -219,3 +219,8 @@ test('給 Muse 的指令：兩個分頁都寫，訂單紀錄只能往下加', ()
   assert.match(p, /「訂單紀錄」分頁的最下面/);
   assert.match(p, /不要清掉、不要改、不要刪/);
 });
+
+test('揀貨只看還沒包的訂單', async () => {
+  const { openLines } = await import('../js/orders.js');
+  assert.deepEqual(openLines(LINES, new Set([packMark('A1')])).map((l) => l.order_no), ['A2', 'A3']);
+});

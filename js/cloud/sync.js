@@ -17,7 +17,7 @@ import { pickSpreadsheet, pickerAvailable } from './picker.js';
 import * as db from '../db.js';
 import * as inbox from '../inbox.js';
 import * as history from '../history.js';
-import { APP_ID, SHEET_MODE } from '../config.js';
+import { APP_ID, SHEET_MODE, INBOX_TAB } from '../config.js';
 
 const SHEET_ID_KEY = `${APP_ID}.sheetId`;
 const LOST_KEY = `${APP_ID}.sheetLost`; // lost access to the last sheet: never pick one silently
@@ -179,9 +179,11 @@ async function syncOnce() {
   let taken = null;
   try {
     const s = await ensureSheet(token);
-    // 先讀 Muse 的「待出貨」（只讀，見 js/inbox.js），再整理商品集合、包貨紀錄（js/history.js）：
-    // 這些本機修改要在拿待同步的修改之前做，才會跟這一輪一起寫回去
-    const values = await s.readInbox(token);
+    // 先讀「待出貨」：有還沒寫上去的貼上清單、而且分頁沒被 Muse 改過，就整份寫上去（見 js/inbox.js）。
+    // 再整理商品集合、包貨紀錄（js/history.js）：這些本機修改要在拿待同步的修改之前做，才會跟這一輪一起寫回去
+    let values = await s.readInbox(token);
+    const pasted = inbox.toPush(values);
+    if (pasted) { await s.replaceTab(token, INBOX_TAB, pasted, values ?? []); values = pasted; }
     let localChanged = inbox.receive(values);
     localChanged = (await history.afterRead(values, (tab, rows) => s.appendRows(token, tab, rows))) || localChanged;
     taken = db.takePending();

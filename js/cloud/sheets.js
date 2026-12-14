@@ -180,11 +180,26 @@ export class Spreadsheet {
     return { title: this.titles[tab.sheetId] ?? tab.title, url: `${this.url}#gid=${tab.sheetId}` };
   }
 
+  /** EXTRA_TABS 某個分頁的範圍（同 range()，但用分頁物件） */
+  tabRange(tab, a1 = '') {
+    return quoteTitle(this.tabLink(tab).title) + (a1 ? `!${a1}` : '');
+  }
+
+  /**
+   * 把 EXTRA_TABS 某個分頁整份換成 values（第一列是標題）。old：分頁現在的內容（剛讀過的，用來知道要清多少）。
+   * 跟 writeTables 一樣先寫再清（overwrite），中途失敗也不會變成空的。
+   */
+  async replaceTab(token, tab, values, old = []) {
+    const width = Math.max(0, ...values.map((r) => r.length), ...old.map((r) => r.length));
+    const padded = values.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? '')); // 比舊的窄：右邊多出來的格子寫成空白
+    await this.overwrite(token, [{ range: this.tabRange(tab, 'A1'), values: padded }],
+      old.length > values.length ? [this.tabRange(tab, `${values.length + 1}:${old.length}`)] : []);
+  }
+
   /** 接在 EXTRA_TABS 某個分頁的最下面（不動上面的資料）。rows：二維陣列 */
   async appendRows(token, tab, rows) {
     if (!rows.length) return;
-    const range = encodeURIComponent(quoteTitle(this.tabLink(tab).title));
-    await api(token, `${SHEETS}/${this.id}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: { values: rows } });
+    await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(this.tabRange(tab))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: { values: rows } });
   }
 
   /**
@@ -193,7 +208,7 @@ export class Spreadsheet {
    */
   async readInbox(token) {
     if (!this.titles[INBOX_TAB.sheetId]) return null;
-    const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(quoteTitle(this.titles[INBOX_TAB.sheetId]))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
+    const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(this.tabRange(INBOX_TAB))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
     return data.values ?? [];
   }
 
@@ -241,6 +256,11 @@ export class Spreadsheet {
       const old = this.rows[table] ?? 0;
       if (old > values.length) clears.push(this.range(table, `${values.length + 1}:${old}`)); // whole rows
     }
+    await this.overwrite(token, data, clears);
+  }
+
+  /** 先寫 data（[{ range, values }]），成功了才清掉 clears（多出來的舊列）：中途失敗也不會留下空的分頁 */
+  async overwrite(token, data, clears) {
     if (!data.length) return;
     await api(token, `${SHEETS}/${this.id}/values:batchUpdate`, {
       method: 'POST',

@@ -187,6 +187,9 @@ export function urgency(shipBy, today) {
   return shipBy < today ? 'late' : shipBy === today ? 'today' : '';
 }
 
+/** 還沒包的訂單的商品（包好了就不用再揀） */
+export const openLines = (lines, marks) => lines.filter((l) => !marks.has(packMark(l.order_no)));
+
 /** 今天（含已經過期）要出的 */
 export const dueBy = (line, today) => urgency(line.ship_by, today) !== '';
 

@@ -8,7 +8,7 @@
 ```
 Muse（每天 9:00，用使用者授權的 Google 連接器）
   └→ 寫進試算表的「蝦皮待出貨」分頁（sheetId 900，config.js 的 INBOX_TAB）
-        └→ 網站同步時順便讀（只讀不寫，js/cloud/sync.js → js/inbox.js）
+        └→ 網站同步時順便讀（js/cloud/sync.js → js/inbox.js；只有「貼上清單」時網站會整份寫它）
               └→ js/orders.js 整理成揀貨單／訂單／商品
 ```
 
@@ -20,8 +20,8 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
   - `products` 是商品集合：試算表清單上出現過的商品自動記一筆（`newProducts`，只新增不覆蓋）。畫面不提供刪除。
   - 上面兩件事都在同步裡、讀完「待出貨」之後、拿待同步修改之前做（`js/cloud/sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
   - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`orders.localTime`）；其他日期都是台灣時間。
-- `EXTRA_TABS`（待出貨、訂單紀錄、包貨紀錄）不在 `SCHEMA` 裡：只會被接在最下面或整份讀，不走同步的整份重寫。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
-- `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。分頁內容有變才換；使用者「貼上清單」會用到分頁下次變動為止。
+- `EXTRA_TABS`（待出貨、訂單紀錄、包貨紀錄）不在 `SCHEMA` 裡：只會被接在最下面或整份讀，不走 SCHEMA 的同步（待出貨只在「貼上清單」時被網站整份換掉）。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
+- `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機，下次同步整份寫進「待出貨」分頁（`inbox.toPush` → `sheets.replaceTab`），之後跟 Muse 寫的走同一條路；分頁在那之間被 Muse 改過的話，以分頁為準。
 
 ## 規則（js/orders.js，改了一定補 test/orders.test.mjs）
 

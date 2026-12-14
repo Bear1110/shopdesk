@@ -7,7 +7,7 @@ import * as inbox from './inbox.js';
 import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB } from './config.js';
 import { aliasSettings } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, keyLabel, summary, dueBy, splitAliases, parseDelimited, musePrompt,
-  pickMark, packMark, itemKey, lineKey, normDate } from './orders.js';
+  pickMark, packMark, itemKey, lineKey, normDate, openLines } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc } from './ui.js';
 import { watchForUpdate } from './update.js';
@@ -29,10 +29,11 @@ function model() {
   const box = inbox.current();
   const today = db.today();
   const parsed = box ? parseSheet(box.values, { extra: aliasSettings(), today }) : null;
+  const lines = parsed?.lines ?? [];
+  const marks = new Set(db.all('marks').map((m) => m.key));
   return {
-    box, parsed, today,
-    lines: parsed?.lines ?? [],
-    marks: new Set(db.all('marks').map((m) => m.key)),
+    box, parsed, today, lines, marks,
+    open: openLines(lines, marks), // 還沒包的：揀貨單只看這些
     products: Object.fromEntries(db.all('products').map((p) => [p.key, p])),
   };
 }
@@ -78,8 +79,9 @@ const refreshBtn = () => (sync.auth.getEmail()
   ? `<button type="button" class="btn btn-primary btn-sm" data-action="sync-now">${icon('refresh')}重新讀取</button>`
   : `<button type="button" class="btn btn-primary btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button>`);
 
-/** 揀貨單要看的：還沒包的訂單（包好了就不用再拿），「今天要出」再只留到期的 */
-const scopeLines = (m) => m.lines.filter((l) => !m.marks.has(packMark(l.order_no)) && (state.pickScope !== 'due' || dueBy(l, m.today)));
+/** 揀貨單要看的：還沒包的訂單，「今天要出」再只留到期的 */
+const scopeLines = (m) => (state.pickScope === 'due' ? m.open.filter((l) => dueBy(l, m.today)) : m.open);
+const emptyPick = (m) => (m.open.length ? '今天沒有到期的訂單。切到「全部」看全部待出貨。' : '全部包好了 🎉');
 
 // ---------------------------------------------------------------- 揀貨單
 
@@ -108,7 +110,7 @@ function renderPick() {
         <div><b>${s.orders}</b><span>筆訂單</span></div>
       </div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
-      ${picks.length ? `<div class="pick-list">${picks.map(pickRow).join('')}</div>` : `<div class="empty-state">${state.pickScope === 'due' ? '今天沒有到期的訂單。切到「全部」看全部待出貨。' : '沒有要揀的商品。'}</div>`}`}
+      ${picks.length ? `<div class="pick-list">${picks.map(pickRow).join('')}</div>` : `<div class="empty-state">${emptyPick(m)}</div>`}`}
     </section>`;
   // CSP 不允許 inline style 屬性以外的寫法也沒問題，但進度條寬度用 JS 設，避免在 HTML 裡寫 style
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`;
@@ -128,9 +130,9 @@ function pickRow(p) {
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
     ${thumb(p.image)}
     <span class="pick-main"><b>${esc(p.product)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}</span>
-    ${p.pickedQty && !p.picked // 揀了一部分（例如新進來一筆）：大字寫還差幾件
-      ? `<span class="pick-qty"><b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${p.orders} 單</small></span>`
-      : `<span class="pick-qty"><b>×${p.qty}</b><small>${p.orders} 單</small></span>`}
+    <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
+      ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${p.orders} 單</small>`
+      : `<b>×${p.qty}</b><small>${p.orders} 單</small>`}</span>
   </button>`;
 }
 
@@ -344,7 +346,7 @@ function sourceCard() {
   const headers = m.box?.values?.[0] ?? [];
   const mapped = headers.length ? mapHeaders(headers, aliasSettings()) : null;
   return `<section class="card">
-    <div class="card-header"><h3>${icon('inbox')}蝦皮待出貨清單${info('Muse 每天把蝦皮的待出貨訂單寫進試算表的一個分頁，網站同步時順便讀進來（只讀，不會改那個分頁）。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
+    <div class="card-header"><h3>${icon('inbox')}蝦皮待出貨清單${info('Muse 每天把蝦皮的待出貨訂單寫進試算表的一個分頁，網站同步時順便讀進來。網站只有在你「貼上清單」時會改那個分頁。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
     <p class="form-hint card-hint">每天 9 點 Muse 撈蝦皮待出貨 → 寫進試算表的分頁 → 這裡整理成揀貨單和訂單。</p>
     ${tab ? [
       tabRow(INBOX_TAB, '待出貨', 'Muse 每天清掉重寫。Muse 要能編輯這份試算表：在 Muse 授權 Google 連接器時，用跟這裡同一個 Google 帳號。'),
@@ -393,6 +395,7 @@ function pasteModal() {
   openModal(`<div class="modal modal-wide">
     ${modalHeader('貼上清單')}
     <p class="form-hint modal-subtitle">從試算表或 Excel 選取整個表格（含第一列標題）複製，貼在下面。CSV 也可以。</p>
+    <p class="form-hint">先存在這台電腦，下次同步時寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁（<b>蓋掉</b>裡面的內容，跟 Muse 每天做的一樣），之後其他裝置也看得到。在那之前 Muse 如果寫了新的，就以 Muse 的為準。</p>
     <textarea id="paste-text" class="mono" rows="9" placeholder="${esc(FIELDS.map((f) => f.label).join('\t'))}"></textarea>
     <p class="form-hint" id="paste-preview"></p>
     <p class="form-error"></p>
@@ -411,8 +414,9 @@ function pasteModal() {
   };
   $('#paste-commit').onclick = () => {
     inbox.paste(values);
+    sync.syncNow(); // 有登入就馬上寫上去；沒登入的話等登入後的第一次同步
+    toast(sync.auth.getEmail() ? '已換成貼上的清單，正在寫進試算表' : '已換成貼上的清單（登入後會寫進試算表）');
     closeModal();
-    toast('已換成貼上的清單');
     location.hash = '#pick';
     render();
   };
