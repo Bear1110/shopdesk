@@ -815,7 +815,17 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 }
 
 /* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */
-.pick-list.preview .pick-row, .pick-row:disabled { cursor: default; color: var(--text-primary); }
+.pick-list.preview .pick-row, .pick-row[aria-disabled="true"] { cursor: default; color: var(--text-primary); }
+.tag-link { cursor: pointer; }
+/* 揀貨列裡點了去看商品的（照片、名稱旁的 ›）：點列的其他地方是打勾 */
+.pick-thumb, .pick-go { cursor: pointer; }
+.pick-go { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0; vertical-align: middle; border-radius: 50%; color: var(--accent); }
+.pick-go .i { margin: 0; }
+@media (hover: hover) { .pick-go:hover { background: var(--accent-subtle); } .pick-thumb:hover .thumb { outline: 2px solid var(--accent); } }
+@media (hover: hover) { .tag-link:hover { text-decoration: underline; } }
+/* 從別頁跳過來要看的那一列：閃一下 */
+.flash { animation: flash 1.6s ease; }
+@keyframes flash { 0%, 40% { background: var(--accent-subtle); box-shadow: 0 0 0 2px var(--accent); } 100% { background: transparent; box-shadow: none; } }
 .pick-list.preview .pick-check { visibility: hidden; }
 @media (hover: hover) { .pick-list.preview .pick-row:hover { border-color: var(--border-color); } }
 details.guide .pick-list { margin-top: 8px; }

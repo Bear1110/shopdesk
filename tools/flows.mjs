@@ -139,6 +139,14 @@ await sleep(1500);
 await go('#pick');
 const fairy = await js(`[...document.querySelectorAll('.pick-row')].find((r) => r.textContent.includes('Fairy'))?.textContent.replace(/\\s+/g, ' ')`);
 await check('揀貨單：兩個賣場的同一個商品合成一列，標出各幾件（甲店 2、乙店 1）', fairy?.includes('甲店 2') && fairy?.includes('乙店 Royal Windsor 1'), fairy);
+await check('揀貨單：對到的商品大字寫自己的商品名稱、小字寫蝦皮的', fairy?.includes('Fairy 洗碗精 檸檬320ml') && fairy?.includes('蝦皮：英國進口 Fairy洗碗精 320ml'), fairy);
+await click('.pick-go');
+await check('揀貨單：對到的商品點名稱旁的 › 跳到那個商品', (await js('location.hash')).startsWith('#product='));
+await go('#pick');
+await click('[data-action=goto-unmapped]');
+await sleep(400);
+await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品', (await js('location.hash')) === '#products' && await js(`!!document.querySelector('[data-shopee].flash')?.textContent.includes('手作木湯匙')`));
+await go('#pick');
 await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));
 await check('揀貨單：最新一次沒撈到的訂單有提醒', await js(`document.querySelector('[data-action=show-gone]') != null`));
 
@@ -155,7 +163,7 @@ await sleep(350);
 
 // 開始揀貨、打勾
 await click('[data-action=start-batch]');
-await click('.pick-row:not([disabled])');
+await click('.pick-row:not([aria-disabled])');
 await check('打勾：開始揀貨後點一列，那一列的訂單都打勾', (await table('marks')).some((m) => m.key.startsWith('pick:')));
 
 // 「N 單」連到訂單頁

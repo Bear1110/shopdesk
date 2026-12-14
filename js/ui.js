@@ -106,6 +106,12 @@ export const thumb = (url, title = '', cls = '') => (url
   ? `<img class="thumb ${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
   : `<span class="thumb thumb-empty ${cls}"${title ? ` title="${esc(title)}"` : ''}></span>`);
 
+// 圖片網址讀不到（過期、被擋）：換成空白框，不要留一塊白的或破圖
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img instanceof HTMLImageElement && img.classList.contains('thumb')) img.replaceWith(Object.assign(document.createElement('span'), { className: img.className.replace('thumb', 'thumb thumb-empty') }));
+}, true);
+
 /** 篩選膠囊：data 是其他 data-* 屬性 */
 export const filterChip = ({ action, label, count, on = false, data = {}, cls = '' }) =>
   `<button type="button" class="filter-chip ${on ? 'active' : ''} ${cls}" data-action="${action}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')} aria-pressed="${on}">${esc(label)}${count == null ? '' : ` ${count}`}</button>`;

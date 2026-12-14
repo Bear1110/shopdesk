@@ -213,7 +213,7 @@ export function shopeeIndex(products, stock, { photos = {}, normal = LIST_DEFAUL
   for (const p of products) {
     const good = goodLots(stockOf(stock, p.id), normal, today);
     const locs = [...new Set(good.map((l) => l.location).filter(Boolean))];
-    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', productId: p.id, image: photos[p.id] || p.image || '' };
+    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', productId: p.id, label: productLabel(p), image: photos[p.id] || p.image || '' }; // 照片：自己拍的 > 商品的圖片網址（揀貨單沒有才用蝦皮的）
     for (const k of shopeeOf(p)) out[k] = info;
   }
   return out;

@@ -383,11 +383,13 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     orders: g.orders.size,
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
     mapped: !!info, // 有對到自己的商品
+    name: info?.label ?? '', // 對到的自己的商品名稱（揀貨單大字寫這個，蝦皮的名稱寫小字）
+    productId: info?.productId ?? null,
     image: info?.image || g.image,
     location: info?.location ?? '',
     productNote: info?.note ?? '',
     picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),
-  })).sort((a, b) => naturalCmp(a.location, b.location) || naturalCmp(a.product, b.product) || naturalCmp(a.variant, b.variant));
+  })).sort((a, b) => naturalCmp(a.location, b.location) || naturalCmp(a.name || a.product, b.name || b.product) || naturalCmp(a.variant, b.variant)); // 照畫面上寫的名稱排
 }
 
 const ORDER_LEVEL = FIELDS.filter((f) => f.order).map((f) => f.key);

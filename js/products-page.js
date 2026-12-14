@@ -113,6 +113,7 @@ function productRow({ p, s }, photo, defaults) {
 const visible = (all) => filterRows(all, state.filters, state.q).sort(SORTS[state.sort].cmp);
 let searchTimer = null; // 搜尋框的延遲重畫：重畫整頁時取消，不然會把舊資料畫回去
 
+let focusKey = ''; // 揀貨單點「未對應」：商品頁畫好後捲到「還沒建立的商品」裡的那一個
 export function renderProducts(page) {
   clearTimeout(searchTimer);
   state.filters ??= { status: firstOf('status') };
@@ -144,12 +145,17 @@ export function renderProducts(page) {
     ${missing.length ? `<section class="card">
       <div class="card-header"><h3>${icon('inbox')}蝦皮上有、還沒建立的商品<small class="card-meta">${missing.length} 個</small></h3></div>
       <p class="form-hint card-hint">待出貨清單上這些商品還沒對到你的商品：揀貨單不知道它們放哪、包好了也不會扣庫存。「可能是」點一下就對上（猜錯可以復原），都不是就建立新商品。</p>
-      <div class="product-list">${missing.map((p) => `<div class="product-row">
+      <div class="product-list">${missing.map((p) => `<div class="product-row" data-shopee="${esc(p.key)}">
         <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc(pickSub(p))}</span>${guessChips(p, guessOf)}</span>
         <span></span>
         <button type="button" class="btn btn-outline btn-sm" data-action="product-from-shopee" data-key="${esc(p.key)}">${icon('plus')}建立</button>
       </div>`).join('')}</div>
     </section>` : ''}`;
+  if (focusKey) { // 從揀貨單點「未對應」過來：捲到那個蝦皮商品、閃一下
+    const row = [...page.querySelectorAll('[data-shopee]')].find((r) => r.dataset.shopee === focusKey);
+    focusKey = '';
+    if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); }
+  }
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
   $('#pf-search').oninput = (e) => { // 打字時只重畫列表（篩選數量等停下來、下次重畫再更新）
     state.q = e.target.value;
@@ -457,6 +463,7 @@ function importModal() {
 // ---------------------------------------------------------------- 事件
 
 export const ACTIONS = {
+  'goto-unmapped': (el) => { focusKey = el.dataset.key; if (location.hash === '#products') app.render(); else location.hash = '#products'; },
   pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },
   'pf-rows': () => { state.limit += PAGE_SIZE; app.render(); },
   'pf-more': (el) => { state.more[el.dataset.group] = !state.more[el.dataset.group]; app.render(); },

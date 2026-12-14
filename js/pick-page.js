@@ -123,13 +123,15 @@ function endBatch() {
  * flagUnmapped：有建商品的話，還沒對到商品的標「未對應」（揀貨單不知道它放哪、包好了也不會扣庫存）
  */
 function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmapped = false } = {}) {
-  const sub = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : '', p.productNote].filter(Boolean).join(' · ');
+  // 對到自己的商品：大字寫自己的商品名稱，蝦皮的名稱、規格寫小字（「蝦皮：…」）；沒對到就寫蝦皮的
+  const shopee = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : ''].filter(Boolean).join(' · ');
+  const sub = [p.name ? `蝦皮：${p.product}${shopee ? `（${shopee}）` : ''}` : shopee, p.productNote].filter(Boolean).join(' · ');
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
-  return `<div class="pick-item"><button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'disabled'}>
+  return `<div class="pick-item"><button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'aria-disabled="true"'}>
     <span class="pick-check">${icon('tick')}</span>
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
-    ${thumb(p.image)}
-    <span class="pick-main"><b>${esc(p.product)}${flagUnmapped && !p.mapped ? ' <span class="tag tag-warn">未對應</span>' : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
+    ${p.productId ? `<span class="pick-thumb" data-action="goto-product" data-id="${p.productId}" title="看這個商品">${thumb(p.image)}</span>` : thumb(p.image)}
+    <span class="pick-main"><b>${esc(p.name || p.product)}${p.productId ? ` <span class="pick-go" data-action="goto-product" data-id="${p.productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : ''}${flagUnmapped && !p.mapped ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(p.key)}" title="到商品頁對應">未對應 ›</span>` : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`
@@ -155,7 +157,7 @@ function printPick() {
   const m = current();
   const picks = pickList(scopeLines(m), { products: m.products, marks: m.marks });
   const shops = (p) => (m.multiShop && p.shops.length ? `<br>${p.shops.map(([s, n]) => `${esc(shopLabel(s))} ${n}`).join('　')}` : '');
-  const rows = picks.map((p) => `<tr><td class="print-box">☐</td><td>${esc(p.location)}</td><td><b>${esc(p.product)}</b>${p.variant ? `<br>${esc(p.variant)}` : ''}${shops(p)}</td><td>${esc(p.sku)}</td><td class="num">${p.qty}</td><td class="num">${p.orders}</td></tr>`).join('');
+  const rows = picks.map((p) => `<tr><td class="print-box">☐</td><td>${esc(p.location)}</td><td><b>${esc(p.name || p.product)}</b>${p.name ? `<br>蝦皮：${esc(p.product)}` : ''}${p.variant ? `<br>${esc(p.variant)}` : ''}${shops(p)}</td><td>${esc(p.sku)}</td><td class="num">${p.qty}</td><td class="num">${p.orders}</td></tr>`).join('');
   printDoc(`<div class="print-sheet"><h2>揀貨單 ${esc(m.batch?.no ?? m.today)}${state.pickScope === 'due' ? '（今天要出）' : ''}</h2>
     <p>${esc(sourceMeta(m))} · ${picks.length} 種 · ${picks.reduce((n, p) => n + p.qty, 0)} 件</p>
     <table><thead><tr><th></th><th>儲位</th><th>商品</th><th>貨號</th><th class="num">數量</th><th class="num">訂單</th></tr></thead><tbody>${rows}</tbody></table></div>`,
@@ -164,7 +166,8 @@ function printPick() {
 
 
 export const ACTIONS = {
-  'toggle-pick': (el) => togglePick(el.dataset.key),
+  'toggle-pick': (el) => { if (el.getAttribute('aria-disabled') !== 'true') togglePick(el.dataset.key); }, // 預覽的列不能打勾，但裡面的「未對應」要能點
+  'goto-product': (el) => { location.hash = `#product=${el.dataset.id}`; }, // 對到的商品：點照片或名稱旁的 › 看那個商品（點列的其他地方是打勾）
   'print-pick': () => printPick(),
   'start-batch': () => startBatch(),
   'end-batch': () => endBatch(),
