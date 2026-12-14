@@ -32,11 +32,14 @@ export const PICKER_API_KEY = '';
 // 標記在試算表的 Drive appProperties 上，用來找回網站建立的那份檔案
 export const APP_PROPERTY = { key: APP_ID, value: '1' };
 
-// Muse 寫的分頁：網站建立試算表時一起建（第一列寫好標題），網站不寫內容。
+// 試算表裡 SCHEMA 以外的分頁：網站建立試算表時一起建（第一列寫好標題），只會被接在最下面、不整份重寫。
 // 靠 sheetId 找（使用者改分頁名稱網站還是找得到，但 Muse 是照名稱找的，改了要跟 Muse 說）。
 // sheetId 跟 db.js 的 SCHEMA 共用同一組編號：只能新增、不能改號。
 //   INBOX_TAB   待出貨：Muse 每天清掉重寫，網站同步時讀（揀貨、訂單用）
 //   ARCHIVE_TAB 訂單紀錄：Muse 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大），之後做統計時才讀
+//   PACK_LOG_TAB 包貨紀錄：網站寫的（js/history.js），訂單出貨後把「包好了」的時間（台灣時間）接在最下面。網站也不讀它
+// header：第一列的標題（沒寫的是待出貨的標題 orders.HEADER_ROW）
 export const INBOX_TAB = { sheetId: 900, title: '蝦皮待出貨' };
 export const ARCHIVE_TAB = { sheetId: 901, title: '訂單紀錄' };
-export const MUSE_TABS = [INBOX_TAB, ARCHIVE_TAB];
+export const PACK_LOG_TAB = { sheetId: 902, title: '包貨紀錄', header: ['訂單編號', '包好時間', '記錄時間'] };
+export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB];

@@ -198,8 +198,9 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
     const k = itemKey(l);
-    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
+    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
+    if (!g.product_id) g.product_id = l.product_id ?? '';
     g.qty += l.qty;
     g.orders.add(l.order_no);
     g.lineKeys.push(lineKey(l));
@@ -294,30 +295,52 @@ export function summary(picks, orders) {
   };
 }
 
-/**
- * 該清掉的勾選：只清「揀好了」（逐件打勾的過程），而且訂單已經不在清單上（出貨了）、打勾超過 keepDays 天。
- * 「包好了」永遠保留：它記著每筆訂單哪天幾點包好，之後統計出貨時效要用。
- * marks：[{ key, at: 'YYYY-MM-DD HH:MM:SS' }]，回傳要刪的 key。清單是空的時候不清（可能只是還沒讀到）。
- */
-export function staleMarks(marks, lines, today, keepDays = 14) {
-  if (!lines.length || !isDate(today)) return [];
-  const live = new Set(lines.map((l) => l.order_no));
-  const cutoff = new Date(Date.parse(today) - keepDays * 86400000).toISOString().slice(0, 10);
-  return marks.filter((m) => m.key.startsWith('pick:') && !live.has(m.key.slice(5).split('#')[0]) && String(m.at).slice(0, 10) < cutoff).map((m) => m.key);
+/** marks 的鍵 → { kind: 'pick' | 'pack', order: 訂單編號 }（格式見 pickMark／packMark） */
+export function parseMark(key) {
+  const [kind, rest = ''] = [key.slice(0, 4), key.slice(5)];
+  return { kind, order: kind === 'pick' ? rest.split('#')[0] : rest };
 }
 
 /**
- * 商品集合：清單上出現、但 products 表還沒有的商品 → 要新增的列（每個商品一列，同一批重複的只算一次）。
- * 只新增不覆蓋：使用者改過的名稱、儲位、圖片不會被 Muse 的資料蓋掉。
+ * 出貨了的訂單：不在清單上、而且最後一次打勾超過 graceDays 天（Muse 偶爾漏撈一筆時不會誤判）。
+ * 回傳 { log: [{ order_no, at }] 有「包好了」的（要寫進包貨紀錄）, remove: [這些訂單的所有勾選鍵] }。
+ * 清單是空的時候什麼都不做（可能只是還沒讀到）。
  */
-export function newProducts(lines, existingKeys, today) {
-  const out = new Map();
-  for (const l of lines) {
-    const key = itemKey(l);
-    if (existingKeys.has(key) || out.has(key)) continue;
-    out.set(key, { key, name: l.product, variant: l.variant, image: l.image, product_id: l.product_id, first_seen: today });
+export function shippedOrders(marks, lines, today, graceDays = 3) {
+  if (!lines.length || !isDate(today)) return { log: [], remove: [] };
+  const live = new Set(lines.map((l) => l.order_no));
+  const cutoff = new Date(Date.parse(today) - graceDays * 86400000).toISOString().slice(0, 10);
+  const byOrder = new Map();
+  for (const m of marks) {
+    const { kind, order } = parseMark(m.key);
+    if (live.has(order)) continue;
+    const g = byOrder.get(order) ?? { keys: [], pack: null, last: '' };
+    g.keys.push(m.key);
+    if (kind === 'pack') g.pack = m.at;
+    if (String(m.at) > g.last) g.last = String(m.at);
+    byOrder.set(order, g);
   }
-  return [...out.values()];
+  const done = [...byOrder].filter(([, g]) => g.last.slice(0, 10) < cutoff);
+  return {
+    log: done.filter(([, g]) => g.pack).map(([order_no, g]) => ({ order_no, at: g.pack })),
+    remove: done.flatMap(([, g]) => g.keys),
+  };
+}
+
+/** 'YYYY-MM-DD HH:MM:SS'（UTC，db.nowSQL）→ 'YYYY-MM-DD HH:MM' 當地時間（預設台灣 +8） */
+export function localTime(utc, offsetMinutes = 480) {
+  const t = Date.parse(`${String(utc).replace(' ', 'T')}Z`);
+  if (Number.isNaN(t)) return String(utc ?? '');
+  return new Date(t + offsetMinutes * 60000).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+/**
+ * 商品集合：清單上出現、但 products 表還沒有的商品 → 要新增的列。用揀貨單的分組（同一個商品合一列，圖片取第一張有的）。
+ * 只新增不覆蓋：使用者改過的名稱、儲位、圖片不會被 Muse 的資料蓋掉。products：{ key: 列 }
+ */
+export function newProducts(lines, products, today) {
+  return pickList(lines).filter((p) => !products[p.key])
+    .map((p) => ({ key: p.key, name: p.product, variant: p.variant, image: p.image, product_id: p.product_id, first_seen: today }));
 }
 
 /**

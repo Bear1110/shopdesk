@@ -16,6 +16,7 @@ import { openSpreadsheet, openSpreadsheetById, newSpreadsheet, listSpreadsheets,
 import { pickSpreadsheet, pickerAvailable } from './picker.js';
 import * as db from '../db.js';
 import * as inbox from '../inbox.js';
+import * as history from '../history.js';
 import { APP_ID, SHEET_MODE } from '../config.js';
 
 const SHEET_ID_KEY = `${APP_ID}.sheetId`;
@@ -55,8 +56,10 @@ export function onStatus(fn) {
 }
 
 export const sheetURL = () => sheet?.url ?? null;
-/** Muse 的分頁（config.js 的 INBOX_TAB／ARCHIVE_TAB）：{ url, title }，還沒連上試算表回傳 null */
-export const museTab = (tab) => (sheet ? sheet.tabLink(tab) : null);
+/** SCHEMA 以外的分頁（config.js 的 EXTRA_TABS）：{ url, title }，還沒連上試算表回傳 null */
+export const sheetTab = (tab) => (sheet ? sheet.tabLink(tab) : null);
+/** 分頁現在的名稱；還沒連上試算表就用預設的 */
+export const tabTitle = (tab) => sheet?.tabLink(tab).title ?? tab.title;
 /** 目前用的試算表：{ id, url, name, owner, mine }（name 等只有 SHEET_MODE 'pick' 才有），沒有回傳 null */
 export const currentSheet = () => (sheet ? { ...(sheet.info ?? {}), id: sheet.id, url: sheet.url } : null);
 
@@ -173,26 +176,29 @@ async function syncOnce() {
     return false;
   }
   setStatus('syncing');
-  const taken = db.takePending();
+  let taken = null;
   try {
     const s = await ensureSheet(token);
+    // 先讀 Muse 的「待出貨」（只讀，見 js/inbox.js），再整理商品集合、包貨紀錄（js/history.js）：
+    // 這些本機修改要在拿待同步的修改之前做，才會跟這一輪一起寫回去
+    const values = await s.readInbox(token);
+    let localChanged = inbox.receive(values);
+    localChanged = (await history.afterRead(values, (tab, rows) => s.appendRows(token, tab, rows))) || localChanged;
+    taken = db.takePending();
     const remote = await s.readAll(token);
     const writes = {};
-    let localChanged = false;
     for (const table of db.SYNCED_TABLES) {
       const m = db.mergeTable(table, remote[table] || [], taken[table]);
       if (m.remoteDirty) writes[table] = m.toWrite;
       localChanged ||= m.localChanged;
     }
     await s.writeTables(token, writes);
-    // Muse 寫的「待出貨」分頁：只讀（見 js/inbox.js）
-    localChanged = inbox.receive(await s.readInbox(token)) || localChanged;
     state.lastSync = new Date();
     state.chooseReason = null;
     setStatus(db.hasPending() ? 'pending' : 'synced');
     return localChanged;
   } catch (e) {
-    db.restorePending(taken);
+    if (taken) db.restorePending(taken);
     if (e instanceof NeedsChoice) {
       state.chooseReason = e.reason;
       setStatus('choose');

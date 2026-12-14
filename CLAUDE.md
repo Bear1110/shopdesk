@@ -16,9 +16,11 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
   網站只有 `drive.file` 權限，**讀不到 Muse 自己建的試算表**，所以一定是網站先建、再把網址給 Muse。
 - **資料不丟**（使用者要累積下來做統計、管理）：
   - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：Muse 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大、瀏覽器放不下），之後做統計頁時才讀。同一筆訂單每天都會出現：第一次≈進單、最後一次≈出貨。
-  - `marks` 的「包好了」永遠留著（包好時間）；只有出貨後的逐件「揀好了」會清（`staleMarks`）。
-  - `products` 是商品集合：清單上出現過的商品自動記一筆（`newProducts`，只新增不覆蓋）。
-- Muse 的分頁（`MUSE_TABS`）不在 `SCHEMA` 裡：網站不寫內容。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
+  - 「包貨紀錄」分頁（`PACK_LOG_TAB`，sheetId 902）：訂單出貨（不在清單上、最後打勾超過 3 天）後，網站把「包好了」的時間轉成台灣時間接在最下面，再刪掉那筆訂單的所有勾選（`history.afterRead` ＋ `orders.shippedOrders`）。`marks` 只留清單上的訂單：它每次同步整份上下傳、也存在瀏覽器（約 5MB 上限），不能拿來當永久紀錄。兩台裝置同時處理可能寫兩次，統計時用訂單編號去重。
+  - `products` 是商品集合：試算表清單上出現過的商品自動記一筆（`newProducts`，只新增不覆蓋）。畫面不提供刪除。
+  - 上面兩件事都在同步裡、讀完「待出貨」之後、拿待同步修改之前做（`js/cloud/sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
+  - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`orders.localTime`）；其他日期都是台灣時間。
+- `EXTRA_TABS`（待出貨、訂單紀錄、包貨紀錄）不在 `SCHEMA` 裡：只會被接在最下面或整份讀，不走同步的整份重寫。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
 - `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。分頁內容有變才換；使用者「貼上清單」會用到分頁下次變動為止。
 
 ## 規則（js/orders.js，改了一定補 test/orders.test.mjs）
@@ -40,7 +42,7 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
 
 ## SCHEMA 的 sheetId
 
-settings 1、marks 2、products 3、（Muse 的分頁：待出貨 900、訂單紀錄 901）。只能新增、不能改號或重用。
+settings 1、marks 2、products 3、（`EXTRA_TABS`：待出貨 900、訂單紀錄 901、包貨紀錄 902）。只能新增、不能改號或重用。
 
 ## 一定要遵守
 

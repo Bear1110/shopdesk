@@ -1,0 +1,39 @@
+// 資料不丟：每次同步讀到「待出貨」分頁之後做的事（js/cloud/sync.js 呼叫）。
+//
+// - 清單上的新商品記進商品集合（products 表；只新增，不蓋掉使用者改過的）
+// - 出貨了（不在清單上）的訂單：「包好了」的時間（台灣時間）接在試算表「包貨紀錄」分頁最下面，
+//   再把這筆訂單的勾選從 marks 刪掉。marks 只留清單上還在的訂單，不會越來越大（它每次同步都整份上下傳、也存在瀏覽器裡）
+//
+// 跑在同步裡、用試算表讀到的原始內容：貼上的清單不會被拿來記商品或判斷誰出貨了。
+// 這裡改的本機資料跟著同一輪同步寫回去。
+
+import * as db from './db.js';
+import { PACK_LOG_TAB } from './config.js';
+import { FIELDS, splitAliases, parseSheet, newProducts, shippedOrders, localTime } from './orders.js';
+
+/** 使用者在「欄位對應」加的標題寫法：{ 欄位 key: [寫法] } */
+export const aliasSettings = () => Object.fromEntries(FIELDS.map((f) => [f.key, splitAliases(db.getSetting(`alias.${f.key}`))]));
+
+/**
+ * values：「待出貨」分頁的內容（null＝分頁不見了）；append(tab, rows)：接在某個分頁最下面。
+ * 回傳 true 表示本機資料有變。
+ */
+export async function afterRead(values, append) {
+  if (!values) return false;
+  const today = db.today();
+  const { lines } = parseSheet(values, { extra: aliasSettings(), today });
+  if (!lines.length) return false; // 空的（Muse 還沒寫、或那天沒訂單）：不拿來判斷誰出貨了
+  let changed = false;
+
+  const products = Object.fromEntries(db.all('products').map((p) => [p.key, p]));
+  for (const p of newProducts(lines, products, today)) { db.insert('products', p); changed = true; }
+
+  const { log, remove } = shippedOrders(db.all('marks'), lines, today);
+  if (log.length) await append(PACK_LOG_TAB, log.map((r) => [r.order_no, localTime(r.at), localTime(db.nowSQL())]));
+  if (remove.length) { // 先寫進包貨紀錄（失敗就丟錯、不刪），成功了才刪勾選
+    const keys = new Set(remove);
+    db.removeWhere('marks', (r) => keys.has(r.key));
+    changed = true;
+  }
+  return changed;
+}

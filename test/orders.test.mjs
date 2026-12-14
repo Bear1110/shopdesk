@@ -1,7 +1,7 @@
 // 待出貨清單的規則（js/orders.js）。資料全部是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normImage, mapHeaders, parseSheet, pickList, orderList, summary, staleMarks, parseDelimited, normDate, normQty, urgency,
+import { normImage, mapHeaders, parseSheet, pickList, orderList, summary, shippedOrders, parseMark, localTime, parseDelimited, normDate, normQty, urgency,
   itemKey, lineKey, pickMark, packMark, HEADER_ROW, musePrompt } from '../js/orders.js';
 
 const H = HEADER_ROW; // 撈取時間 訂單編號 下單時間 最晚出貨日 買家帳號 物流方式 物流單號 商品名稱 規格 數量 …
@@ -97,15 +97,21 @@ test('訂單：沒包的在前、照期限排；包好、揀好、到期都算�
   assert.deepEqual([s.orders, s.items, s.units, s.packed], [3, 2, 7, 1]);
 });
 
-test('清掉舊的勾選：只清「揀好了」，訂單不在清單上、超過 14 天；「包好了」永遠留著；清單是空的時候不清', () => {
+test('出貨了的訂單：不在清單上、最後打勾超過 3 天 → 包好時間要寫進包貨紀錄、勾選全部刪；清單是空的時候不動', () => {
   const marks = [
-    { key: packMark('GONE'), at: '2026-11-01 01:00:00' },
-    { key: pickMark('GONE#sku:X'), at: '2026-11-01 01:00:00' },
-    { key: packMark('GONE2'), at: '2026-12-10 01:00:00' }, // 還不到 14 天
+    { key: packMark('GONE'), at: '2026-12-10 01:00:00' },
+    { key: pickMark('GONE#sku:X'), at: '2026-12-09 01:00:00' },
+    { key: pickMark('NOPACK#sku:X'), at: '2026-12-01 01:00:00' }, // 沒包就出貨了（或取消）：只刪不記
+    { key: packMark('RECENT'), at: '2026-12-14 01:00:00' }, // 才 1 天：先別動（Muse 可能漏撈）
     { key: packMark('A1'), at: '2026-11-01 01:00:00' }, // 還在清單上
   ];
-  assert.deepEqual(staleMarks(marks, LINES, T), [pickMark('GONE#sku:X')]);
-  assert.deepEqual(staleMarks(marks, [], T), []);
+  const r = shippedOrders(marks, LINES, T);
+  assert.deepEqual(r.log, [{ order_no: 'GONE', at: '2026-12-10 01:00:00' }]);
+  assert.deepEqual(r.remove.sort(), [packMark('GONE'), pickMark('GONE#sku:X'), pickMark('NOPACK#sku:X')].sort());
+  assert.deepEqual(shippedOrders(marks, [], T), { log: [], remove: [] });
+  assert.deepEqual(parseMark(pickMark('B1#opt:9')), { kind: 'pick', order: 'B1' });
+  assert.deepEqual(parseMark(packMark('B1')), { kind: 'pack', order: 'B1' });
+  assert.equal(localTime('2026-12-14 23:30:00'), '2026-12-15 07:30'); // UTC → 台灣
 });
 
 test('貼上：tab 分隔（從試算表複製）或 CSV（含雙引號）', () => {
@@ -198,14 +204,14 @@ test('商品鍵給人看的文字、篩選 id 解析', async () => {
 test('商品集合：清單上的新商品各記一筆，已經有的不動', async () => {
   const { newProducts } = await import('../js/orders.js');
   const lines = [
-    { product: '洗碗精', variant: '檸檬', option_id: '1', image: 'https://example.com/1.jpg', product_id: '9' },
-    { product: '洗碗精', variant: '檸檬', option_id: '1' }, // 同一批重複
-    { product: '洗碗精', variant: '蘋果', option_id: '2' },
-    { product: '杯墊', variant: '', sku: 'CS-1' },
+    { product: '洗碗精', variant: '檸檬', option_id: '1', qty: 1, order_no: 'A' },
+    { product: '洗碗精', variant: '檸檬', option_id: '1', qty: 1, order_no: 'B', image: 'https://example.com/1.jpg', product_id: '9' }, // 第一列沒圖，第二列有：取有的
+    { product: '洗碗精', variant: '蘋果', option_id: '2', qty: 1, order_no: 'A' },
+    { product: '杯墊', variant: '', sku: 'CS-1', qty: 1, order_no: 'A' },
   ];
-  const rows = newProducts(lines, new Set(['opt:2']), T);
-  assert.deepEqual(rows.map((r) => r.key), ['opt:1', 'sku:CS-1']);
-  assert.deepEqual(rows[0], { key: 'opt:1', name: '洗碗精', variant: '檸檬', image: 'https://example.com/1.jpg', product_id: '9', first_seen: T });
+  const rows = newProducts(lines, { 'opt:2': {} }, T);
+  assert.deepEqual(rows.map((r) => r.key).sort(), ['opt:1', 'sku:CS-1']);
+  assert.deepEqual(rows.find((r) => r.key === 'opt:1'), { key: 'opt:1', name: '洗碗精', variant: '檸檬', image: 'https://example.com/1.jpg', product_id: '9', first_seen: T });
 });
 
 test('給 Muse 的指令：兩個分頁都寫，訂單紀錄只能往下加', () => {

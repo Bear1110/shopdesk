@@ -4,9 +4,10 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as inbox from './inbox.js';
-import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB } from './config.js';
-import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, keyLabel, summary, dueBy, staleMarks, splitAliases, parseDelimited, musePrompt,
-  pickMark, packMark, itemKey, lineKey, normDate, newProducts } from './orders.js';
+import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB } from './config.js';
+import { aliasSettings } from './history.js';
+import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, keyLabel, summary, dueBy, splitAliases, parseDelimited, musePrompt,
+  pickMark, packMark, itemKey, lineKey, normDate } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc } from './ui.js';
 import { watchForUpdate } from './update.js';
@@ -23,8 +24,6 @@ let updateReady = false; // 網站有新版本
 
 // ---------------------------------------------------------------- 資料（每次重畫從清單＋打勾記錄算出來）
 
-/** 使用者在「欄位對應」加的標題寫法：{ 欄位 key: [寫法] } */
-const aliasSettings = () => Object.fromEntries(FIELDS.map((f) => [f.key, splitAliases(db.getSetting(`alias.${f.key}`))]));
 
 function model() {
   const box = inbox.current();
@@ -59,7 +58,7 @@ function sourceProblem(m) {
   if (!m.box) {
     const signedIn = !!sync.auth.getEmail();
     return `<div class="empty-state">還沒有待出貨清單。<br>${signedIn
-      ? `Muse 把資料寫進試算表的「${esc(sync.museTab(INBOX_TAB)?.title ?? INBOX_TAB.title)}」分頁後，按「重新讀取」。`
+      ? `Muse 把資料寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁後，按「重新讀取」。`
       : '用 Google 登入後，網站會建立一份試算表給 Muse 寫；也可以先貼上清單試試看。'}
       <div class="settings-actions empty-actions"><a class="btn btn-outline btn-sm" href="#settings">設定 Muse</a>
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button></div></div>`;
@@ -283,7 +282,7 @@ function productTable(m) {
     <td class="text-muted">${esc(r.sku)}</td>
     <td class="num">${r.qty || '<span class="text-muted">—</span>'}</td>
     <td class="text-muted">${esc(r.note)}</td>
-    <td><div class="action-buttons">${rowBtn('edit', 'edit-product', { key: r.key })}${!r.qty && m.products[r.key] ? rowBtn('delete', 'delete-product', { key: r.key }) : ''}</div></td>
+    <td><div class="action-buttons">${rowBtn('edit', 'edit-product', { key: r.key })}</div></td>
   </tr>`).join('') || `<tr><td colspan="6" class="empty-state">${state.q.products ? '沒有符合的商品' : '清單上的商品會出現在這裡。'}</td></tr>`;
 }
 
@@ -293,7 +292,7 @@ function renderProducts() {
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('tag')}商品${info('同一個商品：有商品貨號就用貨號認，沒有的話用「名稱＋規格」認。')}<small class="card-meta">${noLoc ? `${noLoc} 種還沒填儲位` : '儲位都填好了'}</small></h3>
+        <h3>${icon('tag')}商品${info('同一個商品：有蝦皮的選項ID 就用它認（改名也認得），再來是貨號，都沒有才用「名稱＋規格」。')}<small class="card-meta">${noLoc ? `${noLoc} 種還沒填儲位` : '儲位都填好了'}</small></h3>
       </div>
       <p class="form-hint card-hint">清單上出現過的商品都會自動記在這裡（出貨後也留著）。填上儲位（例如 A-3、架子 2 上層），揀貨單就會照儲位排。</p>
       <input class="search-input" id="search" type="search" placeholder="搜尋名稱、規格、貨號、儲位…" value="${esc(state.q.products)}">
@@ -322,40 +321,33 @@ function productModal(key) {
   });
 }
 
-function deleteProduct(key) {
-  const p = db.findBy('products', 'key', key);
-  if (!p) return;
-  db.removeWhere('products', (r) => r.key === key);
-  render();
-  toast(`已刪除「${p.name}」`, 'info', { action: { label: '復原', run: () => { db.insert('products', p); render(); } }, timeout: 6000 });
-}
-
 // ---------------------------------------------------------------- 清單來源（設定頁的第一張卡）
 
 const prompt = () => musePrompt({
   sheetUrl: sync.sheetURL() ?? undefined,
-  tab: sync.museTab(INBOX_TAB)?.title ?? INBOX_TAB.title,
-  archiveTab: sync.museTab(ARCHIVE_TAB)?.title ?? ARCHIVE_TAB.title,
+  tab: sync.tabTitle(INBOX_TAB),
+  archiveTab: sync.tabTitle(ARCHIVE_TAB),
 });
 
 function sourceCard() {
   const m = model();
-  const tab = sync.museTab(INBOX_TAB);
-  const archive = sync.museTab(ARCHIVE_TAB);
+  const tab = sync.sheetTab(INBOX_TAB);
+  /** 一個分頁一列：名稱、說明、「開啟分頁」 */
+  const tabRow = (t, label, hint) => {
+    const link = sync.sheetTab(t);
+    return `<div class="settings-row"><div><b>${label}「${esc(link.title)}」</b><p class="form-hint">${hint}</p></div>
+      <a class="btn btn-outline btn-sm" href="${esc(link.url)}" target="_blank" rel="noopener">開啟分頁</a></div>`;
+  };
   const headers = m.box?.values?.[0] ?? [];
   const mapped = headers.length ? mapHeaders(headers, aliasSettings()) : null;
   return `<section class="card">
     <div class="card-header"><h3>${icon('inbox')}蝦皮待出貨清單${info('Muse 每天把蝦皮的待出貨訂單寫進試算表的一個分頁，網站同步時順便讀進來（只讀，不會改那個分頁）。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
     <p class="form-hint card-hint">每天 9 點 Muse 撈蝦皮待出貨 → 寫進試算表的分頁 → 這裡整理成揀貨單和訂單。</p>
-    <div class="settings-row">
-      ${tab ? `<div><b>試算表分頁「${esc(tab.title)}」</b><p class="form-hint">Muse 要能編輯這份試算表：在 Muse 授權 Google 連接器時，用跟這裡同一個 Google 帳號。</p></div>
-        <a class="btn btn-outline btn-sm" href="${esc(tab.url)}" target="_blank" rel="noopener">開啟分頁</a>
-    </div>
-    <div class="settings-row">
-      <div><b>訂單紀錄「${esc(archive.title)}」</b><p class="form-hint">Muse 每天把同一批接在最下面、不會清掉：出貨後的訂單都留在這裡，之後做統計用。網站平常不讀它。</p></div>
-      <a class="btn btn-outline btn-sm" href="${esc(archive.url)}" target="_blank" rel="noopener">開啟分頁</a>`
-      : `<div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 Muse 寫的「' + esc(INBOX_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div>`}
-    </div>
+    ${tab ? [
+      tabRow(INBOX_TAB, '待出貨', 'Muse 每天清掉重寫。Muse 要能編輯這份試算表：在 Muse 授權 Google 連接器時，用跟這裡同一個 Google 帳號。'),
+      tabRow(ARCHIVE_TAB, '訂單紀錄', 'Muse 每天把同一批接在最下面、不會清掉：出貨後的訂單都留在這裡，之後做統計用。'),
+      tabRow(PACK_LOG_TAB, '包貨紀錄', '訂單出貨後，網站把它「包好了」的時間接在這裡（台灣時間）。'),
+    ].join('') : `<div class="settings-row"><div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 Muse 寫的「' + esc(INBOX_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div></div>`}
     <div class="settings-row">
       <div><b>給 Muse 的指令</b><p class="form-hint">複製後貼到 Muse 的排程任務（每天 9:00）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="copy-prompt">${icon('copy')}複製指令</button>
@@ -416,7 +408,6 @@ function pasteModal() {
   };
   $('#paste-commit').onclick = () => {
     inbox.paste(values);
-    housekeeping();
     closeModal();
     toast('已換成貼上的清單');
     location.hash = '#pick';
@@ -431,19 +422,6 @@ function applyName() {
   document.title = APP_NAME;
   $('#brand-name').textContent = APP_NAME;
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', APP_NAME);
-}
-
-/**
- * 每次讀到清單後的整理：
- * - 清單上的新商品記進商品集合（只新增，不蓋掉使用者改過的）
- * - 出貨了的訂單：逐件「揀好了」的勾清掉（「包好了」和它的時間永遠留著，統計用）
- */
-function housekeeping() {
-  const m = model();
-  for (const p of newProducts(m.lines, new Set(Object.keys(m.products)), m.today)) db.insert('products', p);
-  if (m.box?.source !== 'sheet') return; // 貼上的清單不完整，不拿來判斷誰出貨了
-  const keys = new Set(staleMarks(db.all('marks'), m.lines, m.today));
-  if (keys.size) db.removeWhere('marks', (r) => keys.has(r.key));
 }
 
 // ---------------------------------------------------------------- 同步狀態（右上角）
@@ -773,7 +751,6 @@ const ACTIONS = {
   'print-pick': () => printPick(),
   install: () => install(),
   'edit-product': (el) => productModal(el.dataset.key),
-  'delete-product': (el) => deleteProduct(el.dataset.key),
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
   'copy-prompt': () => copy(prompt(), '已複製給 Muse 的指令'),
@@ -809,13 +786,12 @@ document.addEventListener('error', (e) => {
 // 點視窗外面（暗色區域）關閉
 document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-overlay[open]')) e.target.close(); });
 window.addEventListener('hashchange', render);
-window.appRefresh = () => { housekeeping(); if (!modal.open) render(); }; // 同步讀到新清單、別台裝置的勾選後重畫
+window.appRefresh = () => { if (!modal.open) render(); }; // 同步讀到新清單、別台裝置的勾選後重畫
 
 applyName();
 applyIcons();
 initTapTips();
 db.load();
-housekeeping();
 render();
 sync.onStatus(onSyncStatus);
 sync.initSync();
