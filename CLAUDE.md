@@ -1,0 +1,36 @@
+# shopdesk（賣場小幫手）— 給 Claude 的工作準則
+
+用 reze-helper 的骨架開的純前端工具。骨架的規則照 `docs/`（UI 準則、同步、危險區…）。
+這是「管理賣東西」的起點，**需求還在長**：新功能優先做成讀同一份待出貨清單的新頁面或新規則，不要把現有的寫死。
+
+## 資料流
+
+```
+Muse（每天 9:00，用使用者授權的 Google 連接器）
+  └→ 寫進試算表的「蝦皮待出貨」分頁（sheetId 900，config.js 的 INBOX_TAB）
+        └→ 網站同步時順便讀（只讀不寫，js/cloud/sync.js → js/inbox.js）
+              └→ js/orders.js 整理成揀貨單／訂單／商品
+```
+
+- 試算表是網站建立的（`SHEET_MODE: 'pick'`，共用的 only-for-me 用戶端，跟 collections 同一把）。
+  網站只有 `drive.file` 權限，**讀不到 Muse 自己建的試算表**，所以一定是網站先建、再把網址給 Muse。
+- 「待出貨」分頁不在 `SCHEMA` 裡：它是 Muse 的，網站不寫。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
+- `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。分頁內容有變才換；使用者「貼上清單」會用到分頁下次變動為止。
+
+## 規則（js/orders.js，改了一定補 test/orders.test.mjs）
+
+- 欄位依標題名稱對應（`FIELDS` 的 label＋aliases，忽略大小寫、全半形、空白標點）；使用者可在設定頁加寫法（settings `alias.<欄位>`）。
+  認不得的欄位留在 `line.extra`，**不要丟**：之後的功能（例如金額、地址）可以直接用。
+- 有「撈取時間」欄就只看最新那一天（Muse 可以清掉重寫，也可以往下加）；同一筆訂單同一個商品重複只算一次。
+- 同一個商品：有貨號用 `sku:<貨號>`，沒有用 `名稱｜規格`（`itemKey`）。`products` 表用這個當 key 記儲位。
+- 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。出貨後（不在清單上）超過 14 天的自動清掉。
+
+## SCHEMA 的 sheetId
+
+settings 1、marks 2、products 3、（待出貨分頁 900）。只能新增、不能改號或重用。
+
+## 一定要遵守
+
+- 用繁體中文、白話；UI 照 `docs/ui-guidelines.md`；改完 `node --test` 全過，UI 改了跑 `tools/shot.mjs` 看電腦＋手機截圖。
+- **真實資料不進 git**：訂單、買家帳號、地址、電話只放 `REALDATA/`（gitignore）。測試、截圖腳本只用假資料（buyer_a、A1…）。
+- 這是公開 repo（GitHub Pages）：commit 前掃 diff。

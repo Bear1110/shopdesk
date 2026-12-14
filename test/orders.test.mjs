@@ -1,0 +1,124 @@
+// 待出貨清單的規則（js/orders.js）。資料全部是假的。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mapHeaders, parseSheet, pickList, orderList, summary, staleMarks, parseDelimited, normDate, normQty, urgency,
+  itemKey, lineKey, pickMark, packMark, HEADER_ROW, musePrompt } from '../js/orders.js';
+
+const H = HEADER_ROW; // 撈取時間 訂單編號 買家 商品名稱 規格 數量 商品貨號 出貨期限 物流 買家備註
+const row = (o) => H.map((h) => o[h] ?? '');
+const T = '2026-12-15';
+
+test('標題：依名稱對應、順序無關、認得別的寫法；認不得的列出來', () => {
+  const { cols, unknown, missing } = mapHeaders(['數量', ' 訂單號碼 ', '商品', '選項', '自訂欄']);
+  assert.deepEqual(cols, { qty: 0, order_no: 1, product: 2, variant: 3 });
+  assert.deepEqual(unknown, ['自訂欄']);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(mapHeaders(['ＳＫＵ', 'Order_SN']).cols, { order_no: 1, sku: 0 }); // 全形、大小寫、底線
+  assert.deepEqual(mapHeaders(['單號', '品項']).missing, ['訂單編號', '商品名稱']);
+  // 使用者加的寫法優先
+  assert.deepEqual(mapHeaders(['單號', '品項'], { order_no: ['單號'], product: ['品項'] }).cols, { order_no: 0, product: 1 });
+});
+
+test('日期、數量寬鬆轉換', () => {
+  assert.equal(normDate('2026/12/5 09:00', T), '2026-12-05');
+  assert.equal(normDate('2026年12月5日', T), '2026-12-05');
+  assert.equal(normDate('12/16', T), '2026-12-16');
+  assert.equal(normDate('明天', T), '明天'); // 認不得就原樣
+  assert.equal(normQty(''), 1);
+  assert.equal(normQty('x2'), 2);
+  assert.equal(normQty('1,200'), 1200);
+  assert.equal(urgency('2026-12-14', T), 'late');
+  assert.equal(urgency(T, T), 'today');
+  assert.equal(urgency('2026-12-16', T), '');
+  assert.equal(urgency('明天', T), '');
+});
+
+test('讀分頁：一列一個商品、多的欄位留在 extra、重複寫的只算一次', () => {
+  const values = [[...H, '包裝'],
+    [...row({ 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: '2', 出貨期限: '2026/12/16' }), '氣泡紙'],
+    [...row({ 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: '2' }), ''], // Muse 重複寫
+    row({ 撈取時間: '2026-12-15 09:00', 訂單編號: 'A2', 商品名稱: '杯墊', 商品貨號: 'CS-1' }),
+    ['', '', ''], // 空白列
+  ];
+  const p = parseSheet(values, { today: T });
+  assert.equal(p.rows, 3);
+  assert.equal(p.lines.length, 2);
+  assert.equal(p.fetchedAt, '2026-12-15 09:00');
+  assert.deepEqual(p.unknown, ['包裝']);
+  const a1 = p.lines.find((l) => l.order_no === 'A1');
+  assert.equal(a1.qty, 2);
+  assert.equal(a1.ship_by, ''); // 後面那列蓋掉前面的
+  assert.equal(p.lines.find((l) => l.order_no === 'A2').qty, 1); // 沒寫數量＝1
+});
+
+test('Muse 一直往下加：只看最新那一天；只有撈取時間的列代表那天沒訂單', () => {
+  const values = [H,
+    row({ 撈取時間: '2026-12-14 09:00', 訂單編號: 'OLD', 商品名稱: '舊的' }),
+    row({ 撈取時間: '2026-12-15 09:01', 訂單編號: 'NEW', 商品名稱: '新的' }),
+    row({ 訂單編號: 'HAND', 商品名稱: '自己加的' }),
+  ];
+  const p = parseSheet(values, { today: T });
+  assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['HAND', 'NEW']);
+  assert.equal(p.batches, 2);
+  const none = parseSheet([H, row({ 撈取時間: '2026-12-15 09:00' })], { today: T });
+  assert.equal(none.lines.length, 0);
+  assert.equal(none.fetchedAt, '2026-12-15 09:00');
+  assert.deepEqual(parseSheet([['隨便']], {}).missing, ['訂單編號', '商品名稱']);
+});
+
+const LINES = parseSheet([H,
+  row({ 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: 2, 出貨期限: '2026-12-15' }),
+  row({ 訂單編號: 'A1', 商品名稱: '杯墊', 商品貨號: 'CS-1', 數量: 1, 出貨期限: '2026-12-15' }),
+  row({ 訂單編號: 'A2', 商品名稱: '杯子', 規格: '白', 數量: 1, 出貨期限: '2026-12-14' }),
+  row({ 訂單編號: 'A3', 商品名稱: '杯墊（新版）', 商品貨號: 'CS-1', 數量: 3, 出貨期限: '2026-12-17' }),
+], { today: T }).lines;
+
+test('揀貨單：同一個商品合併（貨號優先），照儲位排（A-2 在 A-10 前、沒儲位的最後）', () => {
+  const products = { [`杯子｜白`]: { location: 'A-10' }, 'sku:CS-1': { location: 'A-2', note: '下層' } };
+  const marks = new Set([pickMark(lineKey(LINES[0]))]);
+  const picks = pickList(LINES, { products, marks });
+  assert.deepEqual(picks.map((p) => [p.location, p.product, p.qty, p.orders]), [['A-2', '杯墊', 4, 2], ['A-10', '杯子', 3, 2]]);
+  assert.equal(picks[0].productNote, '下層');
+  assert.equal(picks[1].picked, false); // A2 的杯子還沒勾
+  assert.equal(picks[1].pickedQty, 2);
+  assert.equal(pickList(LINES).at(-1).location, '');
+});
+
+test('訂單：沒包的在前、照期限排；包好、揀好、到期都算得出來', () => {
+  const marks = new Set([packMark('A2'), ...LINES.filter((l) => l.order_no === 'A1').map((l) => pickMark(lineKey(l)))]);
+  const orders = orderList(LINES, { marks, today: T });
+  assert.deepEqual(orders.map((o) => o.order_no), ['A1', 'A3', 'A2']);
+  assert.equal(orders[0].urgency, 'today');
+  assert.equal(orders[0].picked, true);
+  assert.equal(orders[0].units, 3);
+  assert.equal(orders[2].packed, true);
+  assert.equal(orders[2].urgency, 'late');
+  const s = summary(pickList(LINES, { marks }), orders);
+  assert.deepEqual([s.orders, s.items, s.units, s.packed], [3, 2, 7, 1]);
+});
+
+test('清掉舊的勾選：訂單不在清單上、而且超過 14 天；清單是空的時候不清', () => {
+  const marks = [
+    { key: packMark('GONE'), at: '2026-11-01 01:00:00' },
+    { key: pickMark('GONE#sku:X'), at: '2026-11-01 01:00:00' },
+    { key: packMark('GONE2'), at: '2026-12-10 01:00:00' }, // 還不到 14 天
+    { key: packMark('A1'), at: '2026-11-01 01:00:00' }, // 還在清單上
+  ];
+  assert.deepEqual(staleMarks(marks, LINES, T), [packMark('GONE'), pickMark('GONE#sku:X')]);
+  assert.deepEqual(staleMarks(marks, [], T), []);
+});
+
+test('貼上：tab 分隔（從試算表複製）或 CSV（含雙引號）', () => {
+  assert.deepEqual(parseDelimited('訂單編號\t商品名稱\nA1\t杯子\n'), [['訂單編號', '商品名稱'], ['A1', '杯子']]);
+  assert.deepEqual(parseDelimited('a,b\n"1,2","說""好"""\r\n3,4'), [['a', 'b'], ['1,2', '說"好"'], ['3', '4']]);
+  assert.deepEqual(parseDelimited('  '), []);
+});
+
+test('商品鍵、給 Muse 的指令', () => {
+  assert.equal(itemKey({ sku: 'X', product: 'p', variant: '' }), 'sku:X');
+  assert.equal(itemKey({ sku: '', product: 'p', variant: 'v' }), 'p｜v');
+  const p = musePrompt({ sheetUrl: 'https://example.com/s', tab: '蝦皮待出貨' });
+  assert.match(p, /https:\/\/example\.com\/s/);
+  assert.match(p, /「蝦皮待出貨」分頁/);
+  for (const h of HEADER_ROW) assert.match(p, new RegExp(h)); // 每個欄位都有說明
+});

@@ -1,0 +1,265 @@
+// 待出貨清單的規則：把試算表分頁（Muse 每天寫進來的）讀成「一列一個商品」，再整理成揀貨單、訂單清單。
+// 純函式、不碰畫面，測試在 test/orders.test.mjs。
+//
+// 彈性的地方：
+// - 欄位依「標題名稱」對應，不看順序；每個欄位認得好幾種寫法（ALIASES），使用者也可以在設定頁加自己的寫法。
+// - 認不得的欄位不會丟掉，留在 line.extra（之後要做新功能時拿得到）。
+// - Muse 可以每天「清掉重寫」，也可以「一直往下加」：有「撈取時間」欄的話只看最新那一天的。
+
+/** 認得的欄位。label：分頁建立時寫進第一列的標題；aliases：其他認得的寫法（比對時忽略大小寫、空白、標點） */
+export const FIELDS = [
+  { key: 'fetched_at', label: '撈取時間', aliases: ['更新時間', '抓取時間', '時間戳記', 'timestamp', 'fetchedat'] },
+  { key: 'order_no', label: '訂單編號', required: true, aliases: ['訂單號碼', '訂單號', '訂單', 'ordersn', 'orderno', 'orderid'] },
+  { key: 'buyer', label: '買家', aliases: ['買家帳號', '買家名稱', '收件人', '收件者', 'buyer'] },
+  { key: 'product', label: '商品名稱', required: true, aliases: ['商品', '品名', '商品名', 'product', 'item', 'itemname'] },
+  { key: 'variant', label: '規格', aliases: ['選項', '商品選項', '規格名稱', '款式', 'variation', 'variant', 'option'] },
+  { key: 'qty', label: '數量', aliases: ['件數', '購買數量', 'qty', 'quantity'] },
+  { key: 'sku', label: '商品貨號', aliases: ['貨號', '選項貨號', '主商品貨號', '料號', 'sku'] },
+  { key: 'ship_by', label: '出貨期限', aliases: ['最晚出貨日', '最晚出貨日期', '出貨截止', '出貨截止日', 'shipby', 'deadline'] },
+  { key: 'carrier', label: '物流', aliases: ['寄送方式', '物流方式', '運送方式', '物流公司', 'carrier', 'shipping'] },
+  { key: 'note', label: '買家備註', aliases: ['備註', '訂單備註', 'note', 'remark'] },
+];
+
+export const HEADER_ROW = FIELDS.map((f) => f.label);
+
+/** 標題比對用：全形轉半形、拿掉空白和標點、英文小寫 */
+export function normHeader(s) {
+  return String(s ?? '')
+    .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .toLowerCase()
+    .replace(/[\s_\-:：/()（）[\]【】.,，。]+/g, '');
+}
+
+/** 使用者在設定頁加的寫法：「訂單,單號」這種逗號（或頓號、換行）分隔的字串 → 陣列 */
+export const splitAliases = (s) => String(s ?? '').split(/[,，、\n]/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * 第一列的標題 → 每個欄位在第幾欄。extra：{ 欄位 key: [使用者加的寫法] }，優先於內建的。
+ * 回傳 { cols: { key: index }, unknown: [認不得的標題], missing: [缺少的必要欄位名稱] }
+ */
+export function mapHeaders(headers, extra = {}) {
+  const norm = headers.map(normHeader);
+  const cols = {};
+  const taken = new Set();
+  const find = (names) => norm.findIndex((h, i) => h && !taken.has(i) && names.some((n) => normHeader(n) === h));
+  for (const pass of ['extra', 'builtin']) {
+    for (const f of FIELDS) {
+      if (f.key in cols) continue;
+      const names = pass === 'extra' ? (extra[f.key] ?? []) : [f.label, f.key, ...f.aliases];
+      const i = names.length ? find(names) : -1;
+      if (i >= 0) { cols[f.key] = i; taken.add(i); }
+    }
+  }
+  const unknown = headers.filter((h, i) => !taken.has(i) && String(h ?? '').trim()).map((h) => String(h).trim());
+  const missing = FIELDS.filter((f) => f.required && !(f.key in cols)).map((f) => f.label);
+  return { cols, unknown, missing };
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+
+/**
+ * 日期 → 'YYYY-MM-DD'。認得 2026-12-15、2026/12/15、2026年12月15日、12/15（今年）、後面接時間的也可以。
+ * 認不得就原樣回傳（不丟掉）。
+ */
+export function normDate(s, today = '') {
+  const t = String(s ?? '').trim();
+  if (!t) return '';
+  let m = t.match(/^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/);
+  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  m = t.match(/^(\d{1,2})\s*[/月]\s*(\d{1,2})(?!\d)/);
+  if (m && today) return `${today.slice(0, 4)}-${pad(m[1])}-${pad(m[2])}`;
+  return t;
+}
+
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+/** 數量：抓第一個整數；空白當 1（一般一列就是買一個） */
+export function normQty(v) {
+  const m = String(v ?? '').replace(/,/g, '').match(/\d+/);
+  if (!m) return 1;
+  return Math.max(0, Number(m[0]));
+}
+
+const cell = (row, i) => (i === undefined ? '' : String(row[i] ?? '').trim());
+
+/** 同一個商品：有貨號用貨號，沒有就用「名稱＋規格」 */
+export function itemKey(line) {
+  return line.sku ? `sku:${line.sku}` : `${line.product}｜${line.variant}`;
+}
+
+/** 訂單裡的某個商品（揀貨打勾的單位） */
+export const lineKey = (line) => `${line.order_no}#${itemKey(line)}`;
+
+/** 存在 marks 表的鍵：揀好了 pick:<lineKey>、包好了 pack:<訂單編號> */
+export const pickMark = (lk) => `pick:${lk}`;
+export const packMark = (orderNo) => `pack:${orderNo}`;
+
+/**
+ * 整份分頁（二維陣列，第一列是標題）→ 這一批要出的商品。
+ * 回傳 { lines, fetchedAt, batches, rows, unknown, missing }：
+ *   lines     最新一批的商品（同一筆訂單同一個商品重複寫兩次只算一次，後面的蓋前面的）
+ *   fetchedAt 最新一批的撈取時間（原樣，沒有這欄就是 ''）
+ *   batches   分頁裡有幾批（不同天）；Muse 用「往下加」的寫法時會大於 1
+ *   rows      有資料的列數（不含標題）
+ */
+export function parseSheet(values, { extra = {}, today = '' } = {}) {
+  const [headers = [], ...body] = values ?? [];
+  const { cols, unknown, missing } = mapHeaders(headers, extra);
+  const known = new Set(Object.values(cols));
+  const rows = body.filter((r) => r?.some((c) => String(c ?? '').trim()));
+  const empty = { lines: [], fetchedAt: '', batches: 0, rows: rows.length, unknown, missing };
+  if (missing.length) return empty;
+
+  const parsed = rows.map((r) => {
+    const line = { fetched_at: cell(r, cols.fetched_at) };
+    for (const f of FIELDS) if (f.key !== 'fetched_at') line[f.key] = cell(r, cols[f.key]);
+    line.qty = normQty(line.qty);
+    line.ship_by = normDate(line.ship_by, today);
+    line.extra = {};
+    headers.forEach((h, i) => { if (!known.has(i) && String(h ?? '').trim() && cell(r, i)) line.extra[String(h).trim()] = cell(r, i); });
+    line.batch = line.fetched_at ? normDate(line.fetched_at, today).slice(0, 10) : '';
+    return line;
+  });
+
+  // 只看最新一天；沒寫撈取時間的列（例如自己手動加的）一律算進去
+  const batchList = [...new Set(parsed.map((l) => l.batch).filter(Boolean))].sort();
+  const latest = batchList.at(-1) ?? '';
+  const current = parsed.filter((l) => !l.batch || l.batch === latest);
+  const fetchedAt = current.map((l) => l.fetched_at).filter(Boolean).sort().at(-1) ?? '';
+
+  const byKey = new Map();
+  for (const l of current) {
+    if (!l.order_no || !l.product) continue; // 只有撈取時間的列：代表「今天撈過、沒有待出貨」
+    const { batch, ...line } = l;
+    byKey.set(lineKey(line), line);
+  }
+  return { lines: [...byKey.values()], fetchedAt, batches: batchList.length, rows: rows.length, unknown, missing };
+}
+
+/** 'A-2' < 'A-10'；空的排最後 */
+const naturalCmp = (a, b) => (!a && b ? 1 : a && !b ? -1 : String(a).localeCompare(String(b), 'zh-Hant', { numeric: true }));
+
+/** 期限 → 'late' 已經過了、'today' 今天、'' 還有時間或沒寫 */
+export function urgency(shipBy, today) {
+  if (!isDate(shipBy) || !today) return '';
+  return shipBy < today ? 'late' : shipBy === today ? 'today' : '';
+}
+
+/** 今天（含已經過期）要出的 */
+export const dueBy = (line, today) => urgency(line.ship_by, today) !== '';
+
+/**
+ * 揀貨單：同一個商品合在一起，照儲位（再照名稱）排。
+ * products：{ itemKey: { location, note } }；marks：已經打勾的鍵（Set）
+ */
+export function pickList(lines, { products = {}, marks = new Set() } = {}) {
+  const groups = new Map();
+  for (const l of lines) {
+    const k = itemKey(l);
+    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.sku, qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
+    g.qty += l.qty;
+    g.orders.add(l.order_no);
+    g.lineKeys.push(lineKey(l));
+    if (marks.has(pickMark(lineKey(l)))) g.pickedQty += l.qty;
+    groups.set(k, g);
+  }
+  return [...groups.values()].map((g) => ({
+    ...g,
+    orders: g.orders.size,
+    location: products[g.key]?.location ?? '',
+    productNote: products[g.key]?.note ?? '',
+    picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),
+  })).sort((a, b) => naturalCmp(a.location, b.location) || naturalCmp(a.product, b.product) || naturalCmp(a.variant, b.variant));
+}
+
+/** 訂單清單：一筆訂單一張卡。還沒包的在前，再照期限、訂單編號 */
+export function orderList(lines, { marks = new Set(), today = '' } = {}) {
+  const groups = new Map();
+  for (const l of lines) {
+    const o = groups.get(l.order_no) ?? { order_no: l.order_no, buyer: l.buyer, ship_by: l.ship_by, carrier: l.carrier, note: l.note, items: [], units: 0 };
+    o.items.push({ ...l, picked: marks.has(pickMark(lineKey(l))) });
+    o.units += l.qty;
+    if (!o.note && l.note) o.note = l.note;
+    if (isDate(l.ship_by) && (!isDate(o.ship_by) || l.ship_by < o.ship_by)) o.ship_by = l.ship_by;
+    groups.set(l.order_no, o);
+  }
+  return [...groups.values()].map((o) => ({
+    ...o,
+    packed: marks.has(packMark(o.order_no)),
+    picked: o.items.every((i) => i.picked),
+    urgency: urgency(o.ship_by, today),
+  })).sort((a, b) => Number(a.packed) - Number(b.packed) || naturalCmp(isDate(a.ship_by) ? a.ship_by : '', isDate(b.ship_by) ? b.ship_by : '') || naturalCmp(a.order_no, b.order_no));
+}
+
+/** 數字摘要：幾筆訂單、幾種商品、幾件、揀好幾種、包好幾筆 */
+export function summary(picks, orders) {
+  return {
+    orders: orders.length,
+    items: picks.length,
+    units: picks.reduce((n, p) => n + p.qty, 0),
+    pickedItems: picks.filter((p) => p.picked).length,
+    pickedUnits: picks.reduce((n, p) => n + p.pickedQty, 0),
+    packed: orders.filter((o) => o.packed).length,
+  };
+}
+
+/**
+ * 該清掉的勾選：訂單已經不在清單上（出貨了）、而且打勾超過 keepDays 天。
+ * marks：[{ key, at: 'YYYY-MM-DD HH:MM:SS' }]，回傳要刪的 key。清單是空的時候不清（可能只是還沒讀到）。
+ */
+export function staleMarks(marks, lines, today, keepDays = 14) {
+  if (!lines.length || !isDate(today)) return [];
+  const live = new Set(lines.map((l) => l.order_no));
+  const cutoff = new Date(Date.parse(today) - keepDays * 86400000).toISOString().slice(0, 10);
+  const orderOf = (key) => (key.startsWith('pack:') ? key.slice(5) : key.slice(5).split('#')[0]);
+  return marks.filter((m) => !live.has(orderOf(m.key)) && String(m.at).slice(0, 10) < cutoff).map((m) => m.key);
+}
+
+/**
+ * 貼上的文字（從試算表、Excel 複製，或 CSV）→ 二維陣列。有 tab 就用 tab 切，不然當 CSV（支援雙引號）。
+ */
+export function parseDelimited(text) {
+  const src = String(text ?? '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  if (!src.trim()) return [];
+  const sep = src.split('\n')[0].includes('\t') ? '\t' : ',';
+  const rows = [];
+  let row = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') quoted = false; else cur += c;
+    } else if (c === '"' && cur === '') quoted = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  row.push(cur);
+  rows.push(row);
+  return rows.map((r) => r.map((c) => c.trim()));
+}
+
+/** 給 Muse 的指令（使用者複製貼到 Muse 的排程任務裡）。只有格式說明，不含任何資料。 */
+export function musePrompt({ sheetUrl = '<試算表網址>', tab }) {
+  return `每天早上 9:00 幫我做這件事：
+
+1. 打開蝦皮賣家中心 →「我的銷售」→「待出貨」，把所有待出貨的訂單撈出來（每一頁都要看完）。
+2. 打開這份 Google 試算表：${sheetUrl}
+   找到「${tab}」分頁。第一列是標題，不要改。
+3. 把第 2 列以下的舊資料全部清掉，再從第 2 列開始寫入這次撈到的資料：
+   - 一筆訂單裡的「每一個商品」寫一列（同一筆訂單有 3 種商品就寫 3 列，訂單編號重複沒關係）
+   - 欄位照第一列的標題填：
+     撈取時間：這次撈取的時間，格式 2026-12-15 09:00（每一列都填一樣的）
+     訂單編號：蝦皮的訂單編號，照抄
+     買家：買家帳號
+     商品名稱：商品標題
+     規格：買家選的選項（例如「黑色,L」），沒有就空白
+     數量：這個商品買幾個（數字）
+     商品貨號：有設定的話填，沒有就空白
+     出貨期限：最晚出貨日，格式 2026-12-16
+     物流：寄送方式（例如 7-ELEVEN、蝦皮店到店、宅配）
+     買家備註：買家留言，沒有就空白
+4. 如果今天沒有待出貨的訂單，還是要寫一列：只填「撈取時間」，其他空白（讓我知道你今天有撈過）。
+5. 完成後回報：撈到幾筆訂單、幾列商品。`;
+}
