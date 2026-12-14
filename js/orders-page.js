@@ -38,7 +38,7 @@ const searched = (orders) => orders.filter((o) =>
 const STATE_TAG = {
   gone: '<span class="tag tag-warn">不在清單上了</span>', shipped: '<span class="tag">已寄出</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
 };
-const orderTags = (o, showShop) => `${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}`;
+const orderTags = (o, showShop) => `${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
 /** 訂單的按鈕：清單上的「包好了」；不在清單上、還沒確認的「已寄出／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
@@ -53,8 +53,16 @@ const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancel
 const itemLabel = (i) => `<span class="item-label">${esc(i.name || i.product)}${i.name
   ? `<span class="text-muted item-shopee">${esc(shopeeSub({ ...i, sku: i.option_sku || i.sku }))}</span>`
   : i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
-const orderNotes = (o) => [['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
-  .map(([k, v]) => `<p class="order-note">${k}：${esc(v)}</p>`).join('');
+/**
+ * 包貨時最容易漏的：貨到付款（要收錢）、買家／賣家備註（「不要放發票」這種）。放大、有底色，不要只是小字
+ */
+const orderNotes = (o) => [
+  o.cod ? `<p class="order-alert alert-cod">${icon('alert')}<span><b>貨到付款</b>${o.paid ? `：要收 $${esc(o.paid)}` : ''}</span></p>` : '',
+  ...[['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
+    .map(([k, v]) => `<p class="order-alert">${icon('message')}<span><b>${k}</b>：${esc(v)}</span></p>`),
+].join('');
+/** 一單好幾件：寫出來，包的時候數一下 */
+const countLine = (o) => (o.units > 1 ? `<p class="order-count">共 ${o.units} 件${o.items.length > 1 ? `（${o.items.length} 種）` : ''}</p>` : '');
 const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單號', 'order-no order-sub') : '');
 
 function orderFilterChips(scoped) {
@@ -95,6 +103,7 @@ function orderCard(o, showShop) {
     </div>
     <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
     ${o.tracking ? `<p class="text-muted">物流單號 ${trackingBtn(o)}</p>` : ''}
+    ${countLine(o)}
     <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b>×${i.qty}</b></li>`).join('')}</ul>
     ${orderNotes(o)}
     <div class="order-actions">${orderActions(o)}</div>

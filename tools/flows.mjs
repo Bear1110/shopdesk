@@ -90,7 +90,7 @@ const table = (name) => js(`JSON.parse(localStorage.getItem('shopdesk.t.${name}.
 /** 台灣時間 'YYYY-MM-DD HH:MM'，hours 小時前 */
 const tw = (hoursAgo) => new Date(Date.now() - hoursAgo * 3600000 + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
 const today = tw(0).slice(0, 10);
-const H = ['撈取時間', '賣場', '訂單編號', '買家帳號', '物流方式', '商品名稱', '規格', '數量', '選項ID', '商品貨號', '最晚出貨日', '狀態', '訂單連結'];
+const H = ['撈取時間', '賣場', '訂單編號', '買家帳號', '物流方式', '商品名稱', '規格', '數量', '選項ID', '商品貨號', '最晚出貨日', '狀態', '訂單連結', '買家備註', '付款方式', '買家實付'];
 const row = (o) => H.map((h) => o[h] ?? '');
 const NOW_RUN = tw(1);
 const OLD_RUN = tw(5);
@@ -99,7 +99,7 @@ const B_SHOP = '乙店 Royal Windsor｜英國進口生活選品｜日用品・�
 const SHEET = [H,
   row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today }),
   row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'G1', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1' }), // 之後沒撈到：不在清單上
-  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today }),
+  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today, 買家備註: '不要放發票', 付款方式: '貨到付款', 買家實付: '598' }),
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A2', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1', 狀態: '已處理', 訂單連結: 'https://seller.shopee.tw/portal/sale/order/1' }),
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A3', 商品名稱: '手作木湯匙', 規格: '大', 數量: 1, 選項ID: '444' }), // 還沒對應：猜對應
   row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B1', 商品名稱: 'Fairy 洗碗精（乙店）', 規格: '檸檬', 數量: 1, 選項ID: '222' }),
@@ -194,6 +194,7 @@ await check('改價格：存了以後「價格紀錄」有一筆 $299 → $349',
 
 // 包好了扣庫存、復原
 await go('#orders');
+await check('訂單卡：貨到付款、買家備註放大（有底色的一塊）、多件寫共幾件', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A1')); return !!c && c.querySelector('.alert-cod')?.textContent.includes('要收 $598') && [...c.querySelectorAll('.order-alert')].some((a) => a.textContent.includes('不要放發票')) && c.querySelector('.order-count')?.textContent.includes('共 2 件'); })()`));
 await check('訂單頁：對到的商品大字寫自己的名稱、小字寫蝦皮的', await js(`[...document.querySelectorAll('.item-label')].some((e) => e.textContent.includes('Woody 軟木杯墊') && e.textContent.includes('蝦皮：軟木杯墊'))`));
 await click('[data-action=toggle-pack][data-order="A1"]');
 const lot = async () => (await table('lots')).find((l) => l.id === 11)?.qty;

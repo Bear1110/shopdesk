@@ -780,7 +780,13 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-items li { display: flex; justify-content: space-between; gap: 8px; }
 .order-items li > span { min-width: 0; overflow-wrap: anywhere; }
 .picked > .item-label::before { content: '✓ '; color: var(--green); }
-.order-note { font-size: 0.85rem; color: var(--yellow); overflow-wrap: anywhere; }
+/* 包貨要注意的（貨到付款、備註）：有底色的一塊，一眼看到 */
+.order-alert { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--text-primary); font-size: 0.9rem; overflow-wrap: anywhere; }
+.order-alert .i { flex: none; margin: 2px 0 0; color: var(--yellow); }
+.order-alert b { color: var(--yellow); }
+.order-alert.alert-cod { background: var(--red-bg); }
+.order-alert.alert-cod .i, .order-alert.alert-cod b { color: var(--red); }
+.order-count { font-size: 0.85rem; font-weight: 600; color: var(--accent-hover); margin-top: 2px; }
 .order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
 
 .empty-actions { justify-content: center; }
@@ -814,7 +820,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-table .order-head { margin: 2px 0; }
 .order-table .order-head:empty { display: none; }
 .order-table .o-items { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
-.order-table .order-note { font-size: 0.8rem; }
+.order-table .order-alert { font-size: 0.8rem; }
 @media (max-width: 599px) {
   /* 手機的訂單清單：不左右滑，每列拆成「訂單｜期限」「商品」「物流｜按鈕」 */
   .order-table, .order-table tbody { display: block; }
