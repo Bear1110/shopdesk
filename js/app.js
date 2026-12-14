@@ -531,6 +531,19 @@ const sheetOwner = (f) => (f.mine ? '我的' : `${f.owner} 分享的`);
 const sheetLabel = (s) => `${s?.name ?? ''}${s && s.mine === false ? `（${sheetOwner(s)}）` : ''}`;
 const sheetSub = (f) => [sheetOwner(f), f.modifiedTime ? `${db.today(new Date(f.modifiedTime))} 更新` : ''].filter(Boolean).join(' · ');
 
+/** 用 Google 檔案選擇器開別人分享的表（選表視窗已經關掉）。取消就回到選表視窗 */
+async function pickShared(keepsLocal) {
+  try {
+    const id = await sync.pickSheet();
+    if (!id) { chooseSheet(); return; }
+    await sync.useSheet(id, { clearLocal: !keepsLocal });
+    toast(`改用資料表：${sheetLabel(sync.currentSheet())}`);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  render();
+}
+
 /**
  * 選要同步的資料表：這個網站建立過的、用檔案選擇器選別份、或建立新的。
  * 主動換表時，這台電腦的資料換成新表的內容；第一次選（或打不開舊表時建立新的）則把這台的資料併進去。
@@ -574,14 +587,17 @@ async function chooseSheet() {
     if (!b) return;
     const choice = b.dataset.sheet;
     const busy = (on) => { for (const x of form.querySelectorAll('button')) x.disabled = on; };
+    if (choice === '__pick') { // Google 的檔案選擇器要先關掉這個視窗：<dialog> 永遠蓋在最上面，選擇器會被壓在下面點不到
+      closeModal();
+      pickShared(keepsLocal);
+      return;
+    }
     busy(true);
     try {
       if (choice === '__new') {
         await sync.createSheet({ clearLocal: switching });
       } else {
-        const id = choice === '__pick' ? await sync.pickSheet() : choice;
-        if (!id) { busy(false); return; }
-        await sync.useSheet(id, { clearLocal: !keepsLocal }, list.find((f) => f.id === id));
+        await sync.useSheet(choice, { clearLocal: !keepsLocal }, list.find((f) => f.id === choice));
       }
       closeModal();
       toast(`改用資料表：${sheetLabel(sync.currentSheet())}`);
