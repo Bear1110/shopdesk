@@ -804,7 +804,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 }
 
 /* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */
-.pick-list.preview .pick-row, .pick-row:disabled { cursor: default; color: var(--text-primary); opacity: 1; }
+.pick-list.preview .pick-row, .pick-row:disabled { cursor: default; color: var(--text-primary); }
 .pick-list.preview .pick-check { visibility: hidden; }
 @media (hover: hover) { .pick-list.preview .pick-row:hover { border-color: var(--border-color); } }
 details.guide .pick-list { margin-top: 8px; }
@@ -820,3 +820,8 @@ details.guide .pick-list { margin-top: 8px; }
 .next-batch[open] .next-batch-arrow { transform: rotate(90deg); }
 .next-batch .pick-list { margin-top: 10px; opacity: 0.85; }
 @media (hover: hover) { .next-batch > summary:hover { border-color: var(--yellow); } }
+
+/* 開始揀貨／結束這批：清單上下一整條的大按鈕（手機上好按、不用捲回頂端） */
+.batch-cta { display: flex; width: 100%; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 12px 0; padding: 14px 16px; font-size: 1.1rem; font-weight: 700; border-radius: var(--radius); }
+.batch-cta .i, .batch-cta svg { width: 20px; height: 20px; }
+.batch-cta small { font-size: 0.85rem; font-weight: 500; opacity: 0.9; }
