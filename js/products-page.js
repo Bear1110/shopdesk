@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList } from './lists.js';
-import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
+import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, keyLabel, pickSub } from './orders.js';
@@ -17,7 +17,7 @@ let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
 export function setup(ctx) { app = ctx; }
 
 const PAGE_SIZE = 100;
-const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）
+const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE, filtersOpen: matchMedia('(min-width: 900px)').matches, scrollY: 0 }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）
 
 // ---------------------------------------------------------------- 可以自己加的清單（讀寫在 js/lists.js）
 
@@ -74,7 +74,17 @@ const money = (n) => (n ? `$${fmt(n, 0)}` : '');
 
 // ---------------------------------------------------------------- 商品列表（#products）
 
+/**
+ * 篩選收在「篩選」裡（品牌、地點一多，膠囊會佔掉手機整個第一個畫面）：收起來時標題寫目前選了哪些。
+ * 電腦預設打開、手機預設收起；之後照使用者自己開關的
+ */
 function filterChips(groups) {
+  const on = groups.flatMap((g) => g.options.filter((o) => state.filters[g.key] === o.value).map((o) => o.label));
+  return `<details class="pf-filters" id="pf-filters"${state.filtersOpen ? ' open' : ''}><summary>${icon('filter')}篩選${on.length ? `：<b>${esc(on.join('、'))}</b>` : ''}</summary>
+    ${filterGroupsHTML(groups)}</details>`;
+}
+
+function filterGroupsHTML(groups) {
   return `<div class="pf-groups">${groups.map((g) => {
     const limit = 8;
     const opened = state.more[g.key];
@@ -102,15 +112,14 @@ function productRow({ p, s }, photo, defaults) {
   const next = state.sort === 'expiry' && s.nextExpiry && s.expiryStatus !== 'soon' ? `<span class="tag tag-plain">${esc(s.nextExpiry.slice(0, 7))} 到期</span>` : ''; // 先到期排序：每個都看得到下一個到期日
   const bad = [...s.conditions].filter((c) => c !== defaults.condition);
   const img = photo || p.image;
-  return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}">
+  return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}" data-action="open-product">
     ${img ? thumb(img, '', 'product-thumb') : ''}
     <span class="product-main">
-      <span class="text-muted">${esc(p.brand)}</span>
-      <b>${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
+      <b>${p.brand ? `<span class="product-brand">${esc(p.brand)}</span> ` : ''}${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
       <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
-    <span class="product-locs text-muted">${locationTotals(s.lots) || '沒有庫存'}</span>
-    <span class="product-qty"><b>${fmt(s.qty, 0)}</b></span>
+    <span class="product-locs text-muted">${locationTotals(s.lots)}</span>
+    <span class="product-qty ${s.qty ? '' : 'zero'}"><b>${fmt(s.qty, 0)}</b>${s.qty ? '' : '<small>沒庫存</small>'}</span>
   </a>`;
 }
 
@@ -141,12 +150,13 @@ export function renderProducts(page) {
           <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}新增商品</button>
         </div>
       </div>
-      <p class="form-hint card-hint">庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。</p>
+      ${missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">還沒對應</span> 待出貨清單上有 ${missing.length} 個蝦皮商品還沒對到商品：揀貨單不知道放哪、包好也不會扣庫存。<a href="#pf-missing" data-action="goto-missing">去對應 ›</a></p>` : ''}
+      ${guide('怎麼用', '庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。')}
       ${products.length ? filterChips(groups) : ''}
       <input class="search-input" id="pf-search" type="search" placeholder="搜尋品牌、名稱、規格、條碼、地點…" value="${esc(state.q)}">
       <div class="product-list" id="pf-list">${listHTML(rows, products.length, look)}</div>
     </section>
-    ${missing.length ? `<section class="card">
+    ${missing.length ? `<section class="card" id="pf-missing">
       <div class="card-header"><h3>${icon('inbox')}蝦皮上有、還沒建立的商品<small class="card-meta">${missing.length} 個</small></h3></div>
       <p class="form-hint card-hint">待出貨清單上這些商品還沒對到你的商品：揀貨單不知道它們放哪、包好了也不會扣庫存。「可能是」點一下就對上（猜錯可以復原），都不是就建立新商品。</p>
       <div class="product-list">${missing.map((p) => `<div class="product-row" data-shopee="${esc(p.key)}">
@@ -160,6 +170,9 @@ export function renderProducts(page) {
     focusKey = '';
     if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); }
   }
+  const filters = $('#pf-filters');
+  if (filters) filters.ontoggle = () => { state.filtersOpen = filters.open; };
+  if (state.scrollY && !focusKey) { scrollTo(0, state.scrollY); state.scrollY = 0; } // 從商品詳細按「‹ 商品」回來：回到剛剛看的位置
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
   $('#pf-search').oninput = (e) => { // 打字時只重畫列表（篩選數量等停下來、下次重畫再更新）
     state.q = e.target.value;
@@ -497,6 +510,8 @@ function importModal() {
 // ---------------------------------------------------------------- 事件
 
 export const ACTIONS = {
+  'open-product': (el) => { state.scrollY = scrollY; location.hash = el.getAttribute('href'); }, // 記住列表捲到哪，回來時捲回去
+  'goto-missing': () => $('#pf-missing')?.scrollIntoView({ behavior: 'smooth' }),
   'goto-unmapped': (el) => { focusKey = el.dataset.key; if (location.hash === '#products') app.render(); else location.hash = '#products'; },
   pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },
   'pf-rows': () => { state.limit += PAGE_SIZE; app.render(); },

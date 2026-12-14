@@ -919,6 +919,14 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .shop-runs .on, .shop-runs .on .shop-tag { color: var(--text-primary); font-weight: 600; }
 .shop-runs .late { color: var(--yellow); }
 .shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #d9822b; } .shop-c2 { --shop: #8a5cc7; } .shop-c3 { --shop: #2a9d8f; } .shop-c4 { --shop: #d1497b; } .shop-cx { --shop: var(--text-secondary); }
+/* 商品列表：品牌跟名稱同一行（少一行，一個畫面看得到多一點）；沒庫存的數量淡掉 */
+.product-brand { font-weight: 500; color: var(--text-secondary); }
+.product-qty.zero b { color: var(--text-muted); }
+.product-qty small { font-size: 0.75rem; color: var(--text-muted); }
+.pf-filters { margin: 0 0 10px; }
+.pf-filters > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--text-secondary); font-size: 0.9rem; }
+.pf-filters > summary b { color: var(--accent-hover); font-weight: 600; }
+.pf-filters[open] > summary { margin-bottom: 6px; }
 /* 價格：常常要調、要一眼看到 */
 .product-price { font-size: 1.05rem; font-weight: 700; color: var(--accent-hover); margin-top: 2px; }
 .product-price small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); margin-left: 8px; }

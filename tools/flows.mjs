@@ -185,6 +185,8 @@ await sleep(350);
 
 // 價格：商品列表大字、改價格記紀錄
 await go('#products');
+await check('商品列表：篩選收在「篩選」裡，標題寫目前選了哪些', await js(`document.querySelector('#pf-filters summary')?.textContent.includes('在賣')`));
+await check('商品列表：品牌跟名稱同一行', await js(`[...document.querySelectorAll('.product-row b')].some((b) => b.textContent.trim() === 'Fairy 洗碗精')`));
 await check('商品列表：價格用大字', await js(`[...document.querySelectorAll('.product-price')].some((e) => e.textContent.includes('299'))`));
 await go('#product=1');
 await click('[data-action=edit-price]');
