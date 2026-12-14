@@ -808,3 +808,15 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-list.preview .pick-check { visibility: hidden; }
 @media (hover: hover) { .pick-list.preview .pick-row:hover { border-color: var(--border-color); } }
 details.guide .pick-list { margin-top: 8px; }
+
+/* 揀貨中「下一批」：跟這批隔開（分隔線＋有底色的標題列），預設收起來 */
+.next-batch { margin-top: 18px; padding-top: 14px; border-top: 2px dashed var(--border-light); }
+.next-batch > summary { list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; cursor: pointer;
+  padding: 12px 14px; border-radius: var(--radius-sm); background: var(--yellow-bg); border: 1px solid rgba(214, 150, 20, 0.35); }
+.next-batch > summary::-webkit-details-marker { display: none; }
+.next-batch-title { font-weight: 700; color: var(--text-heading); display: inline-flex; align-items: center; gap: 6px; }
+.next-batch-note { margin-left: auto; color: var(--text-secondary); font-size: 0.85rem; display: inline-flex; align-items: center; gap: 4px; }
+.next-batch-arrow { display: inline-flex; transition: transform var(--transition); }
+.next-batch[open] .next-batch-arrow { transform: rotate(90deg); }
+.next-batch .pick-list { margin-top: 10px; opacity: 0.85; }
+@media (hover: hover) { .next-batch > summary:hover { border-color: var(--yellow); } }

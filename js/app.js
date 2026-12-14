@@ -132,7 +132,7 @@ function renderPick() {
       </div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
       ${picks.length ? `<div class="pick-list ${active ? '' : 'preview'}">${picks.map((p) => pickRow(p, active)).join('')}</div>` : `<div class="empty-state">${emptyPick(m)}</div>`}
-      ${nextOrders ? guide(`新進來 ${nextOrders} 筆訂單（下一批）`, `<div class="pick-list preview">${pickList(next, { products: m.products, marks: m.marks }).map((p) => pickRow(p, false)).join('')}</div>`) : ''}`}
+      ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
     </section>`;
   // CSP 不允許 inline style 屬性以外的寫法也沒問題，但進度條寬度用 JS 設，避免在 HTML 裡寫 style
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`;
@@ -142,6 +142,21 @@ function renderPick() {
 
 /** '2026-12-15 15:00' 這類文字裡的時:分（試算表可能改過格式） */
 const hhmm = (s) => String(s ?? '').match(/(\d{1,2}:\d{2})/)?.[1] ?? '';
+
+/**
+ * 揀貨中新進來的訂單（下一批）：跟這批隔開的一個區塊，標題列有底色、寫筆數和件數，預設收起來（點開只能看、不能勾）。
+ * 新進來時同步會另外跳提示（js/batch.js）
+ */
+function nextBatchSection(next, orders, m) {
+  const picks = pickList(next, { products: m.products, marks: m.marks });
+  const units = picks.reduce((n, p) => n + p.qty, 0);
+  return `<details class="next-batch">
+    <summary><span class="next-batch-title">${icon('inbox')}下一批</span>
+      <span class="tag tag-warn">新進來 ${orders} 筆訂單 · ${units} 件</span>
+      <span class="next-batch-note">這批結束後再揀 <span class="next-batch-arrow">${icon('chevron-right')}</span></span></summary>
+    <div class="pick-list preview">${picks.map((p) => pickRow(p, false)).join('')}</div>
+  </details>`;
+}
 
 /** 開始揀貨：這一刻還要揀的訂單就是這一批（選了「今天要出」就只有到期的） */
 function startBatch() {
