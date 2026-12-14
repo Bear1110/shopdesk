@@ -6,19 +6,33 @@
 // - 認不得的欄位不會丟掉，留在 line.extra（之後要做新功能時拿得到）。
 // - Muse 可以每天「清掉重寫」，也可以「一直往下加」：有「撈取時間」欄的話只看最新那一天的。
 
-/** 認得的欄位。label：分頁建立時寫進第一列的標題；aliases：其他認得的寫法（比對時忽略大小寫、空白、標點） */
+/**
+ * 認得的欄位，順序就是分頁第一列的標題（照 Muse 實際給的欄位排，2026-12-14 的樣本）。
+ * label：標題；aliases：其他認得的寫法（比對時忽略大小寫、全半形、空白、標點）。
+ * 單價、小計、付款方式、買家實付這些目前只顯示或保留，沒有計算規則：放在這裡是為了建表時有標題、Muse 照著寫。
+ */
 export const FIELDS = [
   { key: 'fetched_at', label: '撈取時間', aliases: ['更新時間', '抓取時間', '時間戳記', 'timestamp', 'fetchedat'] },
   { key: 'order_no', label: '訂單編號', required: true, aliases: ['訂單號碼', '訂單號', '訂單', 'ordersn', 'orderno', 'orderid'] },
-  { key: 'buyer', label: '買家', aliases: ['買家帳號', '買家名稱', '收件人', '收件者', 'buyer'] },
+  { key: 'ordered_at', label: '下單時間', aliases: ['訂單成立時間', '成立時間', '下單日期', 'createtime', 'orderedat'] },
+  { key: 'ship_by', label: '最晚出貨日', aliases: ['出貨期限', '最晚出貨日期', '出貨截止', '出貨截止日', 'shipby', 'deadline'] },
+  { key: 'buyer', label: '買家帳號', aliases: ['買家', '買家名稱', '收件人', '收件者', 'buyer'] },
+  { key: 'carrier', label: '物流方式', aliases: ['物流', '寄送方式', '運送方式', '物流公司', 'carrier', 'shipping'] },
+  { key: 'tracking', label: '物流單號', aliases: ['包裹查詢號碼', '寄件編號', '運單號', 'trackingno', 'tracking'] },
   { key: 'product', label: '商品名稱', required: true, aliases: ['商品', '品名', '商品名', 'product', 'item', 'itemname'] },
   { key: 'variant', label: '規格', aliases: ['選項', '商品選項', '規格名稱', '款式', 'variation', 'variant', 'option'] },
   { key: 'qty', label: '數量', aliases: ['件數', '購買數量', 'qty', 'quantity'] },
-  { key: 'sku', label: '商品貨號', aliases: ['貨號', '選項貨號', '主商品貨號', '料號', 'sku'] },
-  { key: 'ship_by', label: '出貨期限', aliases: ['最晚出貨日', '最晚出貨日期', '出貨截止', '出貨截止日', 'shipby', 'deadline'] },
-  { key: 'carrier', label: '物流', aliases: ['寄送方式', '物流方式', '運送方式', '物流公司', 'carrier', 'shipping'] },
-  { key: 'note', label: '買家備註', aliases: ['備註', '訂單備註', 'note', 'remark'] },
+  { key: 'price', label: '單價', aliases: ['售價', '商品單價', 'price'] },
+  { key: 'subtotal', label: '小計', aliases: ['商品小計', 'subtotal'] },
+  { key: 'product_id', label: '商品ID', aliases: ['商品編號', 'itemid', 'productid'] },
+  { key: 'option_id', label: '選項ID', aliases: ['規格ID', '選項編號', 'modelid', 'optionid', 'variationid'] },
+  { key: 'sku', label: '商品貨號', aliases: ['貨號', '主商品貨號', '料號', 'sku'] },
+  { key: 'option_sku', label: '選項貨號', aliases: ['規格貨號', 'optionsku', 'modelsku'] },
   { key: 'image', label: '商品圖片', aliases: ['圖片', '圖片網址', '商品圖', '商品圖片網址', 'image', 'imageurl', 'img', 'photo'] },
+  { key: 'seller_note', label: '賣家備註', aliases: ['賣家筆記', 'sellernote'] },
+  { key: 'note', label: '買家備註', aliases: ['備註', '訂單備註', '買家留言', 'note', 'remark'] },
+  { key: 'payment', label: '付款方式', aliases: ['付款', 'payment', 'paymentmethod'] },
+  { key: 'paid', label: '買家實付', aliases: ['實付金額', '訂單金額', '訂單總金額', 'total', 'paid'] },
 ];
 
 export const HEADER_ROW = FIELDS.map((f) => f.label);
@@ -93,10 +107,18 @@ export function normImage(v) {
   return s.match(/https?:\/\/[^\s"')]+/i)?.[0] ?? '';
 }
 
-/** 同一個商品：有貨號用貨號，沒有就用「名稱＋規格」 */
+/**
+ * 同一個商品（揀貨合併、記儲位用的鍵）：蝦皮的選項ID 最穩（每個規格一個、不會因為改名變掉）；
+ * 沒有的話用貨號（選項貨號優先），都沒有就用「名稱＋規格」。之後自己的商品集合也用這個鍵對。
+ */
 export function itemKey(line) {
-  return line.sku ? `sku:${line.sku}` : `${line.product}｜${line.variant}`;
+  if (line.option_id) return `opt:${line.option_id}`;
+  const sku = line.option_sku || line.sku;
+  return sku ? `sku:${sku}` : `${line.product}｜${line.variant}`;
 }
+
+/** 貨到付款：包裹上要收錢，訂單卡標出來 */
+export const isCOD = (line) => /貨到付款|cod/i.test(line.payment ?? '');
 
 /** 訂單裡的某個商品（揀貨打勾的單位） */
 export const lineKey = (line) => `${line.order_no}#${itemKey(line)}`;
@@ -168,7 +190,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
     const k = itemKey(l);
-    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.sku, image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
+    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, option_id: l.option_id, image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
     g.qty += l.qty;
     g.orders.add(l.order_no);
@@ -189,7 +211,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
 export function orderList(lines, { marks = new Set(), today = '' } = {}) {
   const groups = new Map();
   for (const l of lines) {
-    const o = groups.get(l.order_no) ?? { order_no: l.order_no, buyer: l.buyer, ship_by: l.ship_by, carrier: l.carrier, note: l.note, items: [], units: 0 };
+    const o = groups.get(l.order_no) ?? { order_no: l.order_no, buyer: l.buyer, ship_by: l.ship_by, carrier: l.carrier, tracking: l.tracking, note: l.note, seller_note: l.seller_note, cod: isCOD(l), paid: l.paid, items: [], units: 0 };
     o.items.push({ ...l, picked: marks.has(pickMark(lineKey(l))) });
     o.units += l.qty;
     if (!o.note && l.note) o.note = l.note;
@@ -257,24 +279,17 @@ export function parseDelimited(text) {
 export function musePrompt({ sheetUrl = '<試算表網址>', tab }) {
   return `每天早上 9:00 幫我做這件事：
 
-1. 打開蝦皮賣家中心 →「我的銷售」→「待出貨」，把所有待出貨的訂單撈出來（每一頁都要看完）。
+1. 撈出蝦皮賣家中心「待出貨」的所有訂單（每一頁都要看完）。
 2. 打開這份 Google 試算表：${sheetUrl}
    找到「${tab}」分頁。第一列是標題，不要改。
-3. 把第 2 列以下的舊資料全部清掉，再從第 2 列開始寫入這次撈到的資料：
-   - 一筆訂單裡的「每一個商品」寫一列（同一筆訂單有 3 種商品就寫 3 列，訂單編號重複沒關係）
-   - 欄位照第一列的標題填：
-     撈取時間：這次撈取的時間，格式 2026-12-15 09:00（每一列都填一樣的）
-     訂單編號：蝦皮的訂單編號，照抄
-     買家：買家帳號
-     商品名稱：商品標題
-     規格：買家選的選項（例如「黑色,L」），沒有就空白
-     數量：這個商品買幾個（數字）
-     商品貨號：有設定的話填，沒有就空白
-     出貨期限：最晚出貨日，格式 2026-12-16
-     物流：寄送方式（例如 7-ELEVEN、蝦皮店到店、宅配）
-     買家備註：買家留言，沒有就空白
-     商品圖片：這個商品（有選項的話用選項）的圖片網址，https:// 開頭那串（在圖片上按右鍵 →「複製圖片網址」）。
-              只要網址就好，不要貼圖片本身、不要用 =IMAGE()
+3. 把第 2 列以下的舊資料全部清掉，再從第 2 列開始寫這次撈到的資料：
+   - 一筆訂單裡的「每一個商品規格」寫一列（同一筆訂單有 3 種規格就寫 3 列，訂單資料每列都重複填）
+   - 欄位照第一列的標題填，拿不到的留空白：
+     ${HEADER_ROW.join('、')}
+   - 撈取時間：這次撈取的時間，格式 2026-12-15 09:00，每一列都填一樣的
+   - 日期用 2026/12/16 或 2026/12/16 20:52 這種格式
+   - 商品ID、選項ID、物流單號、訂單編號照原樣寫，不要變成科學記號（例如 2.06912E+11）
+   - 商品圖片：選項的圖片網址（https:// 開頭那串），只要網址，不要貼圖片、不要用 =IMAGE()
 4. 如果今天沒有待出貨的訂單，還是要寫一列：只填「撈取時間」，其他空白（讓我知道你今天有撈過）。
 5. 完成後回報：撈到幾筆訂單、幾列商品。`;
 }

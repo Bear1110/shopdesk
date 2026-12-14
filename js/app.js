@@ -161,11 +161,13 @@ function orderCards(m) {
   return orders.map((o) => `<article class="order-card ${o.packed ? 'done' : ''} ${o.urgency}">
     <div class="order-head">
       <button type="button" class="order-no" data-action="copy" data-text="${esc(o.order_no)}" title="複製訂單編號">${esc(o.order_no)}</button>
-      ${URGENCY_TAG[o.urgency] ?? ''}${o.packed ? '<span class="tag">包好了</span>' : ''}
+      ${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed ? '<span class="tag">包好了</span>' : ''}
     </div>
     <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+    ${o.tracking ? `<p class="text-muted">物流單號 <button type="button" class="order-no order-sub" data-action="copy" data-text="${esc(o.tracking)}" title="複製物流單號">${esc(o.tracking)}</button></p>` : ''}
     <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}<span>${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span><b>×${i.qty}</b></li>`).join('')}</ul>
-    ${o.note ? `<p class="order-note">備註：${esc(o.note)}</p>` : ''}
+    ${o.note ? `<p class="order-note">買家備註：${esc(o.note)}</p>` : ''}
+    ${o.seller_note ? `<p class="order-note">賣家備註：${esc(o.seller_note)}</p>` : ''}
     <div class="order-actions"><button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button></div>
   </article>`).join('');
 }
@@ -216,8 +218,8 @@ function productRows(m) {
   const picks = pickList(m.lines, { products: m.products, marks: m.marks });
   const seen = new Set(picks.map((p) => p.key));
   const rows = [
-    ...picks.map((p) => ({ key: p.key, name: p.product, variant: p.variant, sku: p.sku, location: p.location, note: p.productNote, qty: p.qty })),
-    ...Object.values(m.products).filter((p) => !seen.has(p.key)).map((p) => ({ ...p, sku: p.key.startsWith('sku:') ? p.key.slice(4) : '', qty: 0 })),
+    ...picks.map((p) => ({ key: p.key, name: p.product, variant: p.variant, sku: p.sku || (p.option_id ? `選項 ${p.option_id}` : ''), location: p.location, note: p.productNote, qty: p.qty })),
+    ...Object.values(m.products).filter((p) => !seen.has(p.key)).map((p) => ({ ...p, sku: p.key.startsWith('sku:') ? p.key.slice(4) : p.key.startsWith('opt:') ? `選項 ${p.key.slice(4)}` : '', qty: 0 })),
   ];
   return rows.filter((r) => matches(state.q.products, r.name, r.variant, r.sku, r.location, r.note));
 }
@@ -245,7 +247,7 @@ function renderProducts() {
       <p class="form-hint card-hint">填上儲位（例如 A-3、架子 2 上層），揀貨單就會照儲位排，走一趟就拿完。</p>
       <input class="search-input" id="search" type="search" placeholder="搜尋名稱、規格、貨號、儲位…" value="${esc(state.q.products)}">
       <div class="table-wrap"><table>
-        <thead><tr><th>儲位</th><th>商品</th><th>貨號</th><th class="num">待出</th><th>備註</th><th></th></tr></thead>
+        <thead><tr><th>儲位</th><th>商品</th><th>貨號／ID</th><th class="num">待出</th><th>備註</th><th></th></tr></thead>
         <tbody id="product-rows">${productTable(m)}</tbody>
       </table></div>
     </section>`;
@@ -733,6 +735,14 @@ document.addEventListener('click', (e) => {
   if (el.tagName === 'A') e.preventDefault();
   ACTIONS[el.dataset.action](el);
 });
+// 商品圖片打不開（網址錯了、蝦皮下架）：換成空白框，不要顯示破圖。error 不會冒泡，要在捕捉階段聽
+document.addEventListener('error', (e) => {
+  if (!e.target.matches?.('img.thumb')) return;
+  const box = document.createElement('span');
+  box.className = 'thumb thumb-empty';
+  box.title = '圖片網址打不開';
+  e.target.replaceWith(box);
+}, true);
 // 點視窗外面（暗色區域）關閉
 document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-overlay[open]')) e.target.close(); });
 window.addEventListener('hashchange', render);

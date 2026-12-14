@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { normImage, mapHeaders, parseSheet, pickList, orderList, summary, staleMarks, parseDelimited, normDate, normQty, urgency,
   itemKey, lineKey, pickMark, packMark, HEADER_ROW, musePrompt } from '../js/orders.js';
 
-const H = HEADER_ROW; // 撈取時間 訂單編號 … 買家備註 商品圖片
+const H = HEADER_ROW; // 撈取時間 訂單編號 下單時間 最晚出貨日 買家帳號 物流方式 物流單號 商品名稱 規格 數量 …
 const row = (o) => H.map((h) => o[h] ?? '');
 const T = '2026-12-15';
 
@@ -35,7 +35,7 @@ test('日期、數量寬鬆轉換', () => {
 
 test('讀分頁：一列一個商品、多的欄位留在 extra、重複寫的只算一次', () => {
   const values = [[...H, '包裝'],
-    [...row({ 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: '2', 出貨期限: '2026/12/16' }), '氣泡紙'],
+    [...row({ 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: '2', 最晚出貨日: '2026/12/16' }), '氣泡紙'],
     [...row({ 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: '2' }), ''], // Muse 重複寫
     row({ 撈取時間: '2026-12-15 09:00', 訂單編號: 'A2', 商品名稱: '杯墊', 商品貨號: 'CS-1' }),
     ['', '', ''], // 空白列
@@ -67,10 +67,10 @@ test('Muse 一直往下加：只看最新那一天；只有撈取時間的列代
 });
 
 const LINES = parseSheet([H,
-  row({ 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: 2, 出貨期限: '2026-12-15' }),
-  row({ 訂單編號: 'A1', 商品名稱: '杯墊', 商品貨號: 'CS-1', 數量: 1, 出貨期限: '2026-12-15' }),
-  row({ 訂單編號: 'A2', 商品名稱: '杯子', 規格: '白', 數量: 1, 出貨期限: '2026-12-14' }),
-  row({ 訂單編號: 'A3', 商品名稱: '杯墊（新版）', 商品貨號: 'CS-1', 數量: 3, 出貨期限: '2026-12-17' }),
+  row({ 訂單編號: 'A1', 商品名稱: '杯子', 規格: '白', 數量: 2, 最晚出貨日: '2026-12-15' }),
+  row({ 訂單編號: 'A1', 商品名稱: '杯墊', 商品貨號: 'CS-1', 數量: 1, 最晚出貨日: '2026-12-15' }),
+  row({ 訂單編號: 'A2', 商品名稱: '杯子', 規格: '白', 數量: 1, 最晚出貨日: '2026-12-14' }),
+  row({ 訂單編號: 'A3', 商品名稱: '杯墊（新版）', 商品貨號: 'CS-1', 數量: 3, 最晚出貨日: '2026-12-17' }),
 ], { today: T }).lines;
 
 test('揀貨單：同一個商品合併（貨號優先），照儲位排（A-2 在 A-10 前、沒儲位的最後）', () => {
@@ -123,7 +123,27 @@ test('圖片：只收網址（可以從 =IMAGE() 裡抓出來），不收大段 
   assert.equal(pickList(p.lines)[0].image, 'https://example.com/c.jpg'); // 同一個商品有一列有圖就用
 });
 
+test('Muse 實際給的欄位：選項ID 當商品鍵、貨到付款、物流單號，看不懂的欄位留在 extra', () => {
+  const headers = ['訂單編號', '下單時間', '最晚出貨日', '買家帳號', '物流方式', '物流單號', '商品名稱', '規格', '數量', '單價', '小計', '商品ID', '選項ID', '商品貨號', '選項貨號', '商品圖片', '賣家備註', '付款方式', '買家實付', '新欄位'];
+  const r = (o) => headers.map((h) => o[h] ?? '');
+  const p = parseSheet([headers,
+    r({ 訂單編號: 'B1', 最晚出貨日: '2026/12/16', 商品名稱: '洗碗精', 規格: '檸檬', 數量: 2, 選項ID: 111000000001, 物流單號: 'TW0001', 付款方式: '貨到付款', 買家實付: 186, 新欄位: 'x' }),
+    r({ 訂單編號: 'B2', 最晚出貨日: '2026/12/16', 商品名稱: '洗碗精（改名了）', 規格: '檸檬', 數量: 1, 選項ID: 111000000001, 付款方式: '信用卡' }),
+  ], { today: T });
+  assert.deepEqual(p.unknown, ['新欄位']);
+  assert.equal(p.lines[0].extra.新欄位, 'x');
+  assert.equal(p.lines[0].ship_by, '2026-12-16');
+  const picks = pickList(p.lines);
+  assert.equal(picks.length, 1); // 同一個選項ID 合在一起，名稱改了也一樣
+  assert.equal(picks[0].key, 'opt:111000000001');
+  assert.equal(picks[0].qty, 3);
+  const [b1, b2] = orderList(p.lines, { today: T });
+  assert.deepEqual([b1.cod, b1.tracking, b1.paid, b2.cod], [true, 'TW0001', '186', false]);
+});
+
 test('商品鍵、給 Muse 的指令', () => {
+  assert.equal(itemKey({ option_id: '9', sku: 'X', product: 'p', variant: '' }), 'opt:9');
+  assert.equal(itemKey({ sku: 'X', option_sku: 'X-L', product: 'p', variant: '' }), 'sku:X-L');
   assert.equal(itemKey({ sku: 'X', product: 'p', variant: '' }), 'sku:X');
   assert.equal(itemKey({ sku: '', product: 'p', variant: 'v' }), 'p｜v');
   const p = musePrompt({ sheetUrl: 'https://example.com/s', tab: '蝦皮待出貨' });

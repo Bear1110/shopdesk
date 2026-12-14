@@ -188,10 +188,13 @@ export class Spreadsheet {
     return `${this.url}#gid=${INBOX_TAB.sheetId}`;
   }
 
-  /** 讀「待出貨」分頁：二維陣列（照畫面上顯示的文字，日期不會變成數字），分頁不見了回傳 null */
+  /**
+   * 讀「待出貨」分頁：二維陣列，分頁不見了回傳 null。
+   * 數字讀原始值（12 位數的選項ID 被顯示成 2.06912E+11 也不受影響），日期讀成畫面上的文字（不會變成序號）。
+   */
   async readInbox(token) {
     if (!this.titles[INBOX_TAB.sheetId]) return null;
-    const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(quoteTitle(this.inboxTitle))}?valueRenderOption=FORMATTED_VALUE`);
+    const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(quoteTitle(this.inboxTitle))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
     return data.values ?? [];
   }
 

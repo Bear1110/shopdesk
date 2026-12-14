@@ -780,3 +780,4 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 
 .settings-row .steps { margin: 6px 0 0; color: var(--text-secondary); font-size: 0.85rem; }
 .settings-row .steps li { margin-bottom: 2px; }
+.order-no.order-sub { font-weight: 400; color: var(--text-secondary); font-size: 0.85rem; }
