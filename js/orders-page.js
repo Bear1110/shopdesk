@@ -7,7 +7,7 @@ import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
 import { pickList, shopeeSub, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
 import { productLabel } from './inventory.js';
-import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide } from './ui.js';
+import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, openModal, modalHeader } from './ui.js';
 import { page, state, render, current, staleNote, shopRuns, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount } from './view.js';
 
 
@@ -125,6 +125,7 @@ export function renderOrders(item) {
         <h3>${icon('clipboard')}訂單<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
+          ${count('todo') && !problem ? `<button type="button" class="btn btn-primary btn-sm" data-action="pack-start" title="一次一筆：勾完商品按包好了，自動跳下一筆">${icon('box')}開始包</button>` : ''}
           <select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${state.orderView === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${state.orderView === 'list' ? 'selected' : ''}>清單</option></select>
           <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
             `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
@@ -156,14 +157,66 @@ function togglePack(orderNo) {
   if (m.marks.has(packMark(orderNo))) {
     const back = packing.unpack(orderNo);
     if (back) toast(`已取消包好，${back} 件加回庫存`, 'info');
-  } else {
-    const r = packing.pack(orderNo, { lines: m.allLines, products: m.products, marks: m.marks });
-    if (!db.count('catalog')) { render(); return; } // 沒在用商品／庫存：跟以前一樣，不提示
-    const warn = r.short.length || r.unmapped;
-    toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } }, timeout: warn ? 10000 : 6000 });
-  }
+  } else packOne(orderNo, m);
   render();
 }
+
+/** 包好一筆：扣庫存（js/packing.js），有在用商品的話提示扣了什麼、可以復原 */
+function packOne(orderNo, m = current()) {
+  const r = packing.pack(orderNo, { lines: m.allLines, products: m.products, marks: m.marks });
+  if (!db.count('catalog')) return; // 沒在用商品／庫存：跟以前一樣，不提示
+  const warn = r.short.length || r.unmapped;
+  toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); if (pack) drawPack(); } }, timeout: warn ? 10000 : 6000 });
+}
+
+// ---------------------------------------------------------------- 包貨模式
+// 一次只看一筆訂單：注意事項（貨到付款、備註）在最上面，每個商品放進箱子就點一下打勾，全部勾完才能按「包好了」，
+// 按了自動跳下一筆。順序跟「還沒包」一樣（期限早的在前），照目前選的賣場、篩選、搜尋。勾選只在這個視窗裡，不存
+
+let pack = null; // { orderNo, checked: Set<商品的位置>, skipped: Set<訂單編號>, done: 包了幾筆 }
+
+const packQueue = () => searched(ordersFor(current(), 'todo').filtered).filter((o) => !pack.skipped.has(o.order_no));
+
+function startPack() {
+  pack = { orderNo: '', checked: new Set(), skipped: new Set(), done: 0 };
+  drawPack();
+  modal.addEventListener('close', () => { pack = null; render(); }, { once: true });
+}
+
+function drawPack() {
+  const queue = packQueue();
+  const o = queue.find((x) => x.order_no === pack.orderNo) ?? queue[0];
+  if (!o) {
+    openModal(`<div class="modal pack-modal">${modalHeader('包貨')}
+      <div class="empty-state">${pack.done ? `包好 ${pack.done} 筆，` : ''}${pack.skipped.size ? `跳過 ${pack.skipped.size} 筆。` : '都包好了 🎉'}</div>
+      <div class="form-actions"><span class="spacer"></span>${pack.skipped.size ? '<button type="button" class="btn btn-outline" data-action="pack-again">回頭包跳過的</button>' : ''}<button type="button" class="btn btn-primary" data-action="close-modal">完成</button></div></div>`);
+    return;
+  }
+  if (o.order_no !== pack.orderNo) pack = { ...pack, orderNo: o.order_no, checked: new Set() };
+  const left = o.items.length - pack.checked.size;
+  const item = (i, n) => `<button type="button" class="pack-item ${pack.checked.has(n) ? 'done' : ''}" data-action="pack-tick" data-i="${n}" aria-pressed="${pack.checked.has(n)}">
+      <span class="pick-check">${icon('tick')}</span>${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b class="pack-qty">×${i.qty}</b></button>`;
+  openModal(`<div class="modal pack-modal">
+    ${modalHeader(`包貨 · 還有 ${queue.length} 筆`)}
+    <div class="pack-head">${copyBtn(o.order_no, '訂單編號')}${orderTags(o, current().multiShop && current().shopNames)}</div>
+    <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+    ${orderNotes(o)}
+    ${countLine(o)}
+    <div class="pack-items">${o.items.map(item).join('')}</div>
+    <p class="form-hint">放進箱子就點一下打勾，全部勾完才能按「包好了」。</p>
+    <div class="form-actions">
+      <button type="button" class="btn btn-outline" data-action="pack-skip">跳過</button><span class="spacer"></span>
+      <button type="button" class="btn btn-primary" data-action="pack-done" ${left ? 'disabled' : ''}>${left ? `還有 ${left} 項沒勾` : `${icon('tick')}包好了，下一筆`}</button>
+    </div></div>`);
+}
+
+const PACK_ACTIONS = {
+  'pack-start': () => startPack(),
+  'pack-tick': (el) => { const n = Number(el.dataset.i); if (!pack.checked.delete(n)) pack.checked.add(n); drawPack(); },
+  'pack-skip': () => { pack.skipped.add(pack.orderNo); drawPack(); },
+  'pack-again': () => { pack.skipped.clear(); drawPack(); },
+  'pack-done': () => { packOne(pack.orderNo); pack.done++; drawPack(); },
+};
 
 /** 不在清單上的訂單確認寄出了：跟包好了一樣（對到商品的扣庫存，可以復原） */
 function goneShipped(orderNo) {
@@ -202,6 +255,7 @@ function packMessage(r, done = '已包好') {
 
 
 export const ACTIONS = {
+  ...PACK_ACTIONS,
   'toggle-pack': (el) => togglePack(el.dataset.order),
   'gone-shipped': (el) => goneShipped(el.dataset.order),
   'gone-cancel': (el) => goneCancel(el.dataset.order),

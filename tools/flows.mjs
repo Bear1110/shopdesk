@@ -219,6 +219,25 @@ await js(`[...document.querySelectorAll('[data-action=link-guess]')].find((b) =>
 await sleep(350);
 await check('猜對應：點了就對上（記下選項ID 和名稱｜規格）', (await table('catalog')).find((p) => p.id === 3)?.shopee.includes('opt:444'));
 
+// 包貨模式：一筆一筆、勾完才能按包好了、按了跳下一筆
+await go('#orders');
+await js(`document.querySelector('#order-scope').value = 'todo'; document.querySelector('#order-scope').dispatchEvent(new Event('change'))`);
+await sleep(300);
+await click('[data-action=pack-start]');
+const packNo = () => js(`document.querySelector('dialog[open] .pack-head .order-no')?.textContent`);
+const first = await packNo();
+await shot('包貨模式');
+await check('包貨模式：打開是一筆訂單、還沒勾完「包好了」不能按', !!first && await js(`document.querySelector('[data-action=pack-done]').disabled`), first);
+const ticks = await js(`document.querySelectorAll('dialog[open] [data-action=pack-tick]').length`);
+for (let i = 0; i < ticks; i++) await click(`dialog[open] [data-action=pack-tick][data-i="${i}"]`);
+await check('包貨模式：商品都勾了就能按', await js(`!document.querySelector('[data-action=pack-done]').disabled`));
+await click('[data-action=pack-done]');
+await check('包貨模式：按了包好了記成包好、跳下一筆', (await table('marks')).some((m) => m.key === `pack:${first}`) && (await packNo()) !== first, await packNo());
+const second = await packNo();
+await click('[data-action=pack-skip]');
+await check('包貨模式：跳過換下一筆、不記包好', !(await table('marks')).some((m) => m.key === `pack:${second}`) && (await packNo()) !== second);
+await click('dialog[open] [data-action=close-modal]');
+
 // 設定：撈取時間
 await go('#settings');
 await check('設定：撈取時間平常收起來（只寫每天幾點），按「編輯」才展開', !(await js(`!!document.querySelector('.hour-grid')`)) && await click('[data-action=time-edit]') && await js(`!!document.querySelector('.hour-grid')`));

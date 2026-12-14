@@ -786,6 +786,16 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-alert b { color: var(--yellow); }
 .order-alert.alert-cod { background: var(--red-bg); }
 .order-alert.alert-cod .i, .order-alert.alert-cod b { color: var(--red); }
+/* 包貨模式（orders-page.js 的 drawPack）：一筆訂單、大字、一個商品一顆可以打勾的按鈕 */
+.pack-modal { max-width: 560px; }
+.pack-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.25rem; margin-bottom: 2px; }
+.pack-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
+.pack-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; text-align: left; font: inherit; font-size: 1.05rem; color: var(--text-primary); cursor: pointer; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.pack-item .item-label { flex: 1; min-width: 0; }
+.pack-item .thumb { width: 48px; height: 48px; flex: none; }
+.pack-qty { font-size: 1.35rem; color: var(--text-heading); }
+.pack-item.done { opacity: 0.6; border-color: var(--green); }
+.pack-item.done .pick-check { background: var(--green); border-color: var(--green); color: #fff; }
 .order-count { font-size: 0.85rem; font-weight: 600; color: var(--accent-hover); margin-top: 2px; }
 .order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
 
