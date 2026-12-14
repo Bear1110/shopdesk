@@ -586,7 +586,7 @@ async function chooseSheet() {
     const b = e.target.closest('[data-sheet]');
     if (!b) return;
     const choice = b.dataset.sheet;
-    const busy = (on) => { for (const x of form.querySelectorAll('button')) x.disabled = on; };
+    const busy = (on) => { for (const x of form.querySelectorAll('button:not(.modal-close)')) x.disabled = on; }; // 關閉（×）一直可以按
     if (choice === '__pick') { // Google 的檔案選擇器要先關掉這個視窗：<dialog> 永遠蓋在最上面，選擇器會被壓在下面點不到
       closeModal();
       pickShared(keepsLocal);
