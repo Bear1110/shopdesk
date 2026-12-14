@@ -5,9 +5,21 @@
 import * as db from './db.js';
 import { EXTRA_TABS } from './config.js';
 
-/** 排一批要接在 tab 最下面的列（rows：二維陣列） */
+// 一格最多 5 萬字：pending_log 也會同步到試算表，一筆太大會被截斷。切成一筆一筆不超過這麼多字
+const CHUNK = 40000;
+
+/** 排一批要接在 tab 最下面的列（rows：二維陣列）。很多列（例如匯入盤點歷史）會切成好幾筆，一筆一格放得下 */
 export function queue(tab, rows) {
-  if (rows.length) db.insert('pending_log', { tab: tab.sheetId, rows: JSON.stringify(rows) });
+  let chunk = [];
+  let size = 2;
+  const put = () => { if (chunk.length) db.insert('pending_log', { tab: tab.sheetId, rows: JSON.stringify(chunk) }); chunk = []; size = 2; };
+  for (const r of rows) {
+    const n = JSON.stringify(r).length + 1;
+    if (size + n > CHUNK && chunk.length) put();
+    chunk.push(r);
+    size += n;
+  }
+  put();
 }
 
 /** append(tab, rows)：真的寫上去。回傳有沒有寫（本機資料有變） */

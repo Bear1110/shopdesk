@@ -15,7 +15,7 @@ let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
 export function setup(ctx) { app = ctx; }
 
 const PAGE_SIZE = 100;
-const state = { filters: { status: '在賣' }, q: '', sort: 'name', more: {}, limit: PAGE_SIZE };
+const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）
 
 // ---------------------------------------------------------------- 可以自己加的清單（settings list.<名稱>）
 
@@ -107,6 +107,7 @@ function productRow(p, s, today) {
 }
 
 export function renderProducts(page) {
+  state.filters ??= { status: listOf('status')[0] ?? '' };
   const { m, products, stockMap, today } = data();
   const rows = products.map((p) => ({ p, s: stockOf(stockMap, p.id) }))
     .filter(({ p, s }) => matchesFilters(p, s, state.filters, today, state.q))
@@ -184,7 +185,7 @@ export function renderProduct(page, id) {
       </dl>
       <div class="settings-row">
         <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
-          <div class="filter-chips">${shopee.map((k) => `<span class="filter-chip">${esc(names[k] ?? keyLabel(k) ?? k)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-key="${esc(k)}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
+          <div class="filter-chips">${shopee.map((k) => `<span class="filter-chip">${esc(names[k] || keyLabel(k) || k.replace('｜', ' · '))} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-key="${esc(k)}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
       </div>
     </section>
@@ -273,7 +274,7 @@ function addLotModal(productId) {
     values: { condition: listOf('condition')[0], received: db.today(), cost: p.cost || '' },
     fields: lotFields(p, [{ name: 'qty', label: '數量', type: 'number', step: 'any', required: true }]),
     submitLabel: '加進庫存',
-    onSave(v) { stock.addLot(p, v); },
+    onSave(v) { stock.addLot(p, { ...v, condition: v.condition || listOf('condition')[0] }); },
     afterSave: app.render,
   });
 }
@@ -320,7 +321,7 @@ function lotEditModal(id) {
     subtitle: `${productLabel(p)} · ${fmt(l.qty, 0)} 件（數量用「調整數量」改）`,
     values: l,
     fields: lotFields(p),
-    onSave(v) { stock.editLot(p, l, v); },
+    onSave(v) { stock.editLot(p, l, { ...v, condition: v.condition || listOf('condition')[0] }); },
     afterSave: app.render,
   });
 }

@@ -97,7 +97,7 @@ export const LOW_DAYS = 30;
  * 數量是「其他組照目前選的、這一組改選這個」會有幾個，看得出點下去剩多少。沒有東西的選項不列（選中的例外）
  */
 export const FILTER_GROUPS = [
-  { key: 'status', label: '狀態', values: (p) => [p.status || '在賣'] },
+  { key: 'status', label: '狀態', values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
   { key: 'alert', label: '提醒', values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期', !s.qty && '沒庫存',
     isStale(s, today) && `${STALE_DAYS} 天沒動`, daysLeft(p, s) != null && s.qty > 0 && daysLeft(p, s) <= LOW_DAYS && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',

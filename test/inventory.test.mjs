@@ -95,3 +95,16 @@ test('快賣完：庫存 ÷ 每月賣幾件', () => {
   const st = stockByProduct([{ id: 1, product_id: 9, qty: 10, location: 'A', condition: '正常', moved_at: '2026-12-10 00:00:00' }], T);
   assert.ok(matchesFilters({ id: 9, monthly_out: 60, shopee: 'x' }, stockOf(st, 9), { alert: '快賣完' }, T));
 });
+
+test('排隊的紀錄很多時切成好幾筆，一筆一格放得下（試算表一格 5 萬字）', async () => {
+  db._reset({});
+  const rows = Array.from({ length: 600 }, (_, i) => ['品牌', `商品 ${i}`, ...Array(66).fill(123)]);
+  logs.queue(STOCK_LOG_TAB, rows);
+  const chunks = db.all('pending_log');
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((c) => c.rows.length < 49000));
+  const sent = [];
+  await logs.flush(async (tab, r) => { sent.push(...r); });
+  assert.equal(sent.length, 600);
+  assert.equal(sent[599][1], '商品 599');
+});
