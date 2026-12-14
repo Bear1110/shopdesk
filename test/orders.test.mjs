@@ -224,3 +224,15 @@ test('揀貨只看還沒包的訂單', async () => {
   const { openLines } = await import('../js/orders.js');
   assert.deepEqual(openLines(LINES, new Set([packMark('A1')])).map((l) => l.order_no), ['A2', 'A3']);
 });
+
+test('貼上的表格換成標準欄位：順序照 HEADER_ROW、別的寫法認得、多的欄位接在右邊', async () => {
+  const { toStandardRows } = await import('../js/orders.js');
+  const out = toStandardRows([['商品', '訂單號碼', '包裝'], ['杯子', 'A1', '氣泡紙']]);
+  assert.deepEqual(out[0], [...HEADER_ROW, '包裝']);
+  const r = Object.fromEntries(out[0].map((h, i) => [h, out[1][i]]));
+  assert.equal(r.訂單編號, 'A1');
+  assert.equal(r.商品名稱, '杯子');
+  assert.equal(r.包裝, '氣泡紙');
+  assert.equal(r.選項ID, '');
+  assert.equal(parseSheet(out, { today: T }).lines[0].order_no, 'A1'); // 換完還讀得回來
+});

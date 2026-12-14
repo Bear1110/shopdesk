@@ -49,6 +49,9 @@ async function api(token, url, { method = 'GET', body } = {}) {
 }
 
 const quoteTitle = (title) => `'${title.replace(/'/g, "''")}'`;
+const rangeOf = (title, a1 = '') => quoteTitle(title) + (a1 ? `!${a1}` : '');
+/** 新內容比舊的短：要清掉的整列（只清原本有資料的列：超過表格範圍的 range 會被拒絕） */
+const tailClear = (range, rows, oldRows) => (oldRows > rows ? [range(`${rows + 1}:${oldRows}`)] : []);
 
 const columnsOf = (table) => Object.keys(SCHEMA[table].columns);
 
@@ -152,7 +155,7 @@ export class Spreadsheet {
   }
 
   range(table, a1 = '') {
-    return quoteTitle(this.titles[SHEET_IDS[table]]) + (a1 ? `!${a1}` : '');
+    return rangeOf(this.titles[SHEET_IDS[table]], a1);
   }
 
   /** Add tabs that are missing (older sheet, or a tab the user deleted). Returns true if any. */
@@ -182,7 +185,7 @@ export class Spreadsheet {
 
   /** EXTRA_TABS 某個分頁的範圍（同 range()，但用分頁物件） */
   tabRange(tab, a1 = '') {
-    return quoteTitle(this.tabLink(tab).title) + (a1 ? `!${a1}` : '');
+    return rangeOf(this.tabLink(tab).title, a1);
   }
 
   /**
@@ -192,8 +195,7 @@ export class Spreadsheet {
   async replaceTab(token, tab, values, old = []) {
     const width = Math.max(0, ...values.map((r) => r.length), ...old.map((r) => r.length));
     const padded = values.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? '')); // 比舊的窄：右邊多出來的格子寫成空白
-    await this.overwrite(token, [{ range: this.tabRange(tab, 'A1'), values: padded }],
-      old.length > values.length ? [this.tabRange(tab, `${values.length + 1}:${old.length}`)] : []);
+    await this.overwrite(token, [{ range: this.tabRange(tab, 'A1'), values: padded }], tailClear((a1) => this.tabRange(tab, a1), padded.length, old.length));
   }
 
   /** 接在 EXTRA_TABS 某個分頁的最下面（不動上面的資料）。rows：二維陣列 */
@@ -254,7 +256,7 @@ export class Spreadsheet {
       const values = [headers, ...rows.map((r) => headers.map((h) => valueToCell(r[h])))];
       data.push({ range: this.range(table, 'A1'), values });
       const old = this.rows[table] ?? 0;
-      if (old > values.length) clears.push(this.range(table, `${values.length + 1}:${old}`)); // whole rows
+      clears.push(...tailClear((a1) => this.range(table, a1), values.length, old));
     }
     await this.overwrite(token, data, clears);
   }

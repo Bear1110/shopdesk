@@ -3,36 +3,55 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as inbox from '../js/inbox.js';
+import { HEADER_ROW } from '../js/orders.js';
 
 const H = ['訂單編號', '商品名稱'];
 const MUSE = [H, ['M1', '洗碗精']];
 const MUSE_NEW = [H, ['M2', '杯子']];
 const PASTED = [H, ['P1', '杯墊']];
 
-test('貼上之後分頁沒變過：寫上去，寫完就是試算表的內容', () => {
+/** 同步讀到 sheet 之後：回傳 afterRead 的結果和有沒有寫上去 */
+async function sync(sheet) {
+  const writes = [];
+  const r = await inbox.afterRead(sheet, async (v) => { writes.push(v); });
+  return { ...r, wrote: writes[0] ?? null };
+}
+
+test('貼上的換成標準欄位；分頁沒變過就寫上去，寫完就是試算表的內容、不算作廢', async () => {
   db._reset({});
-  inbox.receive(MUSE);
+  await sync(MUSE);
   inbox.paste(PASTED);
-  assert.equal(inbox.current().push, true);
-  assert.deepEqual(inbox.toPush(MUSE), PASTED);
-  assert.equal(inbox.receive(PASTED), true);
+  const box = inbox.current();
+  assert.equal(box.source, 'paste');
+  assert.deepEqual(box.values[0], HEADER_ROW); // 標準欄位：Muse 照著寫的第一列不會被換掉
+  const r = await sync(MUSE);
+  assert.deepEqual(r.wrote, box.values);
+  assert.deepEqual([r.changed, r.dropped], [true, false]);
   assert.equal(inbox.current().source, 'sheet');
-  assert.equal(inbox.toPush(PASTED), null); // 寫過了，不再寫
+  assert.equal((await sync(box.values)).wrote, null); // 寫過了，不再寫
 });
 
-test('貼上之後 Muse 寫了新的：以分頁為準，貼上的作廢', () => {
+test('貼上之後 Muse 寫了新的：以分頁為準，貼上的作廢並回報', async () => {
   db._reset({});
-  inbox.receive(MUSE);
+  await sync(MUSE);
   inbox.paste(PASTED);
-  assert.equal(inbox.toPush(MUSE_NEW), null);
-  inbox.receive(MUSE_NEW);
+  const r = await sync(MUSE_NEW);
+  assert.equal(r.wrote, null);
+  assert.equal(r.dropped, true);
   assert.deepEqual(inbox.current().values, MUSE_NEW);
 });
 
-test('沒登入時貼的（從來沒讀過分頁）：分頁是空的才寫，有東西就以分頁為準', () => {
+test('沒登入時貼的（從來沒讀過分頁）：分頁是空的才寫，有東西就以分頁為準', async () => {
   db._reset({});
   inbox.paste(PASTED);
-  assert.deepEqual(inbox.toPush([H]), PASTED);
-  assert.deepEqual(inbox.toPush([]), PASTED);
-  assert.equal(inbox.toPush(MUSE), null);
+  assert.notEqual((await sync([HEADER_ROW])).wrote, null);
+  db._reset({});
+  inbox.paste(PASTED);
+  assert.equal((await sync(MUSE)).dropped, true);
+});
+
+test('尾巴的空格子不算內容不同', async () => {
+  db._reset({});
+  await sync([['a', 'b', ''], ['1', '', ''], []]);
+  assert.equal((await sync([['a', 'b'], ['1']])).changed, false); // 試算表讀回來的樣子：同一份
 });

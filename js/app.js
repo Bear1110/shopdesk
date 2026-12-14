@@ -365,7 +365,7 @@ function sourceCard() {
       <button type="button" class="btn btn-outline btn-sm" data-action="edit-mapping">調整</button>
     </div>
     <div class="settings-row">
-      <div><b>貼上清單</b><p class="form-hint">Muse 那天沒跑、或還沒登入時：從試算表或 Excel 複製（含標題列）貼上。分頁有新內容時會換回分頁的。</p></div>
+      <div><b>貼上清單</b><p class="form-hint">Muse 那天沒跑時：從蝦皮匯出檔、試算表或 Excel 複製（含標題列）貼上，同步時會寫進「待出貨」分頁。</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上…</button>
     </div>
   </section>`;
@@ -725,6 +725,10 @@ function drawBanner() {
 }
 
 function onSyncStatus() {
+  if (sync.state.notice) { // 同步要告訴使用者的事：留著直到按掉
+    toast(sync.state.notice, 'info', { id: 'sync-notice', action: { label: '知道了', run() {} }, timeout: 15000 });
+    sync.state.notice = null;
+  }
   renderSyncPill();
   drawBanner();
   updateAutoReconnect();

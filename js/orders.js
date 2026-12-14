@@ -38,6 +38,8 @@ export const FIELDS = [
 
 export const HEADER_ROW = FIELDS.map((f) => f.label);
 
+const cell = (row, i) => (i === undefined ? '' : String(row[i] ?? '').trim());
+
 /** 標題比對用：全形轉半形、拿掉空白和標點、英文小寫 */
 export function normHeader(s) {
   return String(s ?? '')
@@ -66,9 +68,24 @@ export function mapHeaders(headers, extra = {}) {
       if (i >= 0) { cols[f.key] = i; taken.add(i); }
     }
   }
-  const unknown = headers.filter((h, i) => !taken.has(i) && String(h ?? '').trim()).map((h) => String(h).trim());
+  const extraCols = headers.map((h, i) => i).filter((i) => !taken.has(i) && String(headers[i] ?? '').trim());
+  const unknown = extraCols.map((i) => String(headers[i]).trim());
   const missing = FIELDS.filter((f) => f.required && !(f.key in cols)).map((f) => f.label);
-  return { cols, unknown, missing };
+  return { cols, extraCols, unknown, missing };
+}
+
+/** 這一列有沒有資料（不是整列空白） */
+export const hasData = (row) => !!row?.some((c) => String(c ?? '').trim());
+
+/**
+ * 貼上的表格 → 標準欄位（HEADER_ROW 的順序，認不得的欄位接在右邊）。寫進「待出貨」分頁前用：
+ * 分頁第一列是 Muse 照著寫的標題，不能被貼上的匯出檔換掉。extra：使用者加的標題寫法
+ */
+export function toStandardRows(values, extra = {}) {
+  const [headers = [], ...body] = values ?? [];
+  const { cols, extraCols, unknown } = mapHeaders(headers, extra);
+  const idx = [...FIELDS.map((f) => cols[f.key]), ...extraCols];
+  return [[...HEADER_ROW, ...unknown], ...body.map((r) => idx.map((i) => cell(r, i)))];
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -96,7 +113,6 @@ export function normQty(v) {
   return Math.max(0, Number(m[0]));
 }
 
-const cell = (row, i) => (i === undefined ? '' : String(row[i] ?? '').trim());
 
 /**
  * 圖片：只收網址（https://…），文字裡夾著網址也抓得出來（例如 =IMAGE("https://…")）。
@@ -145,9 +161,8 @@ export const packMark = (orderNo) => `pack:${orderNo}`;
  */
 export function parseSheet(values, { extra = {}, today = '' } = {}) {
   const [headers = [], ...body] = values ?? [];
-  const { cols, unknown, missing } = mapHeaders(headers, extra);
-  const known = new Set(Object.values(cols));
-  const rows = body.filter((r) => r?.some((c) => String(c ?? '').trim()));
+  const { cols, extraCols, unknown, missing } = mapHeaders(headers, extra);
+  const rows = body.filter(hasData);
   const empty = { lines: [], fetchedAt: '', batches: 0, rows: rows.length, unknown, missing };
   if (missing.length) return empty;
 
@@ -158,7 +173,7 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     line.ship_by = normDate(line.ship_by, today);
     line.image = normImage(line.image);
     line.extra = {};
-    headers.forEach((h, i) => { if (!known.has(i) && String(h ?? '').trim() && cell(r, i)) line.extra[String(h).trim()] = cell(r, i); });
+    extraCols.forEach((i, j) => { if (cell(r, i)) line.extra[unknown[j]] = cell(r, i); });
     line.batch = line.fetched_at ? normDate(line.fetched_at, today).slice(0, 10) : '';
     return line;
   });
