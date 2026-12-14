@@ -17,6 +17,7 @@ import { stockByProduct, shopeeIndex } from './inventory.js';
 import { firstOf } from './lists.js';
 import * as photos from './photos.js';
 import { installCard, install, onInstallChange } from './install.js';
+import { fontSizeCard } from './fontsize.js';
 
 const page = $('#page');
 // 訂單的顯示方式（卡片／清單）每台裝置自己記：手機跟電腦習慣可能不一樣，不用同步
@@ -602,6 +603,7 @@ function renderSettings() {
   page.innerHTML = `<div class="settings-page">
     ${sourceCard()}
     ${productsPage.listsCard()}
+    ${fontSizeCard()}
     ${installCard()}
     <section class="card">
       <div class="card-header"><h3>${icon('cloud')}Google 試算表同步${info('網站用 drive.file 權限：只能讀寫它自己建立的那一份試算表。')}<small class="card-meta">${esc(STATUS_TEXT[sync.state.status])}</small></h3></div>

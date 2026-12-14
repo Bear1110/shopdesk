@@ -53,6 +53,9 @@
 /* --- Reset & Base --- */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 14px; scroll-behavior: smooth; }
+/* 字體大小（設定頁，js/fontsize.js）：全站用 rem，換根字級就好 */
+html[data-font="l"] { font-size: 16px; }
+html[data-font="xl"] { font-size: 18px; }
 body {
   font-family: var(--font);
   background: var(--bg-primary);
@@ -623,7 +626,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .header-actions { flex-wrap: wrap; }
 
   /* 16px：iOS 才不會在點輸入框時放大 */
-  input, select, textarea, .input-sm { font-size: 16px; min-width: 0; max-width: 100%; }
+  input, select, textarea, .input-sm { font-size: max(16px, 1rem); min-width: 0; max-width: 100%; }
   .form-grid { grid-template-columns: 1fr; }
   .search-input { max-width: none; }
 
