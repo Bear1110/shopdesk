@@ -65,7 +65,7 @@ function scheduleRow() {
   const copied = db.getSetting('agent.copiedTimes');
   const changed = copied && copied !== times.join(',');
   return `<div class="settings-row">
-    <div><b>AI agent 什麼時候撈</b><p class="form-hint">每天這些時間（台灣時間）。網站照這個提醒哪一次還沒進來（過了一小時還沒撈到）。</p>
+    <div><b>AI agent 什麼時候撈</b><p class="form-hint">每天這些時間（台灣時間）。網站照上次複製給 AI agent 的時間，提醒哪一次還沒進來（過了一小時還沒撈到）。</p>
       <div class="filter-chips">${times.map((t) => `<span class="filter-chip">${esc(t)}${times.length > 1
         ? ` <button type="button" class="chip-x" data-action="time-remove" data-time="${esc(t)}" aria-label="拿掉 ${esc(t)}">${icon('x')}</button>` : ''}</span>`).join('')}</div>
       ${changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : ''}</div>
@@ -277,7 +277,7 @@ export const ACTIONS = {
   install: () => install(),
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
-  'copy-prompt': () => navigator.clipboard.writeText(prompt()).then(() => { // 真的複製成功才算「指令已經是新的時間」
+  'copy-prompt': () => (navigator.clipboard?.writeText(prompt()) ?? Promise.reject()).then(() => { // 真的複製成功才算「指令已經是新的時間」
     db.setSetting('agent.copiedTimes', agentTimes().join(','));
     toast('已複製給 AI agent 的指令');
     render();
@@ -285,6 +285,7 @@ export const ACTIONS = {
   'time-add': () => {
     const t = parseTimes($('#time-new')?.value);
     if (!t.length) return toast('請選一個時間', 'error');
+    if (agentTimes().includes(t[0])) return toast(`已經有 ${t[0]} 了`, 'info');
     saveTimes(parseTimes([...agentTimes(), ...t].join(',')));
   },
   'time-remove': (el) => saveTimes(agentTimes().filter((t) => t !== el.dataset.time)),

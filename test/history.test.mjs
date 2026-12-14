@@ -32,3 +32,14 @@ test('寫包貨紀錄失敗：勾選不刪（下次同步再試）；分頁不�
   assert.equal(await afterRead(null, async () => {}), false);
   assert.equal(await afterRead([HEADER_ROW], async () => {}), false);
 });
+
+test('撈取時間：沒排過是 09:00；提醒照上次複製給 AI agent 的時間（剛加的還沒貼給 agent 不會誤報）', async () => {
+  const { agentTimes, remindTimes } = await import('../js/history.js');
+  db._reset({});
+  assert.deepEqual(agentTimes(), ['09:00']);
+  assert.deepEqual(remindTimes(), ['09:00']);
+  db.setSetting('agent.times', '09:00,15:00');
+  assert.deepEqual(remindTimes(), ['09:00', '15:00']); // 沒複製過：照排的
+  db.setSetting('agent.copiedTimes', '09:00');
+  assert.deepEqual(remindTimes(), ['09:00']); // 15:00 還沒貼給 AI agent
+});

@@ -15,7 +15,7 @@
 ```
 
 - **畫面**不直接 `db.insert/update` 業務資料：改庫存走 `stock.js`、改商品走 `catalog.js`、勾選（揀好、包好、確認寄出／取消）走 `packing.js`。
-  例外只有設定頁的欄位對應（`db.setSetting`）和危險區（整個刪掉）。
+  例外只有設定頁自己的設定（欄位對應、AI agent 什麼時候撈，`db.setSetting`）和危險區（整個刪掉）。
 - **規則**不能 import `db.js`、`ui.js`：要資料的話由呼叫的人傳進來。這樣才能用 `node --test` 測。
 - `ui.js` 一載入就會碰 DOM（`document.getElementById`）：會被 `node --test` 載入的檔案（寫入、規則層）不能 import 它。
 
@@ -66,7 +66,7 @@
 | 想改 | 去 |
 | --- | --- |
 | 訂單紀錄的欄位、AI agent 的指令 | `orders.js` 的 `FIELDS`（新欄位只能加最後）、`agentPrompt` |
-| AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`、`orders.missedRun`、`view.staleNote` |
+| AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`／`remindTimes`、`orders.missedRun`、`view.staleNote` |
 | 什麼算「現在要出的」「不在清單上了」 | `orders.js` 的 `parseSheet`、`allOrders` |
 | 揀貨單怎麼合併、排序 | `orders.js` 的 `pickList` |
 | 訂單卡長怎樣、訂單頁的按鈕 | `orders-page.js` |

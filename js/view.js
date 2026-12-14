@@ -5,7 +5,7 @@ import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
 import { shopLabel, missedRun } from './orders.js';
-import { agentTimes } from './history.js';
+import { remindTimes } from './history.js';
 import { model } from './model.js';
 
 export const page = $('#page');
@@ -35,11 +35,11 @@ export function sourceMeta(m) {
 }
 
 /**
- * 照設定頁排的撈取時間，最近該進來的那一次還沒進來（過了一小時）：提醒（AI agent 可能沒跑）。
+ * 照 AI agent 的撈取時間（history.remindTimes），最近該進來的那一次還沒進來（過了一小時）：提醒（AI agent 可能沒跑）。
  * 例：排 09:00、15:00，16:30 時最新的還是 09:00 那次 →「今天 15:00 那次還沒進來」
  */
 export function staleNote(m) {
-  const times = agentTimes();
+  const times = remindTimes();
   const late = (m.parsed?.shops ?? []).filter(m.inShop).map((s) => ({ s, missed: missedRun(s.run, times) })).filter((x) => x.missed);
   if (!late.length) return '';
   const when = (run) => `${run.slice(0, 10) === m.today ? '今天' : run.slice(5, 10).replace('-', '/')} ${run.slice(11)}`;

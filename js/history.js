@@ -14,6 +14,11 @@ import { forget } from './packing.js';
 /** 使用者在「欄位對應」加的標題寫法：{ 欄位 key: [寫法] } */
 /** AI agent 每天什麼時候撈（設定頁排的，settings agent.times）：['09:00', '15:00']。沒排過是預設 */
 export const agentTimes = () => { const t = parseTimes(db.getSetting('agent.times')); return t.length ? t : DEFAULT_TIMES; };
+/**
+ * 「還沒進來」的提醒照哪些時間看：上次複製給 AI agent 的（agent.copiedTimes，它實際照這個跑），沒複製過就照排的。
+ * 剛加一個時間、還沒重新貼指令給 AI agent 時，不會先誤報
+ */
+export const remindTimes = () => { const t = parseTimes(db.getSetting('agent.copiedTimes')); return t.length ? t : agentTimes(); };
 
 export const aliasSettings = () => Object.fromEntries(FIELDS.map((f) => [f.key, splitAliases(db.getSetting(`alias.${f.key}`))]));
 
