@@ -22,15 +22,21 @@ export function queue(tab, rows) {
   put();
 }
 
-/** append(tab, rows)：真的寫上去。回傳有沒有寫（本機資料有變） */
+/** append(tab, rows)：真的寫上去，一個分頁一次。回傳有沒有寫（本機資料有變） */
 export async function flush(append) {
-  let sent = false;
+  const byTab = new Map(); // 分頁 sheetId → 排隊的列（照排的順序）
   for (const item of db.all('pending_log')) {
-    let rows = null;
-    try { rows = JSON.parse(item.rows); } catch { /* 壞掉的丟掉 */ }
-    const tab = LOG_TABS.find((t) => t.sheetId === item.tab);
-    if (tab && rows?.length) await append(tab, rows); // 失敗會丟錯：這筆跟後面的都留著
-    db.remove('pending_log', item.id);
+    if (!byTab.has(item.tab)) byTab.set(item.tab, []);
+    byTab.get(item.tab).push(item);
+  }
+  let sent = false;
+  for (const [id, items] of byTab) {
+    const tab = LOG_TABS.find((t) => t.sheetId === id);
+    if (!tab) continue; // config 暫時拿掉了這個分頁：留著，加回來就會送
+    const rows = items.flatMap((x) => { try { return JSON.parse(x.rows) ?? []; } catch { return []; } }); // 壞掉的丟掉
+    if (rows.length) await append(tab, rows); // 失敗會丟錯：這個分頁的都留著，下次再試
+    const done = new Set(items.map((x) => x.id));
+    db.removeWhere('pending_log', (x) => done.has(x.id));
     sent = true;
   }
   return sent;

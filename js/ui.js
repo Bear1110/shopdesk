@@ -2,7 +2,14 @@
 // 圖示、訊息、彈出視窗、少數選項變按鈕、點一下看說明、表單視窗、打字確認、列印、下載。
 // CSP 不允許 inline script：按鈕一律用 data-action，由 app.js 的事件委派處理。
 
+import { APP_ID } from './config.js';
 import { fieldVisible, fieldLabel } from './fields.js';
+
+/** 每台裝置自己記的設定（localStorage，不同步）：顯示方式、字體大小這類手機跟電腦習慣不一樣的。無痕模式之類存不了就這次有效 */
+export const local = {
+  get: (k, def) => { try { return localStorage.getItem(`${APP_ID}.${k}`) ?? def; } catch { return def; } },
+  set: (k, v) => { try { localStorage.setItem(`${APP_ID}.${k}`, v); } catch { /* 這次有效就好 */ } },
+};
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const modal = document.getElementById('modal');

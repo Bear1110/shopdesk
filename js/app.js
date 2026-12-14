@@ -10,7 +10,7 @@ import { aliasSettings } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
   pickMark, packMark, lineKey, shopLabel, batchSplit, batchStats, ordersToPick } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
-  applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc, thumb, filterChip, copyText } from './ui.js';
+  applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc, thumb, filterChip, copyText, local } from './ui.js';
 import { watchForUpdate } from './update.js';
 import * as productsPage from './products-page.js';
 import { stockByProduct, shopeeIndex } from './inventory.js';
@@ -20,11 +20,7 @@ import { installCard, install, onInstallChange } from './install.js';
 import { fontSizeCard } from './fontsize.js';
 
 const page = $('#page');
-// 訂單的顯示方式（卡片／清單）每台裝置自己記：手機跟電腦習慣可能不一樣，不用同步
-const local = {
-  get: (k, def) => { try { return localStorage.getItem(`${APP_ID}.${k}`) ?? def; } catch { return def; } },
-  set: (k, v) => { try { localStorage.setItem(`${APP_ID}.${k}`, v); } catch { /* 無痕模式之類：這次有效就好 */ } },
-};
+// 訂單的顯示方式（卡片／清單）每台裝置自己記（local）：手機跟電腦習慣可能不一樣
 const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card', q: { orders: '' } };
 let updateReady = false; // 網站有新版本
 
@@ -531,19 +527,6 @@ const sheetOwner = (f) => (f.mine ? '我的' : `${f.owner} 分享的`);
 const sheetLabel = (s) => `${s?.name ?? ''}${s && s.mine === false ? `（${sheetOwner(s)}）` : ''}`;
 const sheetSub = (f) => [sheetOwner(f), f.modifiedTime ? `${db.today(new Date(f.modifiedTime))} 更新` : ''].filter(Boolean).join(' · ');
 
-/** 用 Google 檔案選擇器開別人分享的表（選表視窗已經關掉）。取消就回到選表視窗 */
-async function pickShared(keepsLocal) {
-  try {
-    const id = await sync.pickSheet();
-    if (!id) { chooseSheet(); return; }
-    await sync.useSheet(id, { clearLocal: !keepsLocal });
-    toast(`改用資料表：${sheetLabel(sync.currentSheet())}`);
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-  render();
-}
-
 /**
  * 選要同步的資料表：這個網站建立過的、用檔案選擇器選別份、或建立新的。
  * 主動換表時，這台電腦的資料換成新表的內容；第一次選（或打不開舊表時建立新的）則把這台的資料併進去。
@@ -586,18 +569,15 @@ async function chooseSheet() {
     const b = e.target.closest('[data-sheet]');
     if (!b) return;
     const choice = b.dataset.sheet;
-    const busy = (on) => { for (const x of form.querySelectorAll('button:not(.modal-close)')) x.disabled = on; }; // 關閉（×）一直可以按
-    if (choice === '__pick') { // Google 的檔案選擇器要先關掉這個視窗：<dialog> 永遠蓋在最上面，選擇器會被壓在下面點不到
-      closeModal();
-      pickShared(keepsLocal);
-      return;
-    }
+    const busy = (on) => { for (const x of form.querySelectorAll('button')) x.disabled = on; };
     busy(true);
     try {
       if (choice === '__new') {
         await sync.createSheet({ clearLocal: switching });
       } else {
-        await sync.useSheet(choice, { clearLocal: !keepsLocal }, list.find((f) => f.id === choice));
+        const id = choice === '__pick' ? await sync.pickSheet() : choice; // 選擇器開著時這個視窗會先收起來（js/cloud/picker.js）
+        if (!id) { busy(false); return; }
+        await sync.useSheet(id, { clearLocal: !keepsLocal }, list.find((f) => f.id === id));
       }
       closeModal();
       toast(`改用資料表：${sheetLabel(sync.currentSheet())}`);

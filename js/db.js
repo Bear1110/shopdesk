@@ -491,7 +491,8 @@ export function _reset(data = {}) {
 
 /** Every synced table, for a JSON backup. */
 export function exportAll() {
-  return { format: `${APP_ID}-backup`, version: 1, exported_at: nowSQL(), tables: tablesWhere(true) };
+  const { pending_log: _queued, ...tables } = tablesWhere(true); // 排隊中的紀錄不放：匯入舊備份會再送一次
+  return { format: `${APP_ID}-backup`, version: 1, exported_at: nowSQL(), tables };
 }
 
 /** Replace every synced table with a backup's contents (everything becomes pending). */

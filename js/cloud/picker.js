@@ -30,22 +30,28 @@ function loadPicker() {
 export async function pickSpreadsheet(token) {
   await loadPicker();
   const { picker } = window.google;
+  // 開著的 <dialog>（例如選表視窗）永遠蓋在最上面，選擇器會被壓在下面點不到：先收起來，選完（或取消）再開回去
+  const dialog = document.querySelector('dialog[open]');
+  dialog?.close();
+  const done = (id) => { if (dialog && !dialog.open) dialog.showModal(); return id; };
   return new Promise((resolve) => {
-    const view = new picker.DocsView(picker.ViewId.SPREADSHEETS)
-      .setMode(picker.DocsViewMode.LIST)
-      .setIncludeFolders(false);
-    new picker.PickerBuilder()
-      .setAppId(CLOUD_PROJECT)
-      .setOAuthToken(token)
-      .setDeveloperKey(PICKER_API_KEY)
-      .setLocale('zh-TW')
-      .setTitle(`選擇「${APP_NAME}」的資料表`)
-      .addView(view)
-      .setCallback((data) => {
-        if (data.action === picker.Action.PICKED) resolve(data.docs?.[0]?.id ?? null);
-        else if (data.action === picker.Action.CANCEL) resolve(null);
-      })
-      .build()
-      .setVisible(true);
+    try {
+      const view = new picker.DocsView(picker.ViewId.SPREADSHEETS)
+        .setMode(picker.DocsViewMode.LIST)
+        .setIncludeFolders(false);
+      new picker.PickerBuilder()
+        .setAppId(CLOUD_PROJECT)
+        .setOAuthToken(token)
+        .setDeveloperKey(PICKER_API_KEY)
+        .setLocale('zh-TW')
+        .setTitle(`選擇「${APP_NAME}」的資料表`)
+        .addView(view)
+        .setCallback((data) => {
+          if (data.action === picker.Action.PICKED) resolve(done(data.docs?.[0]?.id ?? null));
+          else if (data.action === picker.Action.CANCEL || data.action === (picker.Action.ERROR ?? 'error')) resolve(done(null));
+        })
+        .build()
+        .setVisible(true);
+    } catch (e) { done(); throw e; } // 選擇器打不開：視窗開回去，錯誤顯示在裡面
   });
 }
