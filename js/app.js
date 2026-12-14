@@ -4,12 +4,13 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as inbox from './inbox.js';
-import { APP_ID, APP_NAME, ACCENT, CLIENT_ID, INBOX_TAB } from './config.js';
+import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB } from './config.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, summary, dueBy, staleMarks, splitAliases, parseDelimited, musePrompt,
   pickMark, packMark, itemKey, lineKey, normDate } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc } from './ui.js';
 import { watchForUpdate } from './update.js';
+import { installCard, install, onInstallChange } from './install.js';
 
 const page = $('#page');
 const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', q: { orders: '', products: '' } };
@@ -360,53 +361,13 @@ function pasteModal() {
   };
 }
 
-// ---------------------------------------------------------------- 外觀、下載 App
+// ---------------------------------------------------------------- 名稱
 
-// 名稱、主題色都在 js/config.js（APP_NAME、ACCENT），改那裡就好。其他深淺用 CSS color-mix 跟著主題色算
-function applyLook() {
-  if (!$('#print-root').innerHTML) document.title = APP_NAME; // 列印中標題是檔名，不要蓋掉
+// 名稱在 js/config.js 的 APP_NAME，改那裡就好（主題色在 css/style.css 的 --accent）
+function applyName() {
+  document.title = APP_NAME;
   $('#brand-name').textContent = APP_NAME;
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', APP_NAME);
-  document.documentElement.style.setProperty('--accent', ACCENT);
-}
-
-// 安裝成 App（PWA）：Chrome／Edge／Android 會給 beforeinstallprompt，可以直接按；iPhone 只能教使用者「加入主畫面」
-let installPrompt = null;
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installPrompt = e;
-  if (state.tab === 'settings' && !modal.open) render();
-});
-window.addEventListener('appinstalled', () => { installPrompt = null; toast('已安裝，可以從主畫面或應用程式打開'); if (state.tab === 'settings') render(); });
-
-function installCard() {
-  const steps = (items) => `<ol class="install-steps">${items.map((i) => `<li>${i}</li>`).join('')}</ol>`;
-  let row;
-  if (isStandalone()) {
-    row = '<div><b>已經是 App 了</b><p class="form-hint">你現在就是從主畫面／應用程式打開的。</p></div>';
-  } else if (installPrompt) {
-    row = `<div><b>安裝到這台裝置</b><p class="form-hint">主畫面（或桌面）會多一個圖示，打開是全螢幕，不會有網址列。</p></div>
-      <button type="button" class="btn btn-primary btn-sm" data-action="install">${icon('download')}下載 App</button>`;
-  } else if (isIOS()) {
-    row = `<div><b>iPhone／iPad</b>${steps(['用 <b>Safari</b> 打開這個網站', '點下面的「分享」按鈕（方框加向上箭頭）', '選「<b>加入主畫面</b>」→「新增」'])}</div>`;
-  } else {
-    row = `<div><b>安裝到這台裝置</b>${steps(['電腦（Chrome、Edge）：網址列右邊的「安裝」圖示，或選單 →「投放、儲存與分享 → 安裝」', 'Android（Chrome）：右上角選單 →「加到主畫面」或「安裝應用程式」', 'iPhone：用 Safari 打開 →「分享」→「加入主畫面」'])}</div>`;
-  }
-  return `<section class="card">
-    <div class="card-header"><h3>${icon('download')}下載 App</h3></div>
-    <p class="form-hint card-hint">裝起來就像一般 App，資料跟網頁版是同一份；網站更新時 App 也會跟著更新。</p>
-    <div class="settings-row">${row}</div>
-  </section>`;
-}
-
-function install() {
-  if (!installPrompt) return;
-  const p = installPrompt;
-  installPrompt = null;
-  p.prompt();
-  p.userChoice.finally(() => render());
 }
 
 /** 出貨了（不在清單上）而且勾很久的記錄清掉，試算表不會一直變大 */
@@ -714,7 +675,12 @@ function onSyncStatus() {
   renderSyncPill();
   drawBanner();
   updateAutoReconnect();
-  if (state.tab === 'settings' && !modal.open && !page.contains(document.activeElement)) renderSettings();
+  refreshSettingsIfIdle();
+}
+
+/** 背景的變化（同步狀態、可以安裝了）要更新設定頁：使用者沒在操作（沒開視窗、焦點不在頁面裡）才重畫 */
+function refreshSettingsIfIdle() {
+  if (state.tab === 'settings' && !modal.open && !page.contains(document.activeElement)) render();
 }
 
 // ---------------------------------------------------------------- 路由與事件
@@ -722,7 +688,6 @@ function onSyncStatus() {
 const PAGES = { pick: renderPick, orders: renderOrders, products: renderProducts, settings: renderSettings };
 
 function render() {
-  applyLook();
   const [t, arg] = location.hash.slice(1).split('=');
   state.tab = PAGES[t] ? t : 'pick';
   for (const a of document.querySelectorAll('.tab-btn')) a.classList.toggle('active', a.dataset.tab === state.tab);
@@ -773,6 +738,7 @@ document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-o
 window.addEventListener('hashchange', render);
 window.appRefresh = () => { pruneMarks(); if (!modal.open) render(); }; // 同步讀到新清單、別台裝置的勾選後重畫
 
+applyName();
 applyIcons();
 initTapTips();
 db.load();
@@ -780,4 +746,5 @@ render();
 sync.onStatus(onSyncStatus);
 sync.initSync();
 watchForUpdate(() => { updateReady = true; drawBanner(); });
+onInstallChange(refreshSettingsIfIdle);
 db.onChange(() => { drawBanner(); renderSyncPill(); });

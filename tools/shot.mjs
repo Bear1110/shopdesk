@@ -5,17 +5,33 @@
 //   1. 先開本機伺服器：python -m http.server 8765 --bind 127.0.0.1（在專案資料夾裡）
 //   2. node tools/shot.mjs <輸出資料夾> http://localhost:8765/ "#items" "#settings"
 //      → <輸出資料夾>/d-items.png、m-items.png …，最後印出 console error
+//   瀏覽器自動找（見 candidates()），找不到或想換就設 BROWSER=<瀏覽器執行檔路徑>
 // 需要點按鈕、填表單的測試：複製這支，在 ★ 那段用 evalJS() 操作畫面。
 
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
 const [OUT, BASE = 'http://localhost:8765/', ...HASHES] = process.argv.slice(2);
 if (!OUT) { console.error('用法：node tools/shot.mjs <輸出資料夾> <網址> "#頁面" …'); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
-const BROWSER = process.env.BROWSER
-  ?? (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome');
+if (typeof WebSocket === 'undefined') { console.error('Node 20 要加 --experimental-websocket（或換 Node 22 以上）：node --experimental-websocket tools/shot.mjs …'); process.exit(1); }
+/** 每個平台一串候選，挑第一個存在的。Mac 的 Edge／Chrome 在無頭模式常常起不來，優先用 Playwright 下載過的 chrome-headless-shell（最新版） */
+function candidates() {
+  if (process.platform === 'win32') return ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'];
+  if (process.platform !== 'darwin') return ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+  const pw = `${homedir()}/Library/Caches/ms-playwright`;
+  const ver = (n) => Number(n.split('-').pop());
+  let shells = [];
+  try {
+    shells = readdirSync(pw).filter((n) => n.startsWith('chromium_headless_shell-')).sort((x, y) => ver(y) - ver(x))
+      .map((d) => `${pw}/${d}/chrome-headless-shell-mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}/chrome-headless-shell`);
+  } catch { /* 沒有 Playwright */ }
+  return [...shells, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
+}
+const BROWSER = process.env.BROWSER ?? candidates().find(existsSync);
+if (!BROWSER) { console.error('找不到瀏覽器：裝 Chrome，或設 BROWSER=<瀏覽器執行檔路徑>'); process.exit(1); }
 const PORT = 9300 + Math.floor(Math.random() * 500); // 每次換一個，避免上次沒關乾淨的瀏覽器佔住
 const browser = spawn(BROWSER, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${resolve(OUT, 'profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

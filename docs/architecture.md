@@ -14,6 +14,7 @@ js/orders.js          待出貨清單的規則（揀貨單、訂單、欄位對�
 js/inbox.js           待出貨清單的原始資料（Muse 寫的分頁／貼上的）
 js/ui.js              畫面元件（圖示、訊息、視窗、按鈕組、表單、確認、列印）
 js/update.js          偵測新版本
+js/install.js         設定頁的「下載 App」（安裝成 App）
 js/app.js             畫面與事件（★ 換成你的功能）
 test/                 node --test
 ```

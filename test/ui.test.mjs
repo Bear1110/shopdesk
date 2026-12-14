@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const FILES = ['index.html', 'js/app.js', 'js/ui.js'];
+const FILES = ['index.html', 'js/app.js', 'js/ui.js', 'js/install.js'];
 const root = new URL('../', import.meta.url);
 const sources = FILES.map((f) => [f, readFileSync(new URL(f, root), 'utf8')]);
 const lineOf = (src, i) => src.slice(0, i).split('\n').length;

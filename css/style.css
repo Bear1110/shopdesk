@@ -8,7 +8,7 @@
 
 /* --- 顏色與尺寸：開新專案時改 --accent 就好 --- */
 :root {
-  /* 奶油色亮色系。主題色實際由 js/config.js 的 ACCENT 蓋過（這裡是載入前的預設），hover／淡色用 color-mix 跟著算 */
+  /* 奶油色亮色系。主題色改 --accent 一行就好，hover／淡色用 color-mix 跟著算 */
   --bg-primary: #f6efe2;
   --bg-secondary: #fbf7ef;
   --bg-card: #fffdf8;
@@ -23,8 +23,12 @@
   --text-heading: #2a241b;
 
   --accent: #d9743a;
+  /* 舊瀏覽器（iOS 16.2、Chrome 111 以前）不認得 color-mix：用前一行（hover 同主題色、沒有淡底），不寫死顏色才不會跟主題色不一致 */
+  --accent-hover: var(--accent);
   --accent-hover: color-mix(in srgb, var(--accent) 82%, #000);
+  --accent-subtle: transparent;
   --accent-subtle: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-shadow: transparent;
   --accent-shadow: color-mix(in srgb, var(--accent) 30%, transparent);
 
   --green: #2f9467;
@@ -774,4 +778,5 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .print-sheet .print-box { width: 8mm; font-size: 14pt; text-align: center; }
 .pick-loc.none { color: var(--text-muted); }
 
-.install-steps { margin: 6px 0 0 1.2rem; color: var(--text-secondary); font-size: 0.85rem; }
+.settings-row .steps { margin: 6px 0 0; color: var(--text-secondary); font-size: 0.85rem; }
+.settings-row .steps li { margin-bottom: 2px; }

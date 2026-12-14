@@ -28,7 +28,7 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
 
 ## 名稱、顏色
 
-名稱 `APP_NAME`、主題色 `ACCENT` 都在 `js/config.js`（安裝成 App 的名字另外在 `manifest.webmanifest`）。底色是奶油色亮色系（`css/style.css` 的 `:root`），主題色的深淺用 `color-mix` 跟著算。
+名稱改 `js/config.js` 的 `APP_NAME`（安裝成 App 的名字另外在 `manifest.webmanifest`）；主題色改 `css/style.css` 的 `--accent` 一行。底色是奶油色亮色系（`:root`），主題色的深淺用 `color-mix` 跟著算。
 
 ## SCHEMA 的 sheetId
 
