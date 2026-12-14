@@ -830,3 +830,5 @@ details.guide .pick-list { margin-top: 8px; }
 @media (max-width: 599px) {
   .batch-cta-sticky { bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom, 0px)); }
 }
+/* 固定的「結束這批」不要蓋住最後幾列：清單下面留出按鈕的高度 */
+.pick-list:not(.preview):has(+ .batch-cta-sticky) { padding-bottom: 64px; }
