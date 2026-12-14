@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as stock from '../js/stock.js';
 import * as logs from '../js/logs.js';
-import { expiryDate, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, shopeeIndex, parseList, isStale } from '../js/inventory.js';
+import { expiryDate, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft } from '../js/inventory.js';
 import { STOCK_LOG_TAB } from '../js/config.js';
 
 const T = '2026-12-15';
@@ -87,4 +87,11 @@ test('排隊的紀錄：同步時寫上去，失敗的留著', async () => {
   assert.equal(db.count('pending_log'), 1);
   assert.equal(await logs.flush(async () => {}), true);
   assert.equal(db.count('pending_log'), 0);
+});
+
+test('快賣完：庫存 ÷ 每月賣幾件', () => {
+  assert.equal(daysLeft({ monthly_out: 30 }, { qty: 15 }), 15);
+  assert.equal(daysLeft({ monthly_out: 0 }, { qty: 15 }), null);
+  const st = stockByProduct([{ id: 1, product_id: 9, qty: 10, location: 'A', condition: '正常', moved_at: '2026-12-10 00:00:00' }], T);
+  assert.ok(matchesFilters({ id: 9, monthly_out: 60, shopee: 'x' }, stockOf(st, 9), { alert: '快賣完' }, T));
 });

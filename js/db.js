@@ -32,7 +32,8 @@ export const SCHEMA = {
   catalog: {
     synced: true, sheetId: 7,
     columns: { id: 'int', brand: 'text', name: 'text', spec: 'text', barcode: 'text', status: 'text', tags: 'text',
-      price_auction: 'real', price_mall: 'real', cost: 'real', shopee: 'text', image: 'text', note: 'text', created_at: 'text' },
+      price_auction: 'real', price_mall: 'real', cost: 'real', shopee: 'text', image: 'text', note: 'text', created_at: 'text',
+      monthly_out: 'real' }, // monthly_out：推估每月賣幾件（匯入舊盤點表時算的），算「快賣完」
     defaults: { status: '在賣' },
   },
   // 庫存批：同一個商品可以有很多批（地點、到期日、狀況、進價不同）。改數量一律走 js/stock.js（會記異動原因）。

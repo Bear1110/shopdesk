@@ -3,14 +3,19 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader } from './ui.js';
-import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, SORTS } from './inventory.js';
+import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, initSegmented } from './ui.js';
+import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS } from './inventory.js';
 import { pickList, keyLabel } from './orders.js';
+import * as logs from './logs.js';
+import { HISTORY_TAB } from './config.js';
+import { planFromStockSheet, planFromAI, planSummary, sameKey, IMPORT_PROMPT } from './stock-import.js';
+import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
 export function setup(ctx) { app = ctx; }
 
-const state = { filters: { status: '在賣' }, q: '', sort: 'name', more: {} };
+const PAGE_SIZE = 100;
+const state = { filters: { status: '在賣' }, q: '', sort: 'name', more: {}, limit: PAGE_SIZE };
 
 // ---------------------------------------------------------------- 可以自己加的清單（settings list.<名稱>）
 
@@ -116,6 +121,7 @@ export function renderProducts(page) {
         <h3>${icon('tag')}商品<small class="card-meta">${rows.length} 種 · ${fmt(totalQty, 0)} 件${totalValue ? ` · 成本 ${money(totalValue)}` : ''}</small></h3>
         <div class="header-actions">
           <select id="pf-sort" data-segmented aria-label="排序">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+          <button type="button" class="btn btn-outline btn-sm" data-action="import-products">${icon('sparkles')}匯入</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}新增商品</button>
         </div>
       </div>
@@ -136,14 +142,20 @@ export function renderProducts(page) {
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
   $('#pf-search').oninput = (e) => {
     state.q = e.target.value;
+    state.limit = PAGE_SIZE;
     const d = data();
     const r = d.products.map((p) => ({ p, s: stockOf(d.stockMap, p.id) })).filter(({ p, s }) => matchesFilters(p, s, state.filters, d.today, state.q)).sort(SORTS[state.sort].cmp);
     $('#pf-list').innerHTML = listHTML(r, d.products.length, d.today);
   };
 }
 
+/** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */
 function listHTML(rows, total, today) {
-  if (rows.length) return rows.map(({ p, s }) => productRow(p, s, today)).join('');
+  if (rows.length) {
+    const more = rows.length - state.limit;
+    return rows.slice(0, state.limit).map(({ p, s }) => productRow(p, s, today)).join('')
+      + (more > 0 ? `<button type="button" class="btn btn-outline pf-more-rows" data-action="pf-rows">再顯示 ${Math.min(more, PAGE_SIZE)} 個（還有 ${more} 個）</button>` : '');
+  }
   return `<div class="empty-state">${total ? '沒有符合的商品。換個篩選看看。' : '還沒有商品。按「新增商品」，或從下面「蝦皮上有、還沒建立的商品」建立。'}</div>`;
 }
 
@@ -166,6 +178,7 @@ export function renderProduct(page, id) {
       </div>
       <dl class="info-grid">
         ${dl('拍賣價', money(p.price_auction))}${dl('商城價（開發票）', money(p.price_mall))}${dl('預設成本', money(p.cost))}
+        ${dl('推估銷量', p.monthly_out ? `每月約 ${fmt(p.monthly_out, 0)} 件${daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天${daysLeft(p, s) <= LOW_DAYS ? ' <span class="tag tag-warn">快賣完</span>' : ''}` : ''}` : '')}
         ${dl('條碼', esc(p.barcode))}${dl('標籤', tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join(' '))}
         ${dl('備註', esc(p.note).replace(/\n/g, '<br>'))}
       </dl>
@@ -339,10 +352,95 @@ function productFromShopee(key) {
   productModal(null, { name: x.product, spec: x.variant, image: x.image, shopee: key });
 }
 
+// ---------------------------------------------------------------- 匯入（舊盤點表、AI）
+
+function importModal() {
+  openModal(`<div class="modal modal-wide">
+    ${modalHeader('匯入商品和庫存')}
+    <select id="imp-kind" data-segmented aria-label="來源"><option value="sheet" selected>舊的盤點表（CSV）</option><option value="ai">AI 匯入（任何資料）</option></select>
+    <div id="imp-sheet">
+      <p class="form-hint">一列一個商品、每個月底記總庫存的那種表（從 Google 試算表「檔案 → 下載 → CSV」）。會匯入：品牌、名稱、條碼、拍賣價／商城價、狀態、最後一個月的庫存（一批，地點之後再分）、使用期限；
+      每個月的數量寫進試算表「${esc(HISTORY_TAB.title)}」分頁，也拿來推估每月賣幾件、多久沒動。</p>
+      <label class="btn btn-outline btn-sm">${icon('upload')}選 CSV 檔…<input type="file" id="imp-file" accept=".csv,text/csv" hidden></label>
+    </div>
+    <div id="imp-ai" hidden>
+      <ol class="steps">
+        <li>按一個 AI：會複製提示詞並打開那個網站。貼上之後，接著給它你的資料（文字、表格、PDF、截圖）。
+          <div class="settings-actions">${AI_SITES.map((s) => `<a class="btn btn-outline btn-sm" data-action="imp-open-ai" data-site="${s.name}" href="${s.url}" target="_blank" rel="noopener noreferrer">${s.name}</a>`).join('')}
+            <button type="button" class="btn btn-outline btn-sm" data-action="imp-copy-prompt">${icon('copy')}只複製提示詞</button></div></li>
+        <li>把 AI 的回覆整段貼到下面。<textarea id="imp-text" class="mono" rows="6" placeholder='{"format": "${FORMAT}", ...}'></textarea></li>
+      </ol>
+      <button type="button" class="btn btn-outline btn-sm" id="imp-parse">預覽</button>
+    </div>
+    <p class="form-error"></p>
+    <div id="imp-preview"></div>
+    <div class="form-actions"><span class="spacer"></span>
+      <button type="button" class="btn btn-outline" data-action="close-modal">取消</button>
+      <button type="button" class="btn btn-primary" id="imp-commit" disabled>匯入</button>
+    </div></div>`);
+  initSegmented(modal);
+  let parsed = null; // { plan, months, skipped }
+  const err = (m) => { $('.form-error', modal).textContent = m; };
+  const show = (p) => {
+    parsed = p;
+    err('');
+    const s = planSummary(p.plan, db.all('catalog'));
+    const sample = p.plan.slice(0, 12);
+    $('#imp-preview').innerHTML = `<div class="import-summary">
+      <p><b>${s.total}</b> 個商品：新的 <b>${s.fresh}</b> 個${s.update ? `、已經有的 ${s.update} 個（只更新價格和狀態，不動庫存）` : ''}。</p>
+      <p>庫存 <b>${s.lots}</b> 批、共 <b>${fmt(s.units, 0)}</b> 件；有到期日的 ${s.withExpiry} 批${s.odd ? `；數量格寫了字的 ${s.odd} 批標「待查」` : ''}。</p>
+      <p class="text-muted">狀態：${Object.entries(s.statuses).map(([k, n]) => `${esc(k)} ${n}`).join('、')}</p>
+      ${p.skipped?.length ? `<p class="text-muted">沒有數量、沒匯入庫存的：${p.skipped.map(esc).join('；')}</p>` : ''}
+      ${p.months?.length ? `<label class="inline-check"><input type="checkbox" id="imp-history" checked> 每個月底的數量（${p.months.length} 個月）寫進試算表「${esc(HISTORY_TAB.title)}」分頁</label>` : ''}
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>商品</th><th>狀態</th><th class="num">庫存</th><th>到期</th><th class="num">拍賣價</th></tr></thead><tbody>
+      ${sample.map((x) => `<tr><td>${esc(productLabel(x.product))}</td><td>${esc(x.product.status)}</td><td class="num">${fmt(x.lots.reduce((n, l) => n + l.qty, 0), 0)}</td><td>${esc(x.lots.map((l) => l.expiry).filter(Boolean).join('、'))}</td><td class="num">${money(x.product.price_auction)}</td></tr>`).join('')}
+      ${p.plan.length > sample.length ? `<tr><td colspan="5" class="text-muted">…還有 ${p.plan.length - sample.length} 個</td></tr>` : ''}
+    </tbody></table></div>`;
+    $('#imp-commit').disabled = !p.plan.length;
+    $('#imp-commit').textContent = `匯入 ${s.total} 個商品`;
+  };
+  const fail = (e) => { parsed = null; $('#imp-preview').innerHTML = ''; $('#imp-commit').disabled = true; err(e.message); };
+  $('#imp-kind').onchange = (e) => { $('#imp-sheet').hidden = e.target.value !== 'sheet'; $('#imp-ai').hidden = e.target.value !== 'ai'; };
+  $('#imp-file').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try { show(planFromStockSheet(await f.text())); } catch (x) { fail(x); }
+  };
+  $('#imp-parse').onclick = () => { try { show({ plan: planFromAI($('#imp-text').value), months: [], skipped: [] }); } catch (x) { fail(x); } };
+  $('#imp-commit').onclick = () => {
+    if (!parsed) return;
+    const n = commitImport(parsed, { history: $('#imp-history')?.checked });
+    closeModal();
+    toast(`匯入 ${n.fresh} 個新商品、${n.lots} 批庫存${n.update ? `，更新 ${n.update} 個` : ''}`);
+    app.render();
+  };
+}
+
+/** 寫進資料庫：新的商品建立＋庫存批（記「匯入」異動）；匯入前就已經有的（品牌＋名稱＋規格一樣）只更新價格、狀態 */
+function commitImport({ plan, months }, { history = false } = {}) {
+  const byKey = new Map(db.all('catalog').map((p) => [sameKey(p), p]));
+  const items = [];
+  let update = 0;
+  for (const x of plan) {
+    const old = byKey.get(sameKey(x.product));
+    const fields = Object.fromEntries(Object.entries({ ...x.product, monthly_out: x.monthlyOut }).filter(([, v]) => v != null && v !== ''));
+    if (old) { db.update('catalog', old.id, { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall, status: fields.status ?? old.status, monthly_out: fields.monthly_out ?? old.monthly_out }); update++; continue; }
+    const product = db.insert('catalog', fields); // 同一份檔案裡重複的不合併：可能是不同的東西，庫存不能丟
+    items.push({ product, lots: x.lots, movedAt: x.movedAt });
+  }
+  const lots = stock.importLots(items, { reason: '匯入', defaultCondition: listOf('condition')[0] });
+  if (history && months?.length) {
+    logs.queue(HISTORY_TAB, [['品牌', '名稱', '條碼', ...months], ...plan.map((x) => [x.product.brand, x.product.name, x.product.barcode, ...x.history.map((v) => v ?? '')])]);
+  }
+  return { fresh: items.length, update, lots };
+}
+
 // ---------------------------------------------------------------- 事件
 
 export const ACTIONS = {
-  pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; app.render(); },
+  pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },
+  'pf-rows': () => { state.limit += PAGE_SIZE; app.render(); },
   'pf-more': (el) => { state.more[el.dataset.group] = !state.more[el.dataset.group]; app.render(); },
   'new-product': () => productModal(),
   'edit-product': (el) => productModal(Number(el.dataset.id)),
@@ -358,5 +456,8 @@ export const ACTIONS = {
   'lot-move': (el) => lotMoveModal(Number(el.dataset.id)),
   'lot-edit': (el) => lotEditModal(Number(el.dataset.id)),
   'edit-list': (el) => editList(el.dataset.list),
+  'import-products': () => importModal(),
+  'imp-open-ai': (el) => { openAI(el, IMPORT_PROMPT).then(() => toast(`已複製提示詞，到 ${el.dataset.site} 貼上`, 'info')).catch(() => {}); },
+  'imp-copy-prompt': () => navigator.clipboard.writeText(IMPORT_PROMPT).then(() => toast('已複製提示詞'), () => toast('無法複製，請手動選取', 'error')),
 };
 

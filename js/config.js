@@ -46,4 +46,6 @@ export const PACK_LOG_TAB = { sheetId: 902, title: '包貨紀錄', header: ['訂
 export const PICK_LOG_TAB = { sheetId: 903, title: '揀貨紀錄', header: ['批號', '開始', '結束', '訂單數', '件數', '揀好件數', '沒揀完的訂單', '不在清單上的訂單', '這批的訂單'] };
 //   STOCK_LOG_TAB 庫存異動：網站寫的，每次改庫存（進貨、盤點、出貨、報廢、移地點…）接一列，含原因（js/stock.js）
 export const STOCK_LOG_TAB = { sheetId: 904, title: '庫存異動', header: ['時間', '商品', '品牌', '規格', '地點', '到期日', '狀況', '變動', '變動後', '原因', '備註', '誰'] };
-export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB, STOCK_LOG_TAB];
+//   HISTORY_TAB 盤點歷史：匯入舊盤點表時，每個商品每個月底的庫存（第一列是月份），只寫一次
+export const HISTORY_TAB = { sheetId: 905, title: '盤點歷史', header: ['品牌', '名稱', '條碼', '（右邊是每個月底的庫存，月份見下一列）'] };
+export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB, STOCK_LOG_TAB, HISTORY_TAB];

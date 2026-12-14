@@ -808,7 +808,7 @@ document.addEventListener('click', (e) => {
   // 可點的列裡面的連結、按鈕：讓它自己處理，不觸發整列
   const inner = e.target.closest('a, button, input, select, textarea, label');
   if (inner && inner !== el && el.contains(inner)) return;
-  if (el.tagName === 'A') e.preventDefault();
+  if (el.tagName === 'A' && el.dataset.action !== 'imp-open-ai') e.preventDefault(); // AI 網站連結照常開新分頁
   ACTIONS[el.dataset.action](el);
 });
 // 商品圖片打不開（網址錯了、蝦皮下架）：換成空白框，不要顯示破圖。error 不會冒泡，要在捕捉階段聽

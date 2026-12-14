@@ -74,6 +74,25 @@ export function moveQty(product, lot, n, toLocation, { note = '' } = {}) {
   }
 }
 
+/**
+ * 整批匯入：items [{ product（已經存進 catalog 的列）, lots: [...], movedAt }]。每批記一列「匯入」，整批只排一次紀錄
+ * defaultCondition：沒寫狀況的批用這個
+ */
+export function importLots(items, { reason = '匯入', note = '', defaultCondition = '' } = {}) {
+  const rows = [];
+  const who = auth.getEmail() ?? '';
+  for (const { product, lots, movedAt } of items) {
+    for (const v of lots) {
+      const qty = qtyOf(v.qty);
+      if (!qty) continue;
+      const lot = db.insert('lots', { ...pickLot(v), condition: v.condition || defaultCondition, product_id: product.id, qty, moved_at: movedAt || db.nowSQL() });
+      rows.push(stockLogRow({ time: now(), product, lot, delta: qty, after: qty, reason, note: [note, v.note].filter(Boolean).join('；'), who }));
+    }
+  }
+  logs.queue(STOCK_LOG_TAB, rows);
+  return rows.length;
+}
+
 /** 刪掉商品：連同它的批（有庫存的話每批記一列「刪除商品」） */
 export function removeProduct(product, { note = '' } = {}) {
   for (const l of db.where('lots', (x) => x.product_id === product.id)) {

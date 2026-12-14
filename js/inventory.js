@@ -85,6 +85,13 @@ export function isStale(s, today) {
   return !last || (Date.parse(today) - Date.parse(last)) / 86400000 > STALE_DAYS;
 }
 
+/** 推估還能賣幾天：庫存 ÷ 每月賣幾件（monthly_out，匯入舊表時推估）。沒有推估值回傳 null */
+export function daysLeft(p, s) {
+  return p.monthly_out > 0 ? Math.round((s.qty / p.monthly_out) * 30) : null;
+}
+/** 還能賣幾天以內算「快賣完」 */
+export const LOW_DAYS = 30;
+
 /**
  * 篩選分組（膠囊）。每組選一個，組跟組之間是「而且」。回傳 [{ key, label, options: [{ value, label, count }] }]，
  * 數量是「其他組照目前選的、這一組改選這個」會有幾個，看得出點下去剩多少。沒有東西的選項不列（選中的例外）
@@ -93,7 +100,7 @@ export const FILTER_GROUPS = [
   { key: 'status', label: '狀態', values: (p) => [p.status || '在賣'] },
   { key: 'alert', label: '提醒', values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期', !s.qty && '沒庫存',
-    isStale(s, today) && `${STALE_DAYS} 天沒動`, !shopeeOf(p).length && '沒對到蝦皮',
+    isStale(s, today) && `${STALE_DAYS} 天沒動`, daysLeft(p, s) != null && s.qty > 0 && daysLeft(p, s) <= LOW_DAYS && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',
   ].filter(Boolean) },
   { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },
   { key: 'location', label: '地點', values: (p, s) => [...s.locations] },
