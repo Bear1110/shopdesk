@@ -7,7 +7,7 @@ import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
 import { pickList, shopeeSub, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
 import { productLabel } from './inventory.js';
-import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local } from './ui.js';
+import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide } from './ui.js';
 import { page, state, render, current, staleNote, shopRuns, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount } from './view.js';
 
 
@@ -122,7 +122,8 @@ export function renderOrders(item) {
         </div>
       </div>
       ${shopRuns(m)}
-      ${staleNote(m) || (problem ? '' : `<p class="form-hint card-hint">「還沒包」是最新一次撈到、還沒按包好的；「全部」還有以前撈到過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>`)}
+      ${staleNote(m)}
+      ${problem ? '' : guide('怎麼用', `「還沒包」是最新一次撈到、還沒按包好的；「全部」還有以前撈到過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}
       ${gone && scope !== 'gone' && !problem ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${gone} 筆訂單這次沒撈到，可能寄出了或取消了：切到「不在清單上」確認。</p>` : ''}
       ${scope === 'gone' && gone ? `<div class="settings-row"><div><p class="form-hint">一筆一筆按「已寄出」（對到商品的會扣庫存）或「取消了」。剛開始用、這些是以前就出過的貨（庫存早就算過了），按右邊一次清掉、不扣庫存。</p></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="gone-all-sent">全部當作已寄出（不扣庫存）</button></div>` : ''}
