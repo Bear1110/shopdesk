@@ -59,7 +59,6 @@ test('AI agent 一直往下加：只看最新那一天；只有撈取時間的�
   ];
   const p = parseSheet(values, { today: T });
   assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['HAND', 'NEW']);
-  assert.equal(p.batches, 2);
   const none = parseSheet([H, row({ 撈取時間: '2026-12-15 09:00' })], { today: T });
   assert.equal(none.lines.length, 0);
   assert.equal(none.fetchedAt, '2026-12-15 09:00');

@@ -6,7 +6,7 @@
 // 貼上的就當作那個賣場最新的一次撈取（撈取時間＝貼上的時間）。
 
 import * as db from './db.js';
-import { HEADER_ROW, FIELDS, mapHeaders, toStandardRows } from './orders.js';
+import { FIELDS, toStandardRows, alignRows, localTime } from './orders.js';
 import { aliasSettings } from './history.js';
 
 const ID = 1;
@@ -29,46 +29,32 @@ function read() {
     let box = null;
     try { box = JSON.parse(r.json); } catch { /* 壞掉的就當沒有 */ }
     if (box?.source === 'paste' && box.values) box = fromOldPaste(box);
-    cache = { json: r.json, box };
+    cache = { json: r.json, box, current: null };
   }
   return cache.box;
+}
+
+const COL = Object.fromEntries(FIELDS.map((f, i) => [f.key, i])); // 欄位 → 在標準列（HEADER_ROW 順序）的位置
+/** 現在（或 d）的台灣時間 'YYYY-MM-DD HH:MM'：撈取時間的格式，跟 AI agent 寫的一樣是台灣時間 */
+const twNow = (d = new Date()) => localTime(d.toISOString().slice(0, 19).replace('T', ' '));
+/** 標準列：只留 FIELDS 的欄，填上撈取時間（沒寫的話）、賣場（有給的話） */
+function stamp(r, at, shop = '') {
+  const row = r.slice(0, FIELDS.length);
+  row[COL.fetched_at] ||= at;
+  if (shop) row[COL.shop] = shop;
+  return row;
 }
 
 /**
  * 舊版（「蝦皮待出貨」分頁整份換掉的做法）貼上、還沒寫上去的清單：換成要接在訂單紀錄下面的列（撈取時間＝當時貼上的時間）。
  * 舊版貼上的已經是標準欄位（HEADER_ROW 的前面幾欄），順序一樣
  */
-function fromOldPaste(box) {
-  const iFetched = FIELDS.findIndex((f) => f.key === 'fetched_at');
-  const at = nowLocal(new Date(box.readAt ?? Date.now()));
-  const pending = box.values.slice(1).map((r) => { const row = r.slice(0, FIELDS.length); row[iFetched] ||= at; return row; });
-  return { pending };
-}
+const fromOldPaste = (box) => ({ pending: box.values.slice(1).map((r) => stamp(r, twNow(new Date(box.readAt ?? Date.now())))) });
 
 function write(box) {
   const json = JSON.stringify(box);
   db.upsert('inbox', { id: ID, json });
-  cache = { json, box };
-}
-
-/**
- * 貼上的列（照 HEADER_ROW 的順序）排到分頁的標題順序。分頁少了某個有資料的欄位，就加在標題最右邊。
- * 回傳 { header, rows }
- */
-export function alignRows(pending, header) {
-  const head = header?.length ? [...header] : [...HEADER_ROW];
-  const { cols } = mapHeaders(head, aliasSettings());
-  const at = {};
-  FIELDS.forEach((f, i) => {
-    if (f.key in cols) at[i] = cols[f.key];
-    else if (pending.some((r) => String(r[i] ?? '') !== '')) { head.push(f.label); at[i] = head.length - 1; }
-  });
-  const rows = pending.map((r) => {
-    const out = Array(head.length).fill('');
-    for (const [i, c] of Object.entries(at)) out[c] = r[i] ?? '';
-    return out;
-  });
-  return { header: head, rows };
+  cache = { json, box, current: null };
 }
 
 /**
@@ -77,15 +63,15 @@ export function alignRows(pending, header) {
 export function current() {
   const box = read();
   if (!box?.values && !box?.pending?.length) return null;
-  if (!box.pending?.length) return { ...box, pending: 0 };
-  const { header, rows } = alignRows(box.pending, box.values?.[0]);
-  return { ...box, values: [header, ...(box.values ?? []).slice(1), ...rows], pending: box.pending.length };
-}
-
-/** 現在的當地時間 'YYYY-MM-DD HH:MM'（撈取時間的格式） */
-function nowLocal(d = new Date()) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  if (cache.current?.box !== box) { // 同一份存的資料只合一次：畫面每次重畫都會讀，model() 也靠這個物件不變來省掉重算
+    let out = { ...box, pending: 0 };
+    if (box.pending?.length) {
+      const { header, rows } = alignRows(box.pending, box.values?.[0], aliasSettings());
+      out = { ...box, values: [header, ...(box.values ?? []).slice(1), ...rows], pending: box.pending.length };
+    }
+    cache.current = { box, out };
+  }
+  return cache.current.out;
 }
 
 /**
@@ -94,15 +80,8 @@ function nowLocal(d = new Date()) {
  */
 export function paste(values, shop = '', now = new Date()) {
   const box = read() ?? {};
-  const at = nowLocal(now);
-  const iFetched = FIELDS.findIndex((f) => f.key === 'fetched_at');
-  const iShop = FIELDS.findIndex((f) => f.key === 'shop');
-  const rows = toStandardRows(values, aliasSettings()).slice(1).map((r) => {
-    const row = r.slice(0, FIELDS.length);
-    row[iFetched] = at;
-    if (shop) row[iShop] = shop;
-    return row;
-  });
+  const at = twNow(now);
+  const rows = toStandardRows(values, aliasSettings()).slice(1).map((r) => stamp([...r.slice(0, COL.fetched_at), '', ...r.slice(COL.fetched_at + 1)], at, shop)); // 貼上的撈取時間一律是現在
   write({ ...box, pending: [...(box.pending ?? []), ...rows] });
   return rows.length;
 }
@@ -117,7 +96,7 @@ export async function afterRead(sheetValues, append, writeHeader) {
   const box = read() ?? {};
   const pending = box.pending ?? [];
   if (pending.length) {
-    const { header, rows } = alignRows(pending, values[0]);
+    const { header, rows } = alignRows(pending, values[0], aliasSettings());
     if (header.length > (values[0]?.length ?? 0)) await writeHeader(header);
     await append(rows);
     values = [header, ...values.slice(1), ...rows];

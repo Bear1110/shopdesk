@@ -1,0 +1,198 @@
+// 訂單（#orders）：清單上的訂單＋以前撈到過的（訂單總覽，js/orders.js 的 allOrders）、包好了（js/packing.js 扣庫存）、
+// 不在清單上的訂單確認寄出了還是取消了。
+
+import * as db from './db.js';
+import * as sync from './cloud/sync.js';
+import * as packing from './packing.js';
+import { ARCHIVE_TAB } from './config.js';
+import { pickList, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
+import { productLabel } from './inventory.js';
+import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local } from './ui.js';
+import { page, state, render, current, staleNote, sourceProblem, shopTabs, bindShopTab, goneCount } from './view.js';
+
+
+const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
+
+const SCOPES = {
+  todo: { label: '還沒包', test: (o) => o.state === 'open' && !o.packed },
+  gone: { label: '不在清單上', test: (o) => o.state === 'gone' },
+  all: { label: '全部', test: () => true },
+};
+
+/**
+ * 這次畫面的訂單，一次算好往下傳：every 總覽（清單上的＋以前撈到的）→ 只看某個商品的（#orders=<key>）→ scoped 照範圍
+ * （篩選膠囊的筆數照這個算）→ filtered 套用篩選
+ */
+function ordersFor(m, scope) {
+  const every = m.orders;
+  const item = state.orderItem;
+  const all = item ? every.filter((o) => o.items.some((i) => pickKeyOf(i, m.products) === item)) : every;
+  const scoped = all.filter(SCOPES[scope].test);
+  return { all, scoped, filtered: applyFilter(scoped, state.orderFilter) };
+}
+
+/** 搜尋：打字時只重跑這一步 */
+const searched = (orders) => orders.filter((o) =>
+  matches(state.q.orders, o.order_no, o.shop, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.product} ${i.variant}`)));
+
+const STATE_TAG = {
+  gone: '<span class="tag tag-warn">不在清單上了</span>', shipped: '<span class="tag">已寄出</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
+};
+const orderTags = (o, showShop) => `${showShop && o.shop ? `<span class="tag tag-plain">${esc(o.shop)}</span>` : ''}${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}`;
+const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
+const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
+/** 訂單的按鈕：清單上的「包好了」；不在清單上、還沒確認的「已寄出／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
+const orderActions = (o) => [
+  /^https:\/\//i.test(o.link ?? '') ? `<a class="btn btn-ghost btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '', // 試算表來的：只收 https
+  o.state === 'open' ? packBtn(o) : '',
+  o.state === 'gone' ? `<button type="button" class="btn btn-outline btn-sm" data-action="gone-cancel" data-order="${esc(o.order_no)}">取消了</button>
+    <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}已寄出</button>` : '',
+].join('');
+const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancelled';
+/** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label） */
+const itemLabel = (i) => `<span class="item-label">${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
+const orderNotes = (o) => [['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
+  .map(([k, v]) => `<p class="order-note">${k}：${esc(v)}</p>`).join('');
+const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單號', 'order-no order-sub') : '');
+
+function orderFilterChips(scoped) {
+  return `<div class="filter-chips" role="group" aria-label="快速篩選">${quickFilters(scoped, state.orderFilter).map((f) =>
+    filterChip({ action: 'order-filter', label: f.label, count: f.count, on: f.id === state.orderFilter, data: { filter: f.id } })).join('')}</div>`;
+}
+
+/** hasLines：清單上有沒有東西（空的時候說「全部包好了」還是「沒有訂單」） */
+/** showShop：有好幾個賣場時訂單標出賣場（current().multiShop） */
+function orderListHTML(filtered, hasLines, showShop, scope) {
+  const orders = searched(filtered);
+  if (!orders.length) {
+    const narrowed = state.q.orders || state.orderFilter !== 'all';
+    return `<div class="empty-state">${narrowed ? '沒有符合的訂單' : scope === 'gone' ? '沒有要確認的訂單' : scope === 'todo' && hasLines ? '全部包好了 🎉' : '沒有訂單'}</div>`;
+  }
+  return state.orderView === 'list' ? orderTable(orders, showShop) : `<div class="order-grid">${orders.map((o) => orderCard(o, showShop)).join('')}</div>`;
+}
+
+/** 清單：一筆一列，一次看比較多筆。不包 .table-wrap：電腦上放得下，手機上每列改成上下兩三行（css 的 .order-table） */
+function orderTable(orders, showShop) {
+  return `<table class="order-table">
+    <thead><tr><th>訂單</th><th>期限</th><th>商品</th><th class="num">件</th><th>物流</th><th></th></tr></thead>
+    <tbody>${orders.map((o) => `<tr class="${finished(o) ? 'row-skip done' : ''} ${o.urgency}">
+      <td class="o-no">${copyBtn(o.order_no, '訂單編號')}<div class="order-head">${orderTags(o, showShop)}</div><div class="text-muted">${esc(o.buyer)}</div></td>
+      <td class="o-date">${esc(o.ship_by)}</td>
+      <td class="o-items">${o.items.map((i) => `<div class="${i.picked ? 'picked' : ''}">${itemLabel(i)} <b>×${i.qty}</b></div>`).join('')}${orderNotes(o)}</td>
+      <td class="num o-units">${o.units}</td>
+      <td class="o-carrier">${esc(o.carrier)}<br>${trackingBtn(o)}</td>
+      <td class="o-act">${orderActions(o)}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+function orderCard(o, showShop) {
+  return `<article class="order-card ${finished(o) ? 'done' : ''} ${o.urgency}">
+    <div class="order-head">
+      ${copyBtn(o.order_no, '訂單編號')}
+      ${orderTags(o, showShop)}
+    </div>
+    <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+    ${o.tracking ? `<p class="text-muted">物流單號 ${trackingBtn(o)}</p>` : ''}
+    <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b>×${i.qty}</b></li>`).join('')}</ul>
+    ${orderNotes(o)}
+    <div class="order-actions">${orderActions(o)}</div>
+  </article>`;
+}
+
+export function renderOrders(item) {
+  state.orderItem = item ? decodeURIComponent(item) : ''; // #orders=<揀貨單的 key>：只看有那個商品的訂單
+  const m = current();
+  const gone = goneCount(m);
+  const scope = state.orderScope === 'gone' && !gone ? 'todo' : state.orderScope; // 沒有要確認的了：看「還沒包」
+  const { all, scoped, filtered } = ordersFor(m, scope);
+  const count = (k) => all.filter(SCOPES[k].test).length;
+  const problem = sourceProblem(m);
+  const itemName = state.orderItem && (pickList(m.lines, { products: m.products }).find((p) => p.key === state.orderItem)?.product ?? '這個商品');
+  page.innerHTML = `
+    <section class="card">
+      <div class="card-header">
+        <h3>${icon('clipboard')}訂單<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
+        <div class="header-actions">
+          ${shopTabs(m)}
+          <select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${state.orderView === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${state.orderView === 'list' ? 'selected' : ''}>清單</option></select>
+          <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
+            `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
+        </div>
+      </div>
+      ${staleNote(m) || (problem ? '' : `<p class="form-hint card-hint">「還沒包」是最新一次撈到、還沒按包好的；「全部」還有以前撈到過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>`)}
+      ${gone && scope !== 'gone' && !problem ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${gone} 筆訂單這次沒撈到，可能寄出了或取消了：切到「不在清單上」確認。</p>` : ''}
+      ${scope === 'gone' && gone ? `<div class="settings-row"><div><p class="form-hint">一筆一筆按「已寄出」（對到商品的會扣庫存）或「取消了」。剛開始用、這些是以前就出過的貨（庫存早就算過了），按右邊一次清掉、不扣庫存。</p></div>
+        <button type="button" class="btn btn-outline btn-sm" data-action="gone-all-sent">全部當作已寄出（不扣庫存）</button></div>` : ''}
+      ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
+      ${problem || `${orderFilterChips(scoped)}
+      <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
+      <div id="order-list">${orderListHTML(filtered, m.lines.length > 0, m.multiShop, scope)}</div>`}
+    </section>`;
+  bindShopTab();
+  const scopeEl = $('#order-scope');
+  scopeEl.onchange = () => { state.orderScope = scopeEl.value; render(); };
+  const view = $('#order-view');
+  view.onchange = () => { state.orderView = view.value; local.set('orderView', view.value); render(); };
+  const search = $('#search');
+  if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, m.lines.length > 0, m.multiShop, scope); applyIcons(page); };
+}
+
+/** 包好了：順便把這筆訂單的商品都算揀好，自動扣庫存（js/packing.js），提示扣了什麼、可以復原。取消包好就加回去 */
+function togglePack(orderNo) {
+  const m = current();
+  if (m.marks.has(packMark(orderNo))) {
+    const back = packing.unpack(orderNo);
+    if (back) toast(`已取消包好，${back} 件加回庫存`, 'info');
+  } else {
+    const r = packing.pack(orderNo, { lines: m.allLines, products: m.products, marks: m.marks });
+    if (!db.count('catalog')) { render(); return; } // 沒在用商品／庫存：跟以前一樣，不提示
+    const warn = r.short.length || r.unmapped;
+    toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } }, timeout: warn ? 10000 : 6000 });
+  }
+  render();
+}
+
+/** 不在清單上的訂單確認寄出了：跟包好了一樣（對到商品的扣庫存，可以復原） */
+function goneShipped(orderNo) {
+  const m = current();
+  const lines = m.parsed?.past.find((p) => p.order_no === orderNo)?.lines ?? []; // 不在清單上：用最後一次撈到的列
+  const r = packing.pack(orderNo, { lines, products: m.products, marks: m.marks });
+  toast(db.count('catalog') ? packMessage(r, '已標成寄出') : '已標成寄出', 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } } });
+  render();
+}
+
+/** 加勾選（js/packing.js 的 addMarks），提示可以復原 */
+function markOrders(keys, message) {
+  const undo = packing.addMarks(keys);
+  toast(message, 'success', { action: { label: '復原', run: () => { undo(); render(); } } });
+  render();
+}
+
+/** 不在清單上的訂單全部當作早就寄出了（不扣庫存）：剛開始用時，以前出過的貨一次清掉 */
+function goneAllSent() {
+  const keys = current().orders.filter((o) => o.state === 'gone').map((o) => sentMark(o.order_no));
+  markOrders(keys, `${keys.length} 筆標成已寄出（沒扣庫存）`);
+}
+
+/** 不在清單上的訂單確認取消了：不扣庫存 */
+const goneCancel = (orderNo) => markOrders([voidMark(orderNo)], '已標成取消（不扣庫存）');
+
+/** 「已包好。扣庫存：Fairy 洗碗精 檸檬 −2（A倉）；庫存不夠：…；1 件還沒對應商品，沒扣」 */
+function packMessage(r, done = '已包好') {
+  const parts = [
+    r.shipped.length && `扣庫存：${r.shipped.map((s) => `${productLabel(s.product)} −${s.n}（${s.places.join('、')}）`).join('、')}`,
+    r.short.length && `庫存不夠：${r.short.map((s) => `${productLabel(s.product)} 差 ${s.n}`).join('、')}`,
+    r.unmapped && `${r.unmapped} 件還沒對到商品，沒扣（到「商品」對應）`,
+  ].filter(Boolean);
+  return `${done}。${parts.join('；') || '沒有要扣的庫存。'}`;
+}
+
+
+export const ACTIONS = {
+  'toggle-pack': (el) => togglePack(el.dataset.order),
+  'gone-shipped': (el) => goneShipped(el.dataset.order),
+  'gone-cancel': (el) => goneCancel(el.dataset.order),
+  'gone-all-sent': () => goneAllSent(),
+  'show-gone': () => { state.orderScope = 'gone'; location.hash = '#orders'; render(); },
+  'order-filter': (el) => { state.orderFilter = el.dataset.filter === state.orderFilter ? 'all' : el.dataset.filter; render(); }, // 再點一次取消
+};

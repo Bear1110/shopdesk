@@ -6,7 +6,7 @@
 
 import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, EXTRA_TABS, LOG_TABS } from '../config.js';
 import { SCHEMA, SYNCED_TABLES, RETIRED_SHEET_IDS } from '../db.js';
-import { HEADER_ROW } from '../orders.js';
+import { HEADER_ROW, hasData } from '../orders.js';
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';
@@ -216,7 +216,7 @@ export class Spreadsheet {
       const vr = data.valueRanges ?? [];
       if (!header) header = vr[0]?.values?.[0] ?? [];
       rows = [...(vr.at(-1)?.values ?? []), ...rows];
-      if (start <= 2 || rows.filter((r) => r?.some((c) => String(c ?? '') !== '')).length >= n / 2) break;
+      if (start <= 2 || rows.filter(hasData).length >= n / 2) break;
       end = start - 1;
     }
     if (!header) { // 分頁只有一列（標題）：迴圈沒讀，單獨讀標題

@@ -29,7 +29,7 @@ test('讀到的存起來；沒變就不用重畫', async () => {
 test('貼上的：畫面馬上看得到；同步時照分頁的標題順序接在最下面（分頁沒有的欄位加在標題最右邊），撈取時間是貼上的時間、賣場照選的', async () => {
   db._reset({});
   await sync(SHEET);
-  const n = inbox.paste([['商品名稱', '訂單編號', '數量'], ['杯墊', 'P1', '2']], '甲店', new Date(2026, 11, 14, 22, 5));
+  const n = inbox.paste([['商品名稱', '訂單編號', '數量'], ['杯墊', 'P1', '2']], '甲店', new Date(Date.UTC(2026, 11, 14, 14, 5)) /* 台灣 22:05 */);
   assert.equal(n, 1);
   const cur = inbox.current();
   assert.equal(cur.pending, 1);

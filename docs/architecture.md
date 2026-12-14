@@ -16,7 +16,14 @@ js/ui.js              畫面元件（圖示、訊息、視窗、按鈕組、表�
 js/update.js          偵測新版本
 js/install.js         設定頁的「下載 App」（安裝成 App）
 js/fontsize.js        設定頁的「字體大小」（標準／大／特大，每台裝置自己記）
-js/app.js             畫面與事件（★ 換成你的功能）
+js/model.js           畫面要的資料（解析過的清單、揀貨批次、訂單總覽、商品儲位；同一份清單只算一次）
+js/view.js            各頁共用：畫面狀態 state、current()、render()、清單來源說明、賣場小分頁
+js/pick-page.js       揀貨單（#pick）
+js/orders-page.js     訂單（#orders）：總覽、包好了、不在清單上的確認
+js/products-page.js   商品（#products、#product=<id>）
+js/settings-page.js   設定（#settings）
+js/sync-ui.js         同步狀態、登入、選試算表、提醒條
+js/app.js             骨架：路由、事件分派、開機（各頁的 ACTIONS 併在這裡）
 test/                 node --test
 ```
 

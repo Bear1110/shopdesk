@@ -27,6 +27,12 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，一天可�
 - **訂單不會默默不見**：最新一次沒撈到、還沒包好、`GONE_HOURS`（48 小時）內的訂單是「不在清單上了」（`orders.allOrders` 的 state 'gone'），請使用者按「已寄出」（＝包好了，扣庫存）或「取消了」（`void:<訂單>` 勾選，不扣，留 `VOID_DAYS` 天）。
   超過 48 小時沒確認的當作已寄出。勾選清理（`shippedOrders`）用「最後一次撈到」算離開清單多久，不是打勾的時間。
 
+## 檔案怎麼分
+
+一頁一個檔案（`js/pick-page.js`、`orders-page.js`、`products-page.js`、`settings-page.js`），各自 `export` 畫面函式和 `ACTIONS`，`app.js` 只有路由、事件分派、開機。
+各頁要的資料從 `view.js` 的 `current()` 拿（= `js/model.js` 的 `model({ shop })`，已經照選的賣場篩好；`allLines` 是全部賣場的），不要自己 parse 清單。
+規則（純函式）放 `orders.js`／`inventory.js`／`match.js` 這些有測試的模組；改資料的放 `stock.js`／`catalog.js`／`packing.js`。新頁面照這個切法加一個檔案。
+
 ## 規則（js/orders.js，改了一定補 test/orders.test.mjs）
 
 - 欄位依標題名稱對應（`FIELDS` 的 label＋aliases，忽略大小寫、全半形、空白標點）；使用者可在設定頁加寫法（settings `alias.<欄位>`）。

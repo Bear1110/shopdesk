@@ -1,0 +1,90 @@
+// 各頁共用的：畫面狀態（state）、這次畫面的資料（current，js/model.js）、重畫（render，app.js 設定）、
+// 清單來源的說明（撈取時間、不是今天的、沒有清單）、賣場小分頁、「不在清單上了」的提醒。
+
+import * as sync from './cloud/sync.js';
+import { ARCHIVE_TAB } from './config.js';
+import { $, esc, icon, local } from './ui.js';
+import { shopLabel } from './orders.js';
+import { model } from './model.js';
+
+export const page = $('#page');
+// 訂單的顯示方式（卡片／清單）、選的賣場每台裝置自己記（local）：手機跟電腦習慣可能不一樣
+// shop：好幾個賣場時，頁面上面的小分頁選哪個（'' 全部）；orderItem：訂單頁只看含某個揀貨單商品的（#orders=<揀貨單的 key>）
+export const state = {
+  tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card',
+  q: { orders: '' }, shop: local.get('shop', ''), orderItem: '',
+};
+
+let renderFn = () => {};
+/** 重畫目前的頁面（app.js 的 render） */
+export const render = () => renderFn();
+export const setRender = (fn) => { renderFn = fn; };
+
+/** 這次畫面的資料（js/model.js），照頁面上面選的賣場 */
+export const current = () => model({ shop: state.shop });
+
+export const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+
+/** 「12/15 09:00 撈取」或「貼上的清單」 */
+export function sourceMeta(m) {
+  if (!m.box) return '還沒有清單';
+  if (m.box.pending) return `貼上的 ${m.box.pending} 列還沒寫進試算表`;
+  if (m.multiShop) return `${m.parsed.shops.map((s) => `${shopLabel(s.shop)} ${s.fetchedAt}`).join(' · ')} 撈取`;
+  return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
+}
+
+/** 清單不是今天撈的：提醒（AI agent 可能沒跑） */
+export function staleNote(m) {
+  const late = (m.parsed?.shops ?? []).filter((s) => s.day !== m.today && m.inShop(s));
+  if (!late.length) return '';
+  const which = m.multiShop ? late.map((s) => `「${shopLabel(s.shop)}」是 ${s.day}`).join('、') : `這份清單是 ${late[0].day}`;
+  return `<p class="form-hint card-hint"><span class="tag tag-warn">不是今天的</span> ${esc(which)} 撈的，今天的還沒進來。AI agent 跑完後按「重新讀取」。</p>`;
+}
+
+/** 沒有清單、欄位對不上時的說明。沒問題回傳 '' */
+export function sourceProblem(m) {
+  if (!m.box) {
+    const signedIn = !!sync.auth.getEmail();
+    return `<div class="empty-state">還沒有待出貨清單。<br>${signedIn
+      ? `AI agent 把資料接在試算表的「${esc(sync.tabTitle(ARCHIVE_TAB))}」分頁後，按「重新讀取」。`
+      : '用 Google 登入後，網站會建立一份試算表給 AI agent 寫；也可以先貼上清單試試看。'}
+      <div class="settings-actions empty-actions"><a class="btn btn-outline btn-sm" href="#settings">設定 AI agent</a>
+      <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button></div></div>`;
+  }
+  if (m.parsed.missing.length) {
+    return `<div class="empty-state">清單的第一列找不到「${esc(m.parsed.missing.join('、'))}」欄。<br>到「設定 → 欄位對應」告訴網站這些欄位在分頁裡叫什麼。
+      <div class="settings-actions empty-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-mapping">欄位對應</button></div></div>`;
+  }
+  if (!m.lines.length) {
+    return `<div class="empty-state">${m.parsed.fetchedAt ? `${esc(m.parsed.fetchedAt)} 撈的時候沒有待出貨的訂單。` : '清單是空的。'}</div>`;
+  }
+  return '';
+}
+
+/** 卡片右上角的主要按鈕：有登入就是「重新讀取」，沒有就是「貼上清單」 */
+export const refreshBtn = (cls = 'btn-primary') => {
+  return sync.auth.getEmail()
+    ? `<button type="button" class="btn ${cls} btn-sm" data-action="sync-now">${icon('refresh')}重新讀取</button>`
+    : `<button type="button" class="btn ${cls} btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button>`;
+};
+
+/** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
+export function shopTabs(m) {
+  if (m.shopNames.length < 2) return '';
+  return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
+    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+}
+export function bindShopTab() {
+  const el = $('#shop-tab');
+  if (el) el.onchange = () => { state.shop = el.value; local.set('shop', el.value); render(); };
+}
+
+/** 最新一次沒撈到、還沒確認的訂單有幾筆（訂單頁的「不在清單上」） */
+export const goneCount = (m) => m.orders.filter((o) => o.state === 'gone').length;
+
+/** 最新一次沒撈到、還沒確認的訂單：提醒到訂單頁確認（寄出了？取消了？） */
+export function goneNote(m) {
+  const n = goneCount(m);
+  return n ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${n} 筆訂單這次沒撈到，可能寄出了或取消了。<a href="#orders" data-action="show-gone">到訂單確認</a></p>` : '';
+}
+

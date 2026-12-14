@@ -10,7 +10,7 @@ import { lotPlace } from './inventory.js';
 const shippedKey = (orderNo) => `shipped.${orderNo}`;
 
 /**
- * 包好：m 是 app 的 model()（清單的列 lines、蝦皮商品鍵 → 商品的 products、現在的勾選 marks）。
+ * 包好：lines 是清單的列（會挑出這筆訂單的；不在清單上的訂單給它最後一次撈到的列），products 蝦皮商品鍵 → 商品（js/model.js），marks 現在的勾選。
  * 回傳 { shipped: [{ product, n, places }], short: [{ product, n }], unmapped: 沒對到商品的件數 }
  */
 export function pack(orderNo, { lines: all, products, marks }) {
@@ -63,3 +63,13 @@ export function unpack(orderNo) {
 
 /** 不用再記這筆訂單扣了什麼（出貨離開清單了） */
 export const forget = (orderNo) => db.removeWhere('settings', (r) => r.key === shippedKey(orderNo));
+
+/** 加勾選（取消了 void:、早就寄出 sent: 這類，js/orders.js）：已經有的不重複加。回傳復原用的函式（拿掉這次加的） */
+export function addMarks(keys) {
+  const have = new Set(db.all('marks').map((m) => m.key));
+  const added = [...new Set(keys)].filter((k) => !have.has(k));
+  const at = db.nowSQL();
+  for (const key of added) db.insert('marks', { key, at });
+  const drop = new Set(added);
+  return () => db.removeWhere('marks', (r) => drop.has(r.key));
+}
