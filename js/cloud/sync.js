@@ -19,6 +19,7 @@ import * as inbox from '../inbox.js';
 import * as history from '../history.js';
 import * as batch from '../batch.js';
 import * as logs from '../logs.js';
+import { learnKeys } from '../catalog.js';
 import { parseSheet } from '../orders.js';
 import { APP_ID, SHEET_MODE, INBOX_TAB } from '../config.js';
 
@@ -192,7 +193,9 @@ async function syncOnce() {
     const append = (tab, rows) => s.appendRows(token, tab, rows);
     localChanged = (await history.afterRead(values, append)) || localChanged;
     localChanged = (await logs.flush(append)) || localChanged; // 排隊中的紀錄（揀貨紀錄、庫存異動）
-    const arrived = batch.arrivals(parseSheet(values, { extra: history.aliasSettings(), today: db.today() }).lines); // 揀貨中新進來的訂單
+    const sheetLines = parseSheet(values, { extra: history.aliasSettings(), today: db.today() }).lines;
+    localChanged = learnKeys(sheetLines) || localChanged; // 已經對到商品的蝦皮商品：其他身分（名稱｜規格…）也記上去
+    const arrived = batch.arrivals(sheetLines); // 揀貨中新進來的訂單
     if (arrived) state.notice = `新進來 ${arrived} 筆訂單，放在下一批（揀貨單最下面）。`;
     taken = db.takePending();
     const remote = await s.readAll(token);

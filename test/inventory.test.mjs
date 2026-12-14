@@ -166,11 +166,11 @@ test('資料層自己補預設、檢查規則：沒填狀況用清單第一個�
   db._reset({});
   const a = catalog.saveProduct(null, { name: 'A', shopee: 'opt:1' });
   const b = catalog.saveProduct(null, { name: 'B' });
-  assert.throws(() => catalog.linkShopee(b.id, 'opt:1'), /只能對到一個商品/);
+  assert.throws(() => catalog.linkShopee(b.id, ['opt:1']), /只能對到一個商品/);
   assert.throws(() => catalog.saveProduct(b.id, { shopee: 'opt:2,opt:1' }), /只能對到一個商品/);
   catalog.saveProduct(a.id, { shopee: 'opt:1,opt:3' }); // 自己的不算重複
-  catalog.unlinkShopee(a.id, 'opt:1');
-  catalog.linkShopee(b.id, 'opt:1');
+  catalog.unlinkShopee(a.id, ['opt:1']);
+  catalog.linkShopee(b.id, ['opt:1']);
   assert.equal(db.get('catalog', b.id).shopee, 'opt:1');
   const lot = stock.addLot(a, { qty: 2 });
   assert.equal(lot.condition, '正常');
@@ -191,4 +191,55 @@ test('舊資料蝦皮鍵已經重複：還是能改別的欄位（只檢查新�
   assert.throws(() => catalog.saveProduct(1, { shopee: 'sku:X,opt:9' }) && catalog.saveProduct(2, { shopee: 'sku:X,opt:9' }), /只能對到一個商品/);
   catalog.importPlan([{ product: { name: 'C' }, lots: [] }]);
   assert.equal(db.all('catalog').find((p) => p.name === 'C').status, '待上架');
+});
+
+test('蝦皮商品記好幾個身分：選項ID 對到的，名稱｜規格也學起來；貼上的清單（沒有選項ID）照樣對得到', async () => {
+  const catalog = await import('../js/catalog.js');
+  const { itemKeys, pickList } = await import('../js/orders.js');
+  db._reset({ catalog: [{ id: 1, name: 'Fairy', shopee: 'opt:111' }] });
+  const agent = { option_id: '111', product: 'Fairy洗碗精', variant: '檸檬', qty: 1, order_no: 'A' };
+  assert.deepEqual(itemKeys(agent), ['opt:111', 'Fairy洗碗精｜檸檬']);
+  assert.equal(catalog.learnKeys([agent]), true);
+  assert.equal(db.get('catalog', 1).shopee, 'opt:111,Fairy洗碗精｜檸檬');
+  assert.equal(catalog.learnKeys([agent]), false); // 學過了
+  const pasted = { product: 'Fairy洗碗精', variant: '檸檬', qty: 2, order_no: 'B' };
+  const idx = shopeeIndex(db.all('catalog'), stockByProduct([], T));
+  assert.equal(pickList([agent, pasted], { products: idx }).length, 1); // 同一個商品合成一列
+  catalog.linkShopee(1, ['opt:222', 'X｜白']);
+  catalog.unlinkShopee(1, ['opt:222', 'X｜白']);
+  assert.equal(db.get('catalog', 1).shopee, 'opt:111,Fairy洗碗精｜檸檬');
+});
+
+test('包好了自動扣庫存：正常、沒過期、先到期的先扣；不夠回報；取消包好原樣加回去（扣光的批重建）；出貨後不再記', async () => {
+  const packing = await import('../js/packing.js');
+  const { packMark } = await import('../js/orders.js');
+  db._reset({
+    catalog: [{ id: 1, name: '杯子', shopee: 'opt:1' }],
+    lots: [
+      { id: 10, product_id: 1, location: 'A', qty: 2, expiry: '2027-01', condition: '正常' },
+      { id: 11, product_id: 1, location: 'B', qty: 5, expiry: '2028-01', condition: '正常' },
+      { id: 12, product_id: 1, location: 'C', qty: 9, expiry: '2026-01', condition: '正常' }, // 過期了：不扣
+      { id: 13, product_id: 1, location: 'D', qty: 9, expiry: '', condition: '瑕疵' }, // 不是正常：不扣
+    ],
+  });
+  const lines = [
+    { order_no: 'O1', option_id: '1', product: '杯子', variant: '', qty: 3 },
+    { order_no: 'O1', option_id: '9', product: '沒對應', variant: '', qty: 1 },
+  ];
+  const products = shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), db.today()));
+  const r = packing.pack('O1', lines, products, new Set());
+  assert.deepEqual([r.shipped[0].n, r.shipped[0].places, r.short, r.unmapped], [3, ['A', 'B'], [], 1]);
+  assert.ok(!db.get('lots', 10)); // A 扣光刪掉
+  assert.equal(db.get('lots', 11).qty, 4);
+  assert.ok(db.all('marks').some((m) => m.key === packMark('O1')));
+  assert.equal(packing.unpack('O1'), 3);
+  assert.deepEqual(db.all('lots').filter((l) => l.location === 'A' || l.location === 'B').map((l) => [l.location, l.qty, l.expiry]).sort(), [['A', 2, '2027-01'], ['B', 5, '2028-01']]);
+  assert.ok(!db.all('marks').some((m) => m.key === packMark('O1')));
+  assert.equal(db.getSetting('shipped.O1'), '');
+  const big = packing.pack('O2', [{ order_no: 'O2', option_id: '1', product: '杯子', variant: '', qty: 20 }], products, new Set());
+  assert.deepEqual(big.short.map((s) => s.n), [13]); // 只有 7 件可以扣
+  packing.forget('O2');
+  assert.equal(packing.unpack('O2'), 0); // 出貨後清掉了：取消不會加回去
+  const log = db.all('pending_log').flatMap((x) => JSON.parse(x.rows)).map((row) => row[9]);
+  assert.ok(log.includes('出貨') && log.includes('取消出貨'));
 });

@@ -58,7 +58,7 @@ function editList(name) {
 /** 待出貨清單上、還沒對到任何商品的蝦皮商品 */
 function unmapped(products = db.all('catalog')) {
   const linked = new Set(products.flatMap(shopeeOf));
-  return pickList(app.model().lines).filter((p) => !linked.has(p.key));
+  return pickList(app.model().lines).filter((p) => !p.keys.some((k) => linked.has(k)));
 }
 
 const money = (n) => (n ? `$${fmt(n, 0)}` : '');
@@ -167,7 +167,11 @@ export function renderProduct(page, id) {
   const s = stockOf(stockByProduct(db.where('lots', (l) => l.product_id === p.id), today), p.id);
   const normal = firstOf('condition');
   const shopee = shopeeOf(p);
-  const names = Object.fromEntries(pickList(app.model().lines).map((x) => [x.key, `${x.product}${x.variant ? ` · ${x.variant}` : ''}`]));
+  // 對到的蝦皮商品：清單上有的照商品合成一個（一個蝦皮商品記了好幾個身分），清單上沒有的一個鍵一個
+  const mine = new Set(shopee);
+  const onList = pickList(app.model().lines).map((x) => ({ label: `${x.product}${x.variant ? ` · ${x.variant}` : ''}`, keys: x.keys.filter((k) => mine.has(k)) })).filter((x) => x.keys.length);
+  const covered = new Set(onList.flatMap((x) => x.keys));
+  const chips = [...onList, ...shopee.filter((k) => !covered.has(k)).map((k) => ({ label: keyLabel(k) || k.replace('｜', ' · '), keys: [k] }))];
   const dl = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
   page.innerHTML = `
     <p class="back-link"><a href="#products">${icon('chevron-left')}商品</a></p>
@@ -184,7 +188,7 @@ export function renderProduct(page, id) {
       </dl>
       <div class="settings-row">
         <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
-          <div class="filter-chips">${shopee.map((k) => `<span class="filter-chip">${esc(names[k] || keyLabel(k) || k.replace('｜', ' · '))} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-key="${esc(k)}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
+          <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join(','))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
       </div>
     </section>
@@ -377,7 +381,7 @@ function linkShopeeModal(id) {
   modal.querySelector('.sheet-list').onclick = (e) => {
     const b = e.target.closest('[data-key]');
     if (!b) return;
-    try { catalog.linkShopee(id, b.dataset.key); } catch (err) { toast(err.message, 'error'); return; }
+    try { catalog.linkShopee(id, items.find((x) => x.key === b.dataset.key).keys); } catch (err) { toast(err.message, 'error'); return; }
     closeModal();
     toast('已對到這個商品');
     app.render();
@@ -387,7 +391,7 @@ function linkShopeeModal(id) {
 function productFromShopee(key) {
   const x = pickList(app.model().lines).find((i) => i.key === key);
   if (!x) return;
-  productModal(null, { name: x.product, spec: x.variant, image: x.image, shopee: key });
+  productModal(null, { name: x.product, spec: x.variant, image: x.image, shopee: x.keys.join(',') });
 }
 
 // ---------------------------------------------------------------- AI 匯入
@@ -442,7 +446,7 @@ export const ACTIONS = {
   'edit-product': (el) => productModal(Number(el.dataset.id)),
   'product-from-shopee': (el) => productFromShopee(el.dataset.key),
   'link-shopee': (el) => linkShopeeModal(Number(el.dataset.id)),
-  'unlink-shopee': (el) => { catalog.unlinkShopee(Number(el.dataset.id), el.dataset.key); app.render(); },
+  'unlink-shopee': (el) => { catalog.unlinkShopee(Number(el.dataset.id), el.dataset.keys.split(',')); app.render(); },
   'add-lot': (el) => addLotModal(Number(el.dataset.id)),
   'lot-qty': (el) => lotQtyModal(Number(el.dataset.id)),
   'lot-move': (el) => lotMoveModal(Number(el.dataset.id)),

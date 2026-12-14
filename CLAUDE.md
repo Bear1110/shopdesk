@@ -58,7 +58,12 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 - 狀況、異動原因、商品狀態、地點、標籤都是可以自己加的清單（settings `list.<名稱>`，預設在 `inventory.LIST_DEFAULTS`，讀寫用 `lists.js` 的 listOf／firstOf／saveList）：不要把選項寫死在畫面裡。
 - 篩選（`FILTER_GROUPS`）：每組選一個、組跟組是「而且」；數字是「這組改選這個」會剩幾個。要加新的篩選就加一組。
   商品頁每次重畫先 `productRows` 算好每個商品的篩選值、搜尋字、名稱、壓的錢，篩選、計數、排序、搜尋都用這份，不要在比較函式裡重算。
-- 蝦皮商品鍵（`orders.itemKey`）記在商品的 `shopee`（逗號分隔）。揀貨單的儲位：對到的商品、正常狀況、最早到期那批的地點（`shopeeIndex`）。
+- 蝦皮商品記在商品的 `shopee`（逗號分隔），**一個蝦皮商品記好幾個身分**（`orders.itemKeys`：選項ID、貨號、名稱｜規格），比對時任何一個對上就算：
+  AI agent 寫的有選項ID、貼上的蝦皮匯出檔沒有，兩種都對得到。同步時 `catalog.learnKeys` 把已經對到的蝦皮商品其他身分補上去。對應／拿掉都是一組鍵（`linkShopee`／`unlinkShopee`）。
+- **包好了自動扣庫存**（`js/packing.js`）：從對到的商品狀況正常、沒過期、最早到期的批扣（`stock.ship`，記「出貨」），扣了哪幾批記在 settings `shipped.<訂單>`；
+  取消包好原樣加回去（`stock.unship`，扣光被刪的批重建，記「取消出貨」）。訂單出貨離開清單後 `history.afterRead` 清掉那筆紀錄。沒對到商品、庫存不夠的不扣成負的，提示裡說。
+  已知：包好之後買家取消、訂單從清單消失，會被當成出貨，庫存不會自己加回去（要手動調）。
+- 揀貨單的儲位：對到的商品、正常狀況、最早到期那批的地點（`shopeeIndex`）。
 - 匯入只剩 AI 匯入（`js/stock-import.js` 的 `IMPORT_PROMPT`／`planFromAI`，純函式有測試）；寫進資料庫走 `catalog.importPlan` → `stock.importLots`（整批只排一次「匯入」異動）。
   舊盤點表 CSV 的專用轉換用過一次就拿掉了（`HISTORY_TAB` 905 分頁留著）；整份搬家用設定頁的匯出／匯入 JSON。
   `catalog.monthly_out`（推估每月賣幾件）是當時匯入算的，算「快賣完」（`daysLeft`）。

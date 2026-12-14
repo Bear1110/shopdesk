@@ -1,0 +1,64 @@
+// 包好了／取消包好：勾選（marks）＋自動扣庫存（js/stock.js 的 ship，記「出貨」）。
+// 扣了哪幾批記在 settings shipped.<訂單編號>（會同步，換台裝置取消也加得回去），取消包好時原樣加回去；
+// 訂單出貨、離開清單後（js/history.js）一起清掉。還沒對到商品的蝦皮商品不扣，回報件數讓畫面提醒。
+
+import * as db from './db.js';
+import * as stock from './stock.js';
+import { packMark, pickMark, lineKey, itemKeys } from './orders.js';
+import { lotPlace } from './inventory.js';
+
+const shippedKey = (orderNo) => `shipped.${orderNo}`;
+
+/**
+ * 包好：lines 是這筆訂單在清單上的列；products 是 model().products（蝦皮商品鍵 → { productId }）；marks 現在的勾選。
+ * 回傳 { shipped: [{ product, n, places }], short: [{ product, n }], unmapped: 沒對到商品的件數 }
+ */
+export function pack(orderNo, lines, products, marks) {
+  const at = db.nowSQL();
+  db.insert('marks', { key: packMark(orderNo), at });
+  for (const l of lines) { // 包好了就是都揀好了
+    const k = pickMark(lineKey(l));
+    if (!marks.has(k)) db.insert('marks', { key: k, at });
+  }
+  const need = new Map(); // 商品 id → 件數
+  let unmapped = 0;
+  for (const l of lines) {
+    const id = itemKeys(l).map((k) => products[k]).find(Boolean)?.productId;
+    if (id) need.set(id, (need.get(id) ?? 0) + l.qty);
+    else unmapped += l.qty;
+  }
+  const record = [];
+  const shipped = [];
+  const short = [];
+  for (const [id, n] of need) {
+    const product = db.get('catalog', id);
+    if (!product) { unmapped += n; continue; }
+    const r = stock.ship(product, n, { note: `訂單 ${orderNo}` });
+    if (r.taken.length) {
+      record.push({ id, taken: r.taken });
+      shipped.push({ product, n: n - r.short, places: [...new Set(r.taken.map((t) => lotPlace(t.lot)))] });
+    }
+    if (r.short) short.push({ product, n: r.short });
+  }
+  if (record.length) db.setSetting(shippedKey(orderNo), JSON.stringify(record));
+  return { shipped, short, unmapped };
+}
+
+/** 取消包好：拿掉包好的勾（揀貨的勾留著），扣掉的庫存原樣加回去。回傳加回去幾件 */
+export function unpack(orderNo) {
+  db.removeWhere('marks', (r) => r.key === packMark(orderNo));
+  let record = [];
+  try { record = JSON.parse(db.getSetting(shippedKey(orderNo)) || '[]'); } catch { /* 壞掉的當沒扣過 */ }
+  let back = 0;
+  for (const { id, taken } of record) {
+    const product = db.get('catalog', id);
+    if (!product) continue; // 商品刪掉了：沒地方加回去
+    stock.unship(product, taken, { note: `訂單 ${orderNo} 取消包好` });
+    back += taken.reduce((n, t) => n + t.n, 0);
+  }
+  forget(orderNo);
+  return back;
+}
+
+/** 不用再記這筆訂單扣了什麼（出貨離開清單了） */
+export const forget = (orderNo) => db.removeWhere('settings', (r) => r.key === shippedKey(orderNo));

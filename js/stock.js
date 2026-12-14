@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as logs from './logs.js';
 import * as auth from './cloud/auth.js';
 import { STOCK_LOG_TAB } from './config.js';
-import { stockLogRow } from './inventory.js';
+import { stockLogRow, stockByProduct, stockOf, expiryStatus } from './inventory.js';
 import { localTime } from './orders.js';
 import { firstOf } from './lists.js';
 
@@ -94,6 +94,41 @@ export function importLots(items, { reason = '匯入', note = '' } = {}) {
   }
   logs.queue(STOCK_LOG_TAB, rows);
   return rows.length;
+}
+
+/**
+ * 出貨（包好了自動扣，js/packing.js）：從狀況正常（清單第一個）、還沒過期、最早到期的批開始扣 n 件，每批記一列「出貨」。
+ * 不夠的不扣成負的，回報差幾件。回傳 { taken: [{ lot: 扣之前的那批, n }], short }：taken 給取消時原樣加回去
+ */
+export function ship(product, n, { note = '' } = {}) {
+  const normal = firstOf('condition');
+  const today = db.today();
+  const lots = stockOf(stockByProduct(db.where('lots', (l) => l.product_id === product.id), today), product.id).lots
+    .filter((l) => l.qty > 0 && (l.condition || normal) === normal && expiryStatus(l.expiry, today) !== 'expired');
+  let left = qtyOf(n);
+  const taken = [];
+  for (const lot of lots) {
+    if (!left) break;
+    const k = Math.min(left, lot.qty);
+    taken.push({ lot: { ...lot }, n: k });
+    setQty(product, lot, lot.qty - k, { reason: '出貨', note });
+    left -= k;
+  }
+  return { taken, short: left };
+}
+
+/** 取消出貨：ship 扣的原樣加回去（那批扣光被刪掉了就照原樣再建一批），每批記一列「取消出貨」 */
+export function unship(product, taken, { note = '' } = {}) {
+  for (const { lot, n } of taken) {
+    const now = db.get('lots', lot.id);
+    if (now) {
+      db.update('lots', now.id, { qty: now.qty + n });
+      log(product, now, n, now.qty + n, '取消出貨', note);
+    } else {
+      const fresh = db.insert('lots', { ...pickLot(lot), product_id: product.id, qty: n, moved_at: lot.moved_at });
+      log(product, fresh, n, n, '取消出貨', note);
+    }
+  }
 }
 
 /** 刪掉商品：連同它的批（有庫存的話每批記一列「刪除商品」） */

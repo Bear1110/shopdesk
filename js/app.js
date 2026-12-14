@@ -8,12 +8,13 @@ import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK
 import * as batches from './batch.js';
 import { aliasSettings } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
-  pickMark, packMark, lineKey, shopLabel, batchSplit, batchStats, ordersToPick } from './orders.js';
+  pickMark, packMark, shopLabel, batchSplit, batchStats, ordersToPick } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc, thumb, filterChip, copyText, local } from './ui.js';
 import { watchForUpdate } from './update.js';
 import * as productsPage from './products-page.js';
-import { stockByProduct, shopeeIndex } from './inventory.js';
+import * as packing from './packing.js';
+import { stockByProduct, shopeeIndex, productLabel } from './inventory.js';
 import { firstOf } from './lists.js';
 import * as photos from './photos.js';
 import { installCard, install, onInstallChange } from './install.js';
@@ -316,7 +317,7 @@ function renderOrders() {
           <select id="order-scope" data-segmented aria-label="範圍"><option value="todo" ${state.orderScope === 'todo' ? 'selected' : ''}>還沒包</option><option value="all" ${state.orderScope === 'all' ? 'selected' : ''}>全部</option></select>
         </div>
       </div>
-      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">照出貨期限排。包好一筆就按「包好了」；點訂單編號、物流單號可以複製。</p>')}
+      ${staleNote(m) || (problem ? '' : '<p class="form-hint card-hint">照出貨期限排。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>')}
       ${problem || `${orderFilterChips(scoped)}
       <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
       <div id="order-list">${orderListHTML(filtered, m.lines.length > 0, m.multiShop)}</div>`}
@@ -330,19 +331,29 @@ function renderOrders() {
 }
 
 /** 包好了：順便把這筆訂單的商品都算揀好；取消包好不動揀貨的勾 */
+/** 包好了：順便把這筆訂單的商品都算揀好，自動扣庫存（js/packing.js），提示扣了什麼、可以復原。取消包好就加回去 */
 function togglePack(orderNo) {
   const m = model();
-  const key = packMark(orderNo);
-  if (m.marks.has(key)) {
-    db.removeWhere('marks', (r) => r.key === key);
+  if (m.marks.has(packMark(orderNo))) {
+    const back = packing.unpack(orderNo);
+    if (back) toast(`已取消包好，${back} 件加回庫存`, 'info');
   } else {
-    db.insert('marks', { key, at: db.nowSQL() });
-    for (const l of m.lines) {
-      const k = pickMark(lineKey(l));
-      if (l.order_no === orderNo && !m.marks.has(k)) db.insert('marks', { key: k, at: db.nowSQL() });
-    }
+    const r = packing.pack(orderNo, m.lines.filter((l) => l.order_no === orderNo), m.products, m.marks);
+    const warn = r.short.length || r.unmapped;
+    toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } }, timeout: warn ? 10000 : 6000 });
   }
   render();
+}
+
+/** 「已包好。扣庫存：Fairy 洗碗精 檸檬 −2（A倉）；庫存不夠：…；1 件還沒對應商品，沒扣」 */
+function packMessage(r) {
+  const name = (p) => productLabel(p);
+  const parts = [
+    r.shipped.length && `扣庫存：${r.shipped.map((s) => `${name(s.product)} −${s.n}（${s.places.join('、')}）`).join('、')}`,
+    r.short.length && `庫存不夠：${r.short.map((s) => `${name(s.product)} 差 ${s.n}`).join('、')}`,
+    r.unmapped && `${r.unmapped} 件還沒對到商品，沒扣（到「商品」對應）`,
+  ].filter(Boolean);
+  return `已包好。${parts.join('；') || '沒有要扣的庫存。'}`;
 }
 
 // ---------------------------------------------------------------- 清單來源（設定頁的第一張卡）

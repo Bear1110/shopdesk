@@ -9,6 +9,7 @@
 import * as db from './db.js';
 import { PACK_LOG_TAB } from './config.js';
 import { FIELDS, splitAliases, parseSheet, shippedOrders, localTime } from './orders.js';
+import { forget } from './packing.js';
 
 /** 使用者在「欄位對應」加的標題寫法：{ 欄位 key: [寫法] } */
 export const aliasSettings = () => Object.fromEntries(FIELDS.map((f) => [f.key, splitAliases(db.getSetting(`alias.${f.key}`))]));
@@ -29,6 +30,7 @@ export async function afterRead(values, append) {
   if (remove.length) { // 先寫進包貨紀錄（失敗就丟錯、不刪），成功了才刪勾選
     const keys = new Set(remove);
     db.removeWhere('marks', (r) => keys.has(r.key));
+    for (const r of log) forget(r.order_no); // 包好時扣了什麼：出貨了就不會再取消，不用記了
     changed = true;
   }
   return changed;

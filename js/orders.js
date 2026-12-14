@@ -131,10 +131,15 @@ export function normImage(v) {
  * 同一個商品（揀貨合併、記儲位用的鍵）：蝦皮的選項ID 最穩（每個規格一個、不會因為改名變掉）；
  * 沒有的話用貨號（選項貨號優先），都沒有就用「名稱＋規格」。之後自己的商品集合也用這個鍵對。
  */
-export function itemKey(line) {
-  if (line.option_id) return `opt:${line.option_id}`;
+export const itemKey = (line) => itemKeys(line)[0];
+
+/**
+ * 一列能認的所有身分：選項ID、貨號、名稱｜規格（照這個順序，第一個就是 itemKey）。
+ * 對應商品時全部記下來、比對時任何一個對上就算：AI agent 寫的有選項ID、自己貼的蝦皮匯出檔沒有，兩種都對得到
+ */
+export function itemKeys(line) {
   const sku = line.option_sku || line.sku;
-  return sku ? `sku:${sku}` : `${line.product}｜${line.variant}`;
+  return [line.option_id && `opt:${line.option_id}`, sku && `sku:${sku}`, `${line.product}｜${line.variant}`].filter(Boolean);
 }
 
 /** 商品鍵 → 給人看的「貨號／ID」：sku:X → X、opt:X → 選項 X、名稱＋規格的 → 空白 */
@@ -290,16 +295,18 @@ export const dueBy = (line, today) => urgency(line.ship_by, today) !== '';
 
 /**
  * 揀貨單：同一個商品合在一起，照儲位（再照名稱）排。對到同一個自己的商品的（例如兩個賣場各自的選項ID）也合成一列。
- * products：{ itemKey: { location, note, image, productId } }；marks：已經打勾的鍵（Set）。打勾用每列的 lineKeys
+ * products：{ 蝦皮商品鍵: { location, note, image, productId } }（一列的任何一個身分對上就算）；marks：已經打勾的鍵（Set）。打勾用每列的 lineKeys。
+ * 每列的 keys：這一列所有的身分（對應商品時全部記下來）
  */
 export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
-    const k = itemKey(l);
-    const pid = products[k]?.productId;
-    const gk = pid ? `prod:${pid}` : k;
-    const g = groups.get(gk) ?? { key: gk, itemKey: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
+    const keys = itemKeys(l);
+    const info = keys.map((x) => products[x]).find(Boolean);
+    const gk = info?.productId ? `prod:${info.productId}` : keys[0];
+    const g = groups.get(gk) ?? { key: gk, info, keys: new Set(), product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
+    for (const x of keys) g.keys.add(x);
     if (!g.product_id) g.product_id = l.product_id ?? '';
     g.qty += l.qty;
     g.orders.add(l.order_no);
@@ -308,13 +315,14 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     if (marks.has(pickMark(lineKey(l)))) g.pickedQty += l.qty;
     groups.set(gk, g);
   }
-  return [...groups.values()].map((g) => ({
+  return [...groups.values()].map(({ info, ...g }) => ({
     ...g,
+    keys: [...g.keys],
     orders: g.orders.size,
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
-    image: products[g.itemKey]?.image || g.image,
-    location: products[g.itemKey]?.location ?? '',
-    productNote: products[g.itemKey]?.note ?? '',
+    image: info?.image || g.image,
+    location: info?.location ?? '',
+    productNote: info?.note ?? '',
     picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),
   })).sort((a, b) => naturalCmp(a.location, b.location) || naturalCmp(a.product, b.product) || naturalCmp(a.variant, b.variant));
 }

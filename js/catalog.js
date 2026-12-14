@@ -5,6 +5,7 @@ import * as db from './db.js';
 import * as stock from './stock.js';
 import { shopeeOf, productLabel } from './inventory.js';
 import { sameKey } from './stock-import.js';
+import { itemKeys } from './orders.js';
 import { firstOf } from './lists.js';
 
 /** 這次新加的蝦皮鍵有沒有已經對到別的商品（id：自己，可以是 null）。有的話丟錯。原本就有的不檢查：舊資料重複了也還能改別的欄位 */
@@ -22,15 +23,42 @@ export function saveProduct(id, v) {
   return id ? db.update('catalog', id, v) : db.insert('catalog', v);
 }
 
-export function linkShopee(id, key) {
-  checkShopee(id, [key]);
+/** 對到蝦皮商品：keys 是那個蝦皮商品所有的身分（pickList 的 keys），全部記下來 */
+export function linkShopee(id, keys) {
+  checkShopee(id, keys);
   const p = db.get('catalog', id);
-  return db.update('catalog', id, { shopee: [...shopeeOf(p), key].join(',') });
+  return db.update('catalog', id, { shopee: [...new Set([...shopeeOf(p), ...keys])].join(',') });
 }
 
-export function unlinkShopee(id, key) {
+/** 拿掉對應：keys 一起拿掉 */
+export function unlinkShopee(id, keys) {
   const p = db.get('catalog', id);
-  return db.update('catalog', id, { shopee: shopeeOf(p).filter((k) => k !== key).join(',') });
+  const drop = new Set(keys);
+  return db.update('catalog', id, { shopee: shopeeOf(p).filter((k) => !drop.has(k)).join(',') });
+}
+
+/**
+ * 清單上的一列有任何一個身分已經對到商品，就把它其他的身分也記上去（同步時跑，js/cloud/sync.js）。
+ * 例如以前只記了選項ID：之後貼上的清單（沒有選項ID）靠名稱｜規格也對得到。對到兩個商品的不猜。回傳有沒有改
+ */
+export function learnKeys(lines) {
+  const owner = new Map();
+  for (const p of db.all('catalog')) for (const k of shopeeOf(p)) owner.set(k, p.id);
+  const add = new Map(); // 商品 id → 要加的鍵
+  for (const l of lines) {
+    const keys = itemKeys(l);
+    const ids = new Set(keys.map((k) => owner.get(k)).filter(Boolean));
+    if (ids.size !== 1) continue;
+    const [id] = ids;
+    for (const k of keys) {
+      if (owner.has(k)) continue;
+      owner.set(k, id);
+      if (!add.has(id)) add.set(id, []);
+      add.get(id).push(k);
+    }
+  }
+  for (const [id, keys] of add) db.update('catalog', id, { shopee: [...shopeeOf(db.get('catalog', id)), ...keys].join(',') });
+  return add.size > 0;
 }
 
 /**
