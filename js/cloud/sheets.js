@@ -219,7 +219,11 @@ export class Spreadsheet {
       if (start <= 2 || rows.filter((r) => r?.some((c) => String(c ?? '') !== '')).length >= n / 2) break;
       end = start - 1;
     }
-    return [header ?? [], ...rows];
+    if (!header) { // 分頁只有一列（標題）：迴圈沒讀，單獨讀標題
+      const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(this.tabRange(tab, '1:1'))}?${opts}`);
+      header = data.values?.[0] ?? [];
+    }
+    return [header, ...rows];
   }
 
   /** 換掉分頁的第一列（標題）：貼上的清單有分頁沒有的欄位時，加在最右邊 */

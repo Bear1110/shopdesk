@@ -41,3 +41,13 @@ test('包貨紀錄接在最下面；沒有東西就不打 API', async () => {
   await s.appendRows('T', PACK_LOG_TAB, [['A1', '2026-12-15 10:00', '2026-12-18 09:00']]);
   assert.match(calls[0].url, /'包貨紀錄':append\?valueInputOption=RAW&insertDataOption=INSERT_ROWS/);
 });
+
+test('訂單紀錄只有標題列：照樣讀到標題（不是「缺欄位」）', async () => {
+  const pages = [
+    { sheets: [{ properties: { sheetId: ARCHIVE_TAB.sheetId, gridProperties: { rowCount: 1 } } }] },
+    { values: [['撈取時間', '訂單編號', '商品名稱']] },
+  ];
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => pages.shift() });
+  const s = new Spreadsheet('ID', { [ARCHIVE_TAB.sheetId]: '訂單紀錄' });
+  assert.deepEqual(await s.readTail('T', ARCHIVE_TAB), [['撈取時間', '訂單編號', '商品名稱']]);
+});

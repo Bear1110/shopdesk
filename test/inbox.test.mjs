@@ -58,3 +58,15 @@ test('解開過的清單會留著；從別處清掉本機資料不會拿到舊�
   db._reset({});
   assert.equal(inbox.current(), null);
 });
+
+test('舊版貼上、還沒寫上去的清單：更新後照樣接在訂單紀錄下面（撈取時間＝當時貼上的時間）；沒變就不重寫', async () => {
+  db._reset({ inbox: [{ id: 1, json: JSON.stringify({ source: 'paste', readAt: '2026-12-14T06:00:00Z', values: [['撈取時間', '訂單編號', '商品名稱'], ['', 'OLD1', '杯子']] }) }] });
+  assert.equal(inbox.current().pending, 1);
+  const r = await sync(SHEET);
+  assert.equal(r.appended.length, 1);
+  assert.equal(r.appended[0][H.indexOf('訂單編號')], 'OLD1');
+  assert.match(r.appended[0][0], /^2026-12-14 \d\d:00$/);
+  const before = db.get('inbox', 1).json;
+  assert.equal((await sync(inbox.current().values)).changed, false);
+  assert.equal(db.get('inbox', 1).json, before);
+});

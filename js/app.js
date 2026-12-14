@@ -8,7 +8,7 @@ import { APP_ID, APP_NAME, CLIENT_ID, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB } 
 import * as batches from './batch.js';
 import { aliasSettings } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
-  pickMark, packMark, voidMark, shopLabel, batchSplit, batchStats, ordersToPick, allOrders, pickKeyOf } from './orders.js';
+  pickMark, packMark, voidMark, sentMark, shopLabel, batchSplit, batchStats, ordersToPick, allOrders, pickKeyOf } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc, thumb, filterChip, copyText, local } from './ui.js';
 import { watchForUpdate } from './update.js';
@@ -304,7 +304,7 @@ const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class=
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
 /** 訂單的按鈕：清單上的「包好了」；不在清單上、還沒確認的「已寄出／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
 const orderActions = (o) => [
-  o.link ? `<a class="btn btn-ghost btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '',
+  /^https:\/\//i.test(o.link ?? '') ? `<a class="btn btn-ghost btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '', // 試算表來的：只收 https
   o.state === 'open' ? packBtn(o) : '',
   o.state === 'gone' ? `<button type="button" class="btn btn-outline btn-sm" data-action="gone-cancel" data-order="${esc(o.order_no)}">取消了</button>
     <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}已寄出</button>` : '',
@@ -381,6 +381,8 @@ function renderOrders() {
       </div>
       ${staleNote(m) || (problem ? '' : `<p class="form-hint card-hint">「還沒包」是最新一次撈到、還沒按包好的；「全部」還有以前撈到過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。</p>`)}
       ${gone && state.orderScope !== 'gone' && !problem ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${gone} 筆訂單這次沒撈到，可能寄出了或取消了：切到「不在清單上」確認。</p>` : ''}
+      ${state.orderScope === 'gone' && gone ? `<div class="settings-row"><div><p class="form-hint">一筆一筆按「已寄出」（對到商品的會扣庫存）或「取消了」。剛開始用、這些是以前就出過的貨（庫存早就算過了），按右邊一次清掉、不扣庫存。</p></div>
+        <button type="button" class="btn btn-outline btn-sm" data-action="gone-all-sent">全部當作已寄出（不扣庫存）</button></div>` : ''}
       ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
       ${problem || `${orderFilterChips(scoped)}
       <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
@@ -416,6 +418,15 @@ function goneShipped(orderNo) {
   const lines = m.parsed?.past.find((p) => p.order_no === orderNo)?.lines ?? [];
   const r = packing.pack(orderNo, { ...m, lines });
   toast(db.count('catalog') ? packMessage(r, '已標成寄出') : '已標成寄出', 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } } });
+  render();
+}
+
+/** 不在清單上的訂單全部當作早就寄出了（不扣庫存）：剛開始用時，以前出過的貨一次清掉 */
+function goneAllSent() {
+  const keys = everyOrder(model()).filter((o) => o.state === 'gone').map((o) => sentMark(o.order_no));
+  for (const key of keys) db.insert('marks', { key, at: db.nowSQL() });
+  const drop = new Set(keys);
+  toast(`${keys.length} 筆標成已寄出（沒扣庫存）`, 'success', { action: { label: '復原', run: () => { db.removeWhere('marks', (r) => drop.has(r.key)); render(); } } });
   render();
 }
 
@@ -876,6 +887,7 @@ const ACTIONS = {
   'toggle-pack': (el) => togglePack(el.dataset.order),
   'gone-shipped': (el) => goneShipped(el.dataset.order),
   'gone-cancel': (el) => goneCancel(el.dataset.order),
+  'gone-all-sent': () => goneAllSent(),
   'show-gone': () => { state.orderScope = 'gone'; location.hash = '#orders'; render(); },
   'order-filter': (el) => { state.orderFilter = el.dataset.filter === state.orderFilter ? 'all' : el.dataset.filter; render(); }, // 再點一次取消
   'print-pick': () => printPick(),

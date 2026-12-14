@@ -329,3 +329,13 @@ test('出貨了的訂單：離開清單多久用最後一次撈到的時間算�
   assert.deepEqual(shippedOrders(marks, lines, '2026-12-15', 3, { X: '2026-12-14 21:00' }).remove, []); // 昨天還在清單上
   assert.deepEqual(shippedOrders(marks, lines, '2026-12-20', 3, { X: '2026-12-14 21:00' }).remove, [packMark('X')]);
 });
+
+test('「全部當作已寄出」：不在清單上的變成已寄出（sent 勾選，不是包好、不扣庫存）', async () => {
+  const { allOrders, sentMark } = await import('../js/orders.js');
+  const line = (order_no) => ({ order_no, product: '杯子', variant: '', qty: 1, ship_by: '' });
+  const parsed = { lines: [], past: [{ order_no: 'G', last: '2026-12-14 15:00', lines: [line('G')] }] };
+  const now = new Date('2026-12-14T22:00');
+  assert.equal(allOrders(parsed, { now })[0].state, 'gone');
+  const o = allOrders(parsed, { marks: new Set([sentMark('G')]), now })[0];
+  assert.deepEqual([o.state, o.packed], ['shipped', false]);
+});

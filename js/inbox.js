@@ -28,9 +28,21 @@ function read() {
   if (r.json !== cache.json) {
     let box = null;
     try { box = JSON.parse(r.json); } catch { /* 壞掉的就當沒有 */ }
+    if (box?.source === 'paste' && box.values) box = fromOldPaste(box);
     cache = { json: r.json, box };
   }
   return cache.box;
+}
+
+/**
+ * 舊版（「蝦皮待出貨」分頁整份換掉的做法）貼上、還沒寫上去的清單：換成要接在訂單紀錄下面的列（撈取時間＝當時貼上的時間）。
+ * 舊版貼上的已經是標準欄位（HEADER_ROW 的前面幾欄），順序一樣
+ */
+function fromOldPaste(box) {
+  const iFetched = FIELDS.findIndex((f) => f.key === 'fetched_at');
+  const at = nowLocal(new Date(box.readAt ?? Date.now()));
+  const pending = box.values.slice(1).map((r) => { const row = r.slice(0, FIELDS.length); row[iFetched] ||= at; return row; });
+  return { pending };
 }
 
 function write(box) {
@@ -111,6 +123,7 @@ export async function afterRead(sheetValues, append, writeHeader) {
     values = [header, ...values.slice(1), ...rows];
   }
   const h = hash(JSON.stringify(values));
-  write({ values, hash: h, readAt: new Date().toISOString(), pending: [] });
-  return { values, changed: pending.length > 0 || h !== box.hash };
+  const changed = pending.length > 0 || h !== box.hash;
+  if (changed) write({ values, hash: h, readAt: new Date().toISOString(), pending: [] }); // 沒變就不重寫（一千多列，每次同步都寫太浪費）
+  return { values, changed };
 }

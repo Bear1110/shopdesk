@@ -176,6 +176,8 @@ export const pickMark = (lk) => `pick:${lk}`;
 export const packMark = (orderNo) => `pack:${orderNo}`;
 /** 不在清單上的訂單，使用者確認「取消了」（不扣庫存） */
 export const voidMark = (orderNo) => `void:${orderNo}`;
+/** 不在清單上的訂單，使用者確認「早就寄出了」、不扣庫存（剛開始用、以前出的貨庫存早就算過了） */
+export const sentMark = (orderNo) => `sent:${orderNo}`;
 /** 這筆訂單在進行中的揀貨批次裡（js/batch.js） */
 export const batchMark = (orderNo) => `batch:${orderNo}`;
 
@@ -537,7 +539,7 @@ const ORDER_STATE_RANK = { open: 0, gone: 1, shipped: 2, cancelled: 2 };
 
 /**
  * 訂單總覽：清單上的（state 'open'）＋以前撈到過、現在不在的（past）。不在的：
- *   'cancelled' 按了「取消了」、'shipped' 包好了（或按了「已寄出」）或不見超過 GONE_HOURS、'gone' 其他（要使用者確認）。
+ *   'cancelled' 按了「取消了」、'shipped' 包好了（或按了「已寄出」、「全部當作已寄出」）或不見超過 GONE_HOURS、'gone' 其他（要使用者確認）。
  * 清單上的照 orderList 排在前面，再來要確認的、其他照最後一次撈到的時間新到舊
  */
 export function allOrders({ lines, past }, { marks = new Set(), today = '', now = new Date() } = {}) {
@@ -546,7 +548,8 @@ export function allOrders({ lines, past }, { marks = new Set(), today = '', now 
   const hours = (run) => (now - Date.parse(run.replace(' ', 'T'))) / 3600000;
   const gone = orderList(past.flatMap((p) => p.lines), { marks }).map((o) => {
     const last = lastOf.get(o.order_no);
-    const state = marks.has(voidMark(o.order_no)) ? 'cancelled' : o.packed ? 'shipped' : hours(last) <= GONE_HOURS ? 'gone' : 'shipped';
+    const state = marks.has(voidMark(o.order_no)) ? 'cancelled'
+      : o.packed || marks.has(sentMark(o.order_no)) || hours(last) > GONE_HOURS ? 'shipped' : 'gone';
     return { ...o, state, last, urgency: '' };
   }).sort((a, b) => ORDER_STATE_RANK[a.state] - ORDER_STATE_RANK[b.state] || b.last.localeCompare(a.last));
   return [...open, ...gone];
