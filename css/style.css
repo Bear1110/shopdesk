@@ -716,7 +716,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 
 .pick-list { display: flex; flex-direction: column; gap: 6px; }
 .pick-row {
-  display: grid; grid-template-columns: 28px 4.2rem 1fr auto; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 28px 4.2rem 56px 1fr auto; align-items: center; gap: 10px;
   width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: var(--text-primary); cursor: pointer;
   background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm);
 }
@@ -730,6 +730,11 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-qty b { font-size: 1.25rem; color: var(--text-heading); }
 .pick-qty small { color: var(--text-muted); font-size: 0.75rem; }
 .pick-row.done { opacity: 0.55; }
+.thumb { width: 56px; height: 56px; object-fit: cover; border-radius: var(--radius-sm); background: var(--bg-card); display: block; }
+.thumb-empty { border: 1px dashed var(--border-color); }
+.order-items li { align-items: center; }
+.order-items .thumb { width: 32px; height: 32px; flex: none; }
+.order-items li > span { flex: 1; }
 .pick-row.done .pick-check { background: var(--green); border-color: var(--green); color: #0f1724; }
 .pick-row.done .pick-main b { text-decoration: line-through; }
 
@@ -752,7 +757,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .prompt-text { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px; color: var(--text-primary); max-height: 320px; overflow: auto; }
 
 @media (max-width: 599px) {
-  .pick-row { grid-template-columns: 24px 3.2rem 1fr auto; gap: 8px; padding: 10px; }
+  .pick-row { grid-template-columns: 24px 2.8rem 48px 1fr auto; gap: 8px; padding: 10px; }
+  .pick-row .thumb { width: 48px; height: 48px; }
   .stats b { font-size: 1.25rem; }
 }
 

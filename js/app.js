@@ -110,11 +110,17 @@ function renderPick() {
   if (scope) scope.onchange = () => { state.pickScope = scope.value; render(); };
 }
 
+/** 商品小圖（Muse 寫的圖片網址）。沒有圖就放空格，讓每列對齊 */
+const thumb = (url) => (url
+  ? `<img class="thumb" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+  : '<span class="thumb thumb-empty"></span>');
+
 function pickRow(p) {
   const sub = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : '', p.productNote].filter(Boolean).join(' · ');
   return `<button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}">
     <span class="pick-check">${icon('tick')}</span>
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
+    ${thumb(p.image)}
     <span class="pick-main"><b>${esc(p.product)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}</span>
     <span class="pick-qty"><b>×${p.qty}</b><small>${p.orders} 單</small></span>
   </button>`;
@@ -157,7 +163,7 @@ function orderCards(m) {
       ${URGENCY_TAG[o.urgency] ?? ''}${o.packed ? '<span class="tag">包好了</span>' : ''}
     </div>
     <p class="text-muted">${[o.buyer, o.carrier, o.ship_by ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
-    <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}"><span>${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span><b>×${i.qty}</b></li>`).join('')}</ul>
+    <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}<span>${esc(i.product)}${i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span><b>×${i.qty}</b></li>`).join('')}</ul>
     ${o.note ? `<p class="order-note">備註：${esc(o.note)}</p>` : ''}
     <div class="order-actions"><button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button></div>
   </article>`).join('');

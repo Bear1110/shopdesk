@@ -1,10 +1,10 @@
 // 待出貨清單的規則（js/orders.js）。資料全部是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapHeaders, parseSheet, pickList, orderList, summary, staleMarks, parseDelimited, normDate, normQty, urgency,
+import { normImage, mapHeaders, parseSheet, pickList, orderList, summary, staleMarks, parseDelimited, normDate, normQty, urgency,
   itemKey, lineKey, pickMark, packMark, HEADER_ROW, musePrompt } from '../js/orders.js';
 
-const H = HEADER_ROW; // 撈取時間 訂單編號 買家 商品名稱 規格 數量 商品貨號 出貨期限 物流 買家備註
+const H = HEADER_ROW; // 撈取時間 訂單編號 … 買家備註 商品圖片
 const row = (o) => H.map((h) => o[h] ?? '');
 const T = '2026-12-15';
 
@@ -112,6 +112,15 @@ test('貼上：tab 分隔（從試算表複製）或 CSV（含雙引號）', () 
   assert.deepEqual(parseDelimited('訂單編號\t商品名稱\nA1\t杯子\n'), [['訂單編號', '商品名稱'], ['A1', '杯子']]);
   assert.deepEqual(parseDelimited('a,b\n"1,2","說""好"""\r\n3,4'), [['a', 'b'], ['1,2', '說"好"'], ['3', '4']]);
   assert.deepEqual(parseDelimited('  '), []);
+});
+
+test('圖片：只收網址（可以從 =IMAGE() 裡抓出來），不收大段 base64 以外的東西', () => {
+  assert.equal(normImage('https://example.com/a.jpg'), 'https://example.com/a.jpg');
+  assert.equal(normImage('=IMAGE("https://example.com/b.jpg")'), 'https://example.com/b.jpg');
+  assert.equal(normImage('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
+  assert.equal(normImage('沒有圖'), '');
+  const p = parseSheet([[...H], row({ 訂單編號: 'A1', 商品名稱: '杯子', 商品圖片: 'https://example.com/c.jpg' }), row({ 訂單編號: 'A2', 商品名稱: '杯子' })], { today: T });
+  assert.equal(pickList(p.lines)[0].image, 'https://example.com/c.jpg'); // 同一個商品有一列有圖就用
 });
 
 test('商品鍵、給 Muse 的指令', () => {

@@ -18,6 +18,7 @@ export const FIELDS = [
   { key: 'ship_by', label: '出貨期限', aliases: ['最晚出貨日', '最晚出貨日期', '出貨截止', '出貨截止日', 'shipby', 'deadline'] },
   { key: 'carrier', label: '物流', aliases: ['寄送方式', '物流方式', '運送方式', '物流公司', 'carrier', 'shipping'] },
   { key: 'note', label: '買家備註', aliases: ['備註', '訂單備註', 'note', 'remark'] },
+  { key: 'image', label: '商品圖片', aliases: ['圖片', '圖片網址', '商品圖', '商品圖片網址', 'image', 'imageurl', 'img', 'photo'] },
 ];
 
 export const HEADER_ROW = FIELDS.map((f) => f.label);
@@ -82,6 +83,16 @@ export function normQty(v) {
 
 const cell = (row, i) => (i === undefined ? '' : String(row[i] ?? '').trim());
 
+/**
+ * 圖片：只收網址（https://…），文字裡夾著網址也抓得出來（例如 =IMAGE("https://…")）。
+ * 試算表一格最多 5 萬字，圖片本身（base64）塞不下也拖慢同步，所以不收；小張的 data:image 例外。
+ */
+export function normImage(v) {
+  const s = String(v ?? '').trim();
+  if (/^data:image\/[a-z+]+;base64,/i.test(s)) return s;
+  return s.match(/https?:\/\/[^\s"')]+/i)?.[0] ?? '';
+}
+
 /** 同一個商品：有貨號用貨號，沒有就用「名稱＋規格」 */
 export function itemKey(line) {
   return line.sku ? `sku:${line.sku}` : `${line.product}｜${line.variant}`;
@@ -115,6 +126,7 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     for (const f of FIELDS) if (f.key !== 'fetched_at') line[f.key] = cell(r, cols[f.key]);
     line.qty = normQty(line.qty);
     line.ship_by = normDate(line.ship_by, today);
+    line.image = normImage(line.image);
     line.extra = {};
     headers.forEach((h, i) => { if (!known.has(i) && String(h ?? '').trim() && cell(r, i)) line.extra[String(h).trim()] = cell(r, i); });
     line.batch = line.fetched_at ? normDate(line.fetched_at, today).slice(0, 10) : '';
@@ -156,7 +168,8 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
     const k = itemKey(l);
-    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.sku, qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
+    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.sku, image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
+    if (!g.image) g.image = l.image;
     g.qty += l.qty;
     g.orders.add(l.order_no);
     g.lineKeys.push(lineKey(l));
@@ -260,6 +273,8 @@ export function musePrompt({ sheetUrl = '<試算表網址>', tab }) {
      出貨期限：最晚出貨日，格式 2026-12-16
      物流：寄送方式（例如 7-ELEVEN、蝦皮店到店、宅配）
      買家備註：買家留言，沒有就空白
+     商品圖片：這個商品（有選項的話用選項）的圖片網址，https:// 開頭那串（在圖片上按右鍵 →「複製圖片網址」）。
+              只要網址就好，不要貼圖片本身、不要用 =IMAGE()
 4. 如果今天沒有待出貨的訂單，還是要寫一列：只填「撈取時間」，其他空白（讓我知道你今天有撈過）。
 5. 完成後回報：撈到幾筆訂單、幾列商品。`;
 }
