@@ -55,3 +55,11 @@ test('尾巴的空格子不算內容不同', async () => {
   await sync([['a', 'b', ''], ['1', '', ''], []]);
   assert.equal((await sync([['a', 'b'], ['1']])).changed, false); // 試算表讀回來的樣子：同一份
 });
+
+test('解開過的清單會留著；從別處清掉本機資料不會拿到舊的', async () => {
+  db._reset({});
+  await sync(MUSE);
+  assert.equal(inbox.current(), inbox.current()); // 同一份，沒有再解一次
+  db._reset({});
+  assert.equal(inbox.current(), null);
+});

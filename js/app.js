@@ -31,9 +31,10 @@ function model() {
   const parsed = box ? parseSheet(box.values, { extra: aliasSettings(), today }) : null;
   const lines = parsed?.lines ?? [];
   const marks = new Set(db.all('marks').map((m) => m.key));
+  let open = null;
   return {
     box, parsed, today, lines, marks,
-    open: openLines(lines, marks), // 還沒包的：揀貨單只看這些
+    get open() { return (open ??= openLines(lines, marks)); }, // 還沒包的：揀貨單才用得到，用到才算
     products: Object.fromEntries(db.all('products').map((p) => [p.key, p])),
   };
 }

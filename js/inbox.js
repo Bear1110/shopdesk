@@ -18,21 +18,38 @@ function hash(s) {
   return String(h >>> 0);
 }
 /** 比內容用：試算表讀回來會去掉每列尾巴的空格子、最後的空列，寫上去前的版本也照這樣比 */
+const blank = (c) => String(c ?? '') === '';
 function trimmed(values) {
-  const rows = (values ?? []).map((r) => { const a = [...(r ?? [])]; while (a.length && String(a.at(-1) ?? '') === '') a.pop(); return a; });
+  const rows = (values ?? []).map((r) => { // 尾巴沒有空格子的列直接用，不複製
+    if (!r?.length || !blank(r.at(-1))) return r ?? [];
+    const a = [...r];
+    while (a.length && blank(a.at(-1))) a.pop();
+    return a;
+  });
   while (rows.length && !rows.at(-1).length) rows.pop();
   return rows;
 }
 const hashOf = (values) => hash(JSON.stringify(trimmed(values)));
 
+// 解開過的清單留著：存的文字沒變就不再 JSON.parse（畫面每次重畫、每次同步都會讀）。
+// 用存的文字本身當對照，清除本機資料、匯入之類從別處改到 db 也不會拿到舊的
+let cache = { json: null, box: null };
+
 function read() {
   const r = db.get('inbox', ID);
   if (!r) return null;
-  try { return JSON.parse(r.json); } catch { return null; }
+  if (r.json !== cache.json) {
+    let box = null;
+    try { box = JSON.parse(r.json); } catch { /* 壞掉的就當沒有 */ }
+    cache = { json: r.json, box };
+  }
+  return cache.box;
 }
 
 function write(box) {
-  db.upsert('inbox', { id: ID, json: JSON.stringify(box) });
+  const json = JSON.stringify(box);
+  db.upsert('inbox', { id: ID, json });
+  cache = { json, box };
 }
 
 /** 目前的清單：{ values: 二維陣列, source: 'sheet' | 'paste'（還沒寫進試算表）, readAt: ISO 時間 }，沒有就 null */
@@ -47,7 +64,9 @@ export function current() {
  */
 export function paste(values) {
   const box = read();
-  write({ values: toStandardRows(values, aliasSettings()), source: 'paste', sheetHash: box?.sheetHash ?? null, readAt: new Date().toISOString() });
+  const rows = toStandardRows(values, aliasSettings());
+  // pasteHash：寫上去之後分頁就是這份，同步時直接拿來比，不用再算一次
+  write({ values: rows, source: 'paste', sheetHash: box?.sheetHash ?? null, pasteHash: hashOf(rows), readAt: new Date().toISOString() });
 }
 
 /**
@@ -58,9 +77,10 @@ export async function afterRead(sheetValues, replace) {
   let values = sheetValues ?? [];
   const box = read();
   const pending = box?.source === 'paste';
-  const untouched = pending && (box.sheetHash === hashOf(values) || (box.sheetHash == null && !values.slice(1).some(hasData)));
+  const sheetHash = hashOf(values); // 分頁內容只算一次
+  const untouched = pending && (box.sheetHash === sheetHash || (box.sheetHash == null && !values.slice(1).some(hasData)));
   if (untouched) { await replace(box.values, values); values = box.values; }
-  const h = hashOf(values);
+  const h = untouched ? box.pasteHash ?? hashOf(values) : sheetHash;
   if (box?.sheetHash === h) {
     if (box.source === 'sheet') write({ ...box, readAt: new Date().toISOString() });
     return { values, changed: false, dropped: false };
