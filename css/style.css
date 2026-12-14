@@ -825,3 +825,8 @@ details.guide .pick-list { margin-top: 8px; }
 .batch-cta { display: flex; width: 100%; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 12px 0; padding: 14px 16px; font-size: 1.1rem; font-weight: 700; border-radius: var(--radius); }
 .batch-cta .i, .batch-cta svg { width: 20px; height: 20px; }
 .batch-cta small { font-size: 0.85rem; font-weight: 500; opacity: 0.9; }
+/* 揀貨中的「結束這批」：滑到哪裡都固定在畫面底部（手機在底部分頁列上面），滑到清單最下面時回到原位 */
+.batch-cta-sticky { position: sticky; bottom: 16px; z-index: 5; box-shadow: var(--shadow-lg); }
+@media (max-width: 599px) {
+  .batch-cta-sticky { bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom, 0px)); }
+}
