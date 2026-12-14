@@ -6,34 +6,34 @@
 ## 資料流
 
 ```
-Muse（每天 9:00，用使用者授權的 Google 連接器）
+AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用者授權的 Google 存取）
   └→ 寫進試算表的「蝦皮待出貨」分頁（sheetId 900，config.js 的 INBOX_TAB）
         └→ 網站同步時順便讀（js/cloud/sync.js → js/inbox.js；只有「貼上清單」時網站會整份寫它）
               └→ js/orders.js 整理成揀貨單／訂單／商品
 ```
 
 - 試算表是網站建立的（`SHEET_MODE: 'pick'`，共用的 only-for-me 用戶端，跟 collections 同一把）。
-  網站只有 `drive.file` 權限，**讀不到 Muse 自己建的試算表**，所以一定是網站先建、再把網址給 Muse。
+  網站只有 `drive.file` 權限，**讀不到 AI agent 自己建的試算表**，所以一定是網站先建、再把網址給 AI agent。
 - **資料不丟**（使用者要累積下來做統計、管理）：
-  - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：Muse 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大、瀏覽器放不下），之後做統計頁時才讀。同一筆訂單每天都會出現：第一次≈進單、最後一次≈出貨。
+  - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：AI agent 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大、瀏覽器放不下），之後做統計頁時才讀。同一筆訂單每天都會出現：第一次≈進單、最後一次≈出貨。
   - 「包貨紀錄」分頁（`PACK_LOG_TAB`，sheetId 902）：訂單出貨（不在清單上、最後打勾超過 3 天）後，網站把「包好了」的時間轉成台灣時間接在最下面，再刪掉那筆訂單的所有勾選（`history.afterRead` ＋ `orders.shippedOrders`）。`marks` 只留清單上的訂單：它每次同步整份上下傳、也存在瀏覽器（約 5MB 上限），不能拿來當永久紀錄。兩台裝置同時處理可能寫兩次，統計時用訂單編號去重。
   - `products` 是商品集合：試算表清單上出現過的商品自動記一筆（`newProducts`，只新增不覆蓋）。畫面不提供刪除。
   - 上面兩件事都在同步裡、讀完「待出貨」之後、拿待同步修改之前做（`js/cloud/sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
   - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`orders.localTime`）；其他日期都是台灣時間。
 - `EXTRA_TABS`（待出貨、訂單紀錄、包貨紀錄）不在 `SCHEMA` 裡：只會被接在最下面或整份讀，不走 SCHEMA 的同步（待出貨只在「貼上清單」時被網站整份換掉）。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
-- `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機，下次同步整份寫進「待出貨」分頁（`inbox.toPush` → `sheets.replaceTab`），之後跟 Muse 寫的走同一條路；分頁在那之間被 Muse 改過的話，以分頁為準。
+- `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機，下次同步整份寫進「待出貨」分頁（`inbox.afterRead` → `sheets.replaceTab`），之後跟 AI agent 寫的走同一條路；分頁在那之間被 AI agent 改過的話，以分頁為準。
 
 ## 規則（js/orders.js，改了一定補 test/orders.test.mjs）
 
 - 欄位依標題名稱對應（`FIELDS` 的 label＋aliases，忽略大小寫、全半形、空白標點）；使用者可在設定頁加寫法（settings `alias.<欄位>`）。
   認不得的欄位留在 `line.extra`，**不要丟**：之後的功能（例如金額、地址）可以直接用。
-- 有「撈取時間」欄就只看最新那一天（Muse 可以清掉重寫，也可以往下加）；同一筆訂單同一個商品重複只算一次。
+- 有「撈取時間」欄就只看最新那一天（AI agent 可以清掉重寫，也可以往下加）；同一筆訂單同一個商品重複只算一次。
 - 商品圖片只收網址（`normImage`，=IMAGE() 裡的也抓得出來）：一格最多 5 萬字，base64 圖片塞不下也拖慢同步。CSP 的 img-src 開了 https:。
-- 欄位照 Muse 實際給的排（2026-12-14 樣本，`REALDATA/` 有一份，不進 git）。
+- 欄位照 AI agent 實際給的排（2026-12-14 樣本，`REALDATA/` 有一份，不進 git）。
 - 同一個商品：`opt:<選項ID>` 優先，再來 `sku:<選項貨號或商品貨號>`，都沒有用 `名稱｜規格`（`itemKey`）。`products` 表用這個當 key 記儲位；之後的商品集合也對這個鍵。
 - 讀分頁用 UNFORMATTED_VALUE＋日期 FORMATTED_STRING：12 位數的 ID 不會被顯示格式弄壞；代價是只靠顯示格式補出來的前導 0（貨號 00123）會不見（選項ID 優先，影響小）。
 - 2026-12-14 商品鍵從 `sku:`／`名稱｜規格` 改成 `opt:<選項ID>` 優先：當時還沒人有資料，沒做轉換。之後再改鍵要把 products、marks 一起轉。
-- Muse 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
+- AI agent 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
 - 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。
 
 ## 名稱、顏色

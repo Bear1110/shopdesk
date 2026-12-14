@@ -1,15 +1,15 @@
-// 待出貨清單的規則：把試算表分頁（Muse 每天寫進來的）讀成「一列一個商品」，再整理成揀貨單、訂單清單。
+// 待出貨清單的規則：把試算表分頁（AI agent 每天寫進來的）讀成「一列一個商品」，再整理成揀貨單、訂單清單。
 // 純函式、不碰畫面，測試在 test/orders.test.mjs。
 //
 // 彈性的地方：
 // - 欄位依「標題名稱」對應，不看順序；每個欄位認得好幾種寫法（ALIASES），使用者也可以在設定頁加自己的寫法。
 // - 認不得的欄位不會丟掉，留在 line.extra（之後要做新功能時拿得到）。
-// - Muse 可以每天「清掉重寫」，也可以「一直往下加」：有「撈取時間」欄的話只看最新那一天的。
+// - AI agent 可以每天「清掉重寫」，也可以「一直往下加」：有「撈取時間」欄的話只看最新那一天的。
 
 /**
- * 認得的欄位，順序就是分頁第一列的標題（照 Muse 實際給的欄位排，2026-12-14 的樣本）。
+ * 認得的欄位，順序就是分頁第一列的標題（照 AI agent 實際給的欄位排，2026-12-14 的樣本）。
  * label：標題；aliases：其他認得的寫法（比對時忽略大小寫、全半形、空白、標點）。
- * 單價、小計、付款方式、買家實付這些目前只顯示或保留，沒有計算規則：放在這裡是為了建表時有標題、Muse 照著寫。
+ * 單價、小計、付款方式、買家實付這些目前只顯示或保留，沒有計算規則：放在這裡是為了建表時有標題、AI agent 照著寫。
  * order: true 是「整筆訂單共用」的欄位（每列都一樣），訂單卡取第一個有值的。
  */
 export const FIELDS = [
@@ -79,7 +79,7 @@ export const hasData = (row) => !!row?.some((c) => String(c ?? '').trim());
 
 /**
  * 貼上的表格 → 標準欄位（HEADER_ROW 的順序，認不得的欄位接在右邊）。寫進「待出貨」分頁前用：
- * 分頁第一列是 Muse 照著寫的標題，不能被貼上的匯出檔換掉。extra：使用者加的標題寫法
+ * 分頁第一列是 AI agent 照著寫的標題，不能被貼上的匯出檔換掉。extra：使用者加的標題寫法
  */
 export function toStandardRows(values, extra = {}) {
   const [headers = [], ...body] = values ?? [];
@@ -156,7 +156,7 @@ export const packMark = (orderNo) => `pack:${orderNo}`;
  * 回傳 { lines, fetchedAt, batches, rows, unknown, missing }：
  *   lines     最新一批的商品（同一筆訂單同一個商品重複寫兩次只算一次，後面的蓋前面的）
  *   fetchedAt 最新一批的撈取時間（原樣，沒有這欄就是 ''）
- *   batches   分頁裡有幾批（不同天）；Muse 用「往下加」的寫法時會大於 1
+ *   batches   分頁裡有幾批（不同天）；AI agent 用「往下加」的寫法時會大於 1
  *   rows      有資料的列數（不含標題）
  */
 export function parseSheet(values, { extra = {}, today = '' } = {}) {
@@ -243,7 +243,7 @@ export function orderList(lines, { marks = new Set(), today = '' } = {}) {
     const o = groups.get(l.order_no) ?? { order_no: l.order_no, ship_by: l.ship_by, items: [], units: 0 };
     o.items.push({ ...l, picked: marks.has(pickMark(lineKey(l))) });
     o.units += l.qty;
-    for (const k of ORDER_LEVEL) if (!o[k] && l[k]) o[k] = l[k]; // 訂單層的欄位：Muse 每列都重複填，但只要有一列有就用
+    for (const k of ORDER_LEVEL) if (!o[k] && l[k]) o[k] = l[k]; // 訂單層的欄位：AI agent 每列都重複填，但只要有一列有就用
     if (isDate(l.ship_by) && (!isDate(o.ship_by) || l.ship_by < o.ship_by)) o.ship_by = l.ship_by;
     groups.set(l.order_no, o);
   }
@@ -320,7 +320,7 @@ export function parseMark(key) {
 }
 
 /**
- * 出貨了的訂單：不在清單上、而且最後一次打勾超過 graceDays 天（Muse 偶爾漏撈一筆時不會誤判）。
+ * 出貨了的訂單：不在清單上、而且最後一次打勾超過 graceDays 天（AI agent 偶爾漏撈一筆時不會誤判）。
  * 回傳 { log: [{ order_no, at }] 有「包好了」的（要寫進包貨紀錄）, remove: [這些訂單的所有勾選鍵] }。
  * 清單是空的時候什麼都不做（可能只是還沒讀到）。
  */
@@ -354,7 +354,7 @@ export function localTime(utc, offsetMinutes = 480) {
 
 /**
  * 商品集合：清單上出現、但 products 表還沒有的商品 → 要新增的列。用揀貨單的分組（同一個商品合一列，圖片取第一張有的）。
- * 只新增不覆蓋：使用者改過的名稱、儲位、圖片不會被 Muse 的資料蓋掉。products：{ key: 列 }
+ * 只新增不覆蓋：使用者改過的名稱、儲位、圖片不會被 AI agent 的資料蓋掉。products：{ key: 列 }
  */
 export function newProducts(lines, products, today) {
   return pickList(lines).filter((p) => !products[p.key])
@@ -386,8 +386,8 @@ export function parseDelimited(text) {
   return rows.map((r) => r.map((c) => c.trim()));
 }
 
-/** 給 Muse 的指令（使用者複製貼到 Muse 的排程任務裡）。只有格式說明，不含任何資料。 */
-export function musePrompt({ sheetUrl = '<試算表網址>', tab, archiveTab }) {
+/** 給 AI agent 的指令（使用者複製貼到 AI agent 的排程任務裡）。只有格式說明，不含任何資料。 */
+export function agentPrompt({ sheetUrl = '<試算表網址>', tab, archiveTab }) {
   return `每天早上 9:00 幫我做這件事：
 
 1. 撈出蝦皮賣家中心「待出貨」的所有訂單（每一頁都要看完）。

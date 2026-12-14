@@ -1,4 +1,4 @@
-// 賣場小幫手：Muse 每天把蝦皮的待出貨清單寫進試算表的「待出貨」分頁，這裡讀出來整理成揀貨單、訂單、商品儲位。
+// 賣場小幫手：AI agent 每天把蝦皮的待出貨清單寫進試算表的「待出貨」分頁，這裡讀出來整理成揀貨單、訂單、商品儲位。
 // 規則在 js/orders.js（有測試），原始資料在 js/inbox.js；這個檔案只負責畫面。UI 規則見 docs/ui-guidelines.md。
 
 import * as db from './db.js';
@@ -6,7 +6,7 @@ import * as sync from './cloud/sync.js';
 import * as inbox from './inbox.js';
 import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB } from './config.js';
 import { aliasSettings } from './history.js';
-import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, keyLabel, summary, dueBy, splitAliases, parseDelimited, musePrompt,
+import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, keyLabel, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
   pickMark, packMark, itemKey, lineKey, normDate, openLines } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc } from './ui.js';
@@ -48,11 +48,11 @@ function sourceMeta(m) {
   return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
-/** 清單不是今天撈的：提醒（Muse 可能沒跑） */
+/** 清單不是今天撈的：提醒（AI agent 可能沒跑） */
 function staleNote(m) {
   const day = normDate(m.parsed?.fetchedAt ?? '', m.today).slice(0, 10);
   if (!day || day === m.today || m.box?.source === 'paste') return '';
-  return `<p class="form-hint card-hint"><span class="tag tag-warn">不是今天的</span> 這份清單是 ${esc(day)} 撈的，今天的還沒進來。Muse 跑完後按「重新讀取」。</p>`;
+  return `<p class="form-hint card-hint"><span class="tag tag-warn">不是今天的</span> 這份清單是 ${esc(day)} 撈的，今天的還沒進來。AI agent 跑完後按「重新讀取」。</p>`;
 }
 
 /** 沒有清單、欄位對不上時的說明。沒問題回傳 '' */
@@ -60,9 +60,9 @@ function sourceProblem(m) {
   if (!m.box) {
     const signedIn = !!sync.auth.getEmail();
     return `<div class="empty-state">還沒有待出貨清單。<br>${signedIn
-      ? `Muse 把資料寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁後，按「重新讀取」。`
-      : '用 Google 登入後，網站會建立一份試算表給 Muse 寫；也可以先貼上清單試試看。'}
-      <div class="settings-actions empty-actions"><a class="btn btn-outline btn-sm" href="#settings">設定 Muse</a>
+      ? `AI agent 把資料寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁後，按「重新讀取」。`
+      : '用 Google 登入後，網站會建立一份試算表給 AI agent 寫；也可以先貼上清單試試看。'}
+      <div class="settings-actions empty-actions"><a class="btn btn-outline btn-sm" href="#settings">設定 AI agent</a>
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button></div></div>`;
   }
   if (m.parsed.missing.length) {
@@ -119,7 +119,7 @@ function renderPick() {
   if (scope) scope.onchange = () => { state.pickScope = scope.value; render(); };
 }
 
-/** 商品小圖（Muse 寫的圖片網址）。沒有圖就放空格，讓每列對齊；title 是空框滑過時的說明 */
+/** 商品小圖（AI agent 寫的圖片網址）。沒有圖就放空格，讓每列對齊；title 是空框滑過時的說明 */
 const thumb = (url, title = '') => (url
   ? `<img class="thumb" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
   : `<span class="thumb thumb-empty"${title ? ` title="${esc(title)}"` : ''}></span>`);
@@ -329,7 +329,7 @@ function productModal(key) {
 
 // ---------------------------------------------------------------- 清單來源（設定頁的第一張卡）
 
-const prompt = () => musePrompt({
+const prompt = () => agentPrompt({
   sheetUrl: sync.sheetURL() ?? undefined,
   tab: sync.tabTitle(INBOX_TAB),
   archiveTab: sync.tabTitle(ARCHIVE_TAB),
@@ -347,26 +347,26 @@ function sourceCard() {
   const headers = m.box?.values?.[0] ?? [];
   const mapped = headers.length ? mapHeaders(headers, aliasSettings()) : null;
   return `<section class="card">
-    <div class="card-header"><h3>${icon('inbox')}蝦皮待出貨清單${info('Muse 每天把蝦皮的待出貨訂單寫進試算表的一個分頁，網站同步時順便讀進來。網站只有在你「貼上清單」時會改那個分頁。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
-    <p class="form-hint card-hint">每天 9 點 Muse 撈蝦皮待出貨 → 寫進試算表的分頁 → 這裡整理成揀貨單和訂單。</p>
+    <div class="card-header"><h3>${icon('inbox')}蝦皮待出貨清單${info('AI agent 每天把蝦皮的待出貨訂單寫進試算表的一個分頁，網站同步時順便讀進來。網站只有在你「貼上清單」時會改那個分頁。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
+    <p class="form-hint card-hint">每天 9 點 AI agent 撈蝦皮待出貨 → 寫進試算表的分頁 → 這裡整理成揀貨單和訂單。</p>
     ${tab ? [
-      tabRow(INBOX_TAB, '待出貨', 'Muse 每天清掉重寫。Muse 要能編輯這份試算表：在 Muse 授權 Google 連接器時，用跟這裡同一個 Google 帳號。'),
-      tabRow(ARCHIVE_TAB, '訂單紀錄', 'Muse 每天把同一批接在最下面、不會清掉：出貨後的訂單都留在這裡，之後做統計用。'),
+      tabRow(INBOX_TAB, '待出貨', 'AI agent 每天清掉重寫。AI agent 要能編輯這份試算表：幫它接 Google 試算表時用跟這裡同一個帳號，或把這份試算表共用（編輯權限）給它用的帳號。'),
+      tabRow(ARCHIVE_TAB, '訂單紀錄', 'AI agent 每天把同一批接在最下面、不會清掉：出貨後的訂單都留在這裡，之後做統計用。'),
       tabRow(PACK_LOG_TAB, '包貨紀錄', '訂單出貨後，網站把它「包好了」的時間接在這裡（台灣時間）。'),
-    ].join('') : `<div class="settings-row"><div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 Muse 寫的「' + esc(INBOX_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div></div>`}
+    ].join('') : `<div class="settings-row"><div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 AI agent 寫的「' + esc(INBOX_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div></div>`}
     <div class="settings-row">
-      <div><b>給 Muse 的指令</b><p class="form-hint">複製後貼到 Muse 的排程任務（每天 9:00）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
+      <div><b>給 AI agent 的指令</b><p class="form-hint">複製後貼到 AI agent 的排程任務（每天 9:00）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="copy-prompt">${icon('copy')}複製指令</button>
     </div>
     ${guide('看指令內容', `<pre class="prompt-text">${esc(prompt())}</pre>`)}
     <div class="settings-row">
       <div><b>欄位對應</b><p class="form-hint">${mapped
         ? `認得 ${Object.keys(mapped.cols).length} 欄${mapped.missing.length ? `，<span class="negative">缺少 ${esc(mapped.missing.join('、'))}</span>` : ''}。${mapped.unknown.length ? `沒用到的欄位：${esc(mapped.unknown.join('、'))}（資料會保留）。` : ''}`
-        : '欄位依第一列的標題認，順序不重要。Muse 寫的標題不一樣時在這裡加上寫法。'}</p></div>
+        : '欄位依第一列的標題認，順序不重要。AI agent 寫的標題不一樣時在這裡加上寫法。'}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="edit-mapping">調整</button>
     </div>
     <div class="settings-row">
-      <div><b>貼上清單</b><p class="form-hint">Muse 那天沒跑時：從蝦皮匯出檔、試算表或 Excel 複製（含標題列）貼上，同步時會寫進「待出貨」分頁。</p></div>
+      <div><b>貼上清單</b><p class="form-hint">AI agent 那天沒跑時：從蝦皮匯出檔、試算表或 Excel 複製（含標題列）貼上，同步時會寫進「待出貨」分頁。</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上…</button>
     </div>
   </section>`;
@@ -396,7 +396,7 @@ function pasteModal() {
   openModal(`<div class="modal modal-wide">
     ${modalHeader('貼上清單')}
     <p class="form-hint modal-subtitle">從試算表或 Excel 選取整個表格（含第一列標題）複製，貼在下面。CSV 也可以。</p>
-    <p class="form-hint">先存在這台電腦，下次同步時寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁（<b>蓋掉</b>裡面的內容，跟 Muse 每天做的一樣），之後其他裝置也看得到。在那之前 Muse 如果寫了新的，就以 Muse 的為準。</p>
+    <p class="form-hint">先存在這台電腦，下次同步時寫進試算表的「${esc(sync.tabTitle(INBOX_TAB))}」分頁（<b>蓋掉</b>裡面的內容，跟 AI agent 每天做的一樣），之後其他裝置也看得到。在那之前 AI agent 如果寫了新的，就以 AI agent 的為準。</p>
     <textarea id="paste-text" class="mono" rows="9" placeholder="${esc(FIELDS.map((f) => f.label).join('\t'))}"></textarea>
     <p class="form-hint" id="paste-preview"></p>
     <p class="form-error"></p>
@@ -765,7 +765,7 @@ const ACTIONS = {
   'edit-product': (el) => productModal(el.dataset.key),
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
-  'copy-prompt': () => copy(prompt(), '已複製給 Muse 的指令'),
+  'copy-prompt': () => copy(prompt(), '已複製給 AI agent 的指令'),
   copy: (el) => copy(el.dataset.text, `已複製 ${el.dataset.text}`),
   export: () => downloadFile(`${APP_ID}-backup-${db.today()}.json`, JSON.stringify(db.exportAll(), null, 1)),
   'clear-local': () => clearLocal(),

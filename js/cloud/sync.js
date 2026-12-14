@@ -180,12 +180,12 @@ async function syncOnce() {
   let taken = null;
   try {
     const s = await ensureSheet(token);
-    // 先讀「待出貨」：有還沒寫上去的貼上清單、而且分頁沒被 Muse 改過，就整份寫上去（見 js/inbox.js）。
+    // 先讀「待出貨」：有還沒寫上去的貼上清單、而且分頁沒被 AI agent 改過，就整份寫上去（見 js/inbox.js）。
     // 再整理商品集合、包貨紀錄（js/history.js）：這些本機修改要在拿待同步的修改之前做，才會跟這一輪一起寫回去
     const inboxRead = await inbox.afterRead(await s.readInbox(token), (pasted, old) => s.replaceTab(token, INBOX_TAB, pasted, old));
     const { values } = inboxRead;
     let localChanged = inboxRead.changed;
-    if (inboxRead.dropped) state.notice = '試算表已經有比較新的清單（Muse 寫的），你貼的那份沒有寫上去。';
+    if (inboxRead.dropped) state.notice = '試算表已經有比較新的清單（AI agent 寫的），你貼的那份沒有寫上去。';
     localChanged = (await history.afterRead(values, (tab, rows) => s.appendRows(token, tab, rows))) || localChanged;
     taken = db.takePending();
     const remote = await s.readAll(token);

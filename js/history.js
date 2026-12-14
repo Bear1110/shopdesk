@@ -22,7 +22,7 @@ export async function afterRead(values, append) {
   if (!values) return false;
   const today = db.today();
   const { lines } = parseSheet(values, { extra: aliasSettings(), today });
-  if (!lines.length) return false; // 空的（Muse 還沒寫、或那天沒訂單）：不拿來判斷誰出貨了
+  if (!lines.length) return false; // 空的（AI agent 還沒寫、或那天沒訂單）：不拿來判斷誰出貨了
   let changed = false;
 
   const products = Object.fromEntries(db.all('products').map((p) => [p.key, p]));

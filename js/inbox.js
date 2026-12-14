@@ -1,9 +1,9 @@
 // 待出貨清單：試算表「待出貨」分頁的內容，在這台電腦存一份（db 的 inbox 表，不同步）。
 //
-// 分頁平常是 Muse 每天清掉重寫的；同步時讀（js/cloud/sync.js 呼叫 afterRead）。
-// 使用者貼上的清單（source 'paste'）：先存在這台電腦，下次同步時整份寫進那個分頁，之後就跟 Muse 寫的一樣
+// 分頁平常是 AI agent 每天清掉重寫的；同步時讀（js/cloud/sync.js 呼叫 afterRead）。
+// 使用者貼上的清單（source 'paste'）：先存在這台電腦，下次同步時整份寫進那個分頁，之後就跟 AI agent 寫的一樣
 // （其他裝置看得到、記商品集合、包貨紀錄）。但只在分頁從貼上之後都沒變過時才寫：
-// 那之間 Muse 寫了新的，就以分頁為準，貼上的作廢（不蓋掉 Muse 的），afterRead 回報 dropped 讓畫面告訴使用者。
+// 那之間 AI agent 寫了新的，就以分頁為準，貼上的作廢（不蓋掉 AI agent 的），afterRead 回報 dropped 讓畫面告訴使用者。
 
 import * as db from './db.js';
 import { hasData, toStandardRows } from './orders.js';
@@ -59,8 +59,8 @@ export function current() {
 }
 
 /**
- * 使用者貼上的清單（第一列是標題）：換成標準欄位（寫進分頁時不會換掉 Muse 照著寫的第一列），先存這台電腦，等同步寫上去。
- * sheetHash 記著貼上當時分頁的樣子，用來判斷那之後 Muse 有沒有寫新的。
+ * 使用者貼上的清單（第一列是標題）：換成標準欄位（寫進分頁時不會換掉 AI agent 照著寫的第一列），先存這台電腦，等同步寫上去。
+ * sheetHash 記著貼上當時分頁的樣子，用來判斷那之後 AI agent 有沒有寫新的。
  */
 export function paste(values) {
   const box = read();
@@ -71,7 +71,7 @@ export function paste(values) {
 
 /**
  * 同步讀到分頁內容之後呼叫。有貼上的清單、而且分頁從貼上之後沒變過（或一直是空的）→ 先 replace(貼上的, 分頁現在的) 寫上去。
- * 回傳 { values: 分頁現在的內容, changed: 畫面要重畫, dropped: 貼上的被 Muse 的新內容取代了 }。sheetValues 是 null 表示分頁不見了。
+ * 回傳 { values: 分頁現在的內容, changed: 畫面要重畫, dropped: 貼上的被 AI agent 的新內容取代了 }。sheetValues 是 null 表示分頁不見了。
  */
 export async function afterRead(sheetValues, replace) {
   let values = sheetValues ?? [];
