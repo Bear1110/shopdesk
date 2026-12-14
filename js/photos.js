@@ -5,6 +5,11 @@ import * as db from './db.js';
 
 export const MAX_PER_PRODUCT = 10;
 export const MAX_CHARS = 38000;
+// 全部照片加起來的上限：所有同步的資料一起存在瀏覽器（約 5MB），照片塞滿的話其他資料（打勾、庫存）會存不進去
+export const MAX_TOTAL_CHARS = 1_500_000;
+
+/** 全部照片用了多少（字數）：{ used, max } */
+export const usage = () => ({ used: db.all('photos').reduce((n, p) => n + String(p.data).length, 0), max: MAX_TOTAL_CHARS });
 
 /** 商品id → [照片列]（照加的順序） */
 export function byProduct() {
@@ -38,5 +43,6 @@ export async function compress(file) {
 /** 加照片（已經壓縮好的 data URL）。超過張數丟錯 */
 export function add(productId, data) {
   if (db.where('photos', (p) => p.product_id === productId).length >= MAX_PER_PRODUCT) throw new Error(`一個商品最多 ${MAX_PER_PRODUCT} 張照片`);
+  if (usage().used + data.length > MAX_TOTAL_CHARS) throw new Error('照片的空間滿了（全部商品加起來約 50 張）：先刪掉一些用不到的照片');
   return db.insert('photos', { product_id: productId, data });
 }

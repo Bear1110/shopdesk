@@ -139,3 +139,14 @@ test('壓的錢：這批進價 → 商品預設成本 → 售價估', async () =
   assert.deepEqual(stockValue({ price_mall: 120 }, { lots: [{ qty: 1, cost: 0 }] }), { value: 120, estimated: 120 });
   assert.deepEqual(stockValue({}, { lots: [{ qty: 5, cost: 0 }] }), { value: 0, estimated: 0 });
 });
+
+test('照片：一個商品最多 10 張、全部有總量上限', async () => {
+  const photos = await import('../js/photos.js');
+  db._reset({});
+  const big = 'x'.repeat(30000);
+  for (let i = 0; i < 10; i++) photos.add(1, big);
+  assert.throws(() => photos.add(1, big), /最多 10 張/);
+  for (let i = 0; i < 40; i++) photos.add(100 + i, big);
+  assert.throws(() => photos.add(999, big), /空間滿了/);
+  assert.ok(photos.usage().used <= photos.MAX_TOTAL_CHARS);
+});

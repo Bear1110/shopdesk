@@ -56,10 +56,10 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 - 匯入只剩 AI 匯入（`js/stock-import.js` 的 `IMPORT_PROMPT`／`planFromAI`，純函式有測試）；寫進資料庫走 `stock.importLots`（整批只排一次「匯入」異動）。
   舊盤點表 CSV 的專用轉換用過一次就拿掉了（`HISTORY_TAB` 905 分頁留著）；整份搬家用設定頁的匯出／匯入 JSON。
   `catalog.monthly_out`（推估每月賣幾件）是當時匯入算的，算「快賣完」（`daysLeft`）。
-- 商品照片（`js/photos.js`）：`photos` 表（sheetId 8）一張一列，canvas 壓成 JPEG、一張 ≤ 38000 字（試算表一格 5 萬字），一個商品最多 10 張。
+- 商品照片（`js/photos.js`）：`photos` 表（sheetId 8）一張一列，canvas 壓成 JPEG、一張 ≤ 38000 字（試算表一格 5 萬字），一個商品最多 10 張，全部加起來上限約 1.5MB（`MAX_TOTAL_CHARS`）：所有同步的資料一起存在瀏覽器（約 5MB），照片塞滿的話打勾、庫存都會存不進去。
   揀貨單、商品列表用第一張；沒有的話用蝦皮的商品圖（`catalog.image`，從蝦皮商品建立時帶的）。
 - 商品表單的「蝦皮選項ID」：存成 `shopee` 裡的 `opt:<ID>`（`optionIds`／`withOptionIds`），其他鍵（貨號、名稱｜規格）保留。
-- 「壓的錢多」（`stockValue`）：每批用這批進價 → 商品預設成本 → 售價估，`estimated` 是用售價估的部分，畫面要標出來。
+- 「壓的錢多」（`stockValue`）：進價 0 跟沒填分不出來（real 欄位空白存成 0），都當沒填。每批用這批進價 → 商品預設成本 → 售價估，`estimated` 是用售價估的部分，畫面要標出來。
 - 篩選有「庫存」分段（`QTY_BUCKETS`）；「先到期」排序用 `nextExpiry`（不算已經過期的），要看過期的用「提醒 → 有過期的」。
 - 待做：包好時自動扣庫存（要先把蝦皮商品對好）；monthly_out 之後改用「庫存異動」裡的出貨算。
 

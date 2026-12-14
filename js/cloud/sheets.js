@@ -4,7 +4,7 @@
 // matched by header name, so reordering columns in the sheet is safe; columns
 // the sheet lacks are appended on the right.
 
-import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, INBOX_TAB, EXTRA_TABS } from '../config.js';
+import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, INBOX_TAB, EXTRA_TABS, LOG_TABS } from '../config.js';
 import { SCHEMA, SYNCED_TABLES, RETIRED_SHEET_IDS } from '../db.js';
 import { HEADER_ROW } from '../orders.js';
 
@@ -18,7 +18,7 @@ export const SHEET_IDS = Object.fromEntries(SYNCED_TABLES.map((t) => [t, SCHEMA[
   if (used.some((id) => !(id > 0))) throw new Error('每張 synced 的表都要有 sheetId');
   if (new Set(used).size !== used.length) throw new Error('sheetId 重複了');
   for (const id of used) if (RETIRED_SHEET_IDS.includes(id)) throw new Error(`sheetId ${id} 已經停用，請換一個新的`);
-  for (const t of EXTRA_TABS) if (used.includes(t.sheetId)) throw new Error(`「${t.title}」分頁的 sheetId 跟資料表重複了`);
+  for (const t of LOG_TABS) if (used.includes(t.sheetId)) throw new Error(`「${t.title}」分頁的 sheetId 跟資料表重複了`);
 }
 
 // A cell holds at most 50,000 characters.
@@ -310,7 +310,7 @@ export class NotOurSheetError extends Error {
 /** 至少有一個同步分頁（靠 sheetId 認）才算是這個網站的表；空的新表也可以（會補上分頁） */
 function looksLikeOurs(titles) {
   const ids = Object.keys(titles).map(Number);
-  if ([...Object.values(SHEET_IDS), ...EXTRA_TABS.map((t) => t.sheetId)].some((id) => ids.includes(id))) return true;
+  if ([...Object.values(SHEET_IDS), ...LOG_TABS.map((t) => t.sheetId)].some((id) => ids.includes(id))) return true;
   return ids.length === 1 && /^(Sheet|工作表)\s*1$/i.test(Object.values(titles)[0]); // 剛建立、什麼都沒有的表
 }
 

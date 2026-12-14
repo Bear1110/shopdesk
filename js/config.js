@@ -48,4 +48,6 @@ export const PICK_LOG_TAB = { sheetId: 903, title: '揀貨紀錄', header: ['批
 export const STOCK_LOG_TAB = { sheetId: 904, title: '庫存異動', header: ['時間', '商品', '品牌', '規格', '地點', '到期日', '狀況', '變動', '變動後', '原因', '備註', '誰'] };
 //   HISTORY_TAB 盤點歷史：匯入舊盤點表時寫過一次（每個商品每個月底的庫存）。匯入功能已經拿掉，分頁和編號留著
 export const HISTORY_TAB = { sheetId: 905, title: '盤點歷史', header: ['品牌', '名稱', '條碼', '（右邊是每個月底的庫存，月份見下一列）'] };
-export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB, STOCK_LOG_TAB, HISTORY_TAB];
+export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB, STOCK_LOG_TAB];
+/** 紀錄（js/logs.js）認得的分頁：EXTRA_TABS 加上不再自動建立、但可能還有排隊紀錄的盤點歷史 */
+export const LOG_TABS = [...EXTRA_TABS, HISTORY_TAB];

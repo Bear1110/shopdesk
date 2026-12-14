@@ -3,7 +3,7 @@
 // 兩台裝置剛好同時送同一批，紀錄分頁可能多一列重複的：統計時用內容去重。
 
 import * as db from './db.js';
-import { EXTRA_TABS } from './config.js';
+import { LOG_TABS } from './config.js';
 
 // 一格最多 5 萬字：pending_log 也會同步到試算表，一筆太大會被截斷。切成一筆一筆不超過這麼多字
 const CHUNK = 40000;
@@ -28,7 +28,7 @@ export async function flush(append) {
   for (const item of db.all('pending_log')) {
     let rows = null;
     try { rows = JSON.parse(item.rows); } catch { /* 壞掉的丟掉 */ }
-    const tab = EXTRA_TABS.find((t) => t.sheetId === item.tab);
+    const tab = LOG_TABS.find((t) => t.sheetId === item.tab);
     if (tab && rows?.length) await append(tab, rows); // 失敗會丟錯：這筆跟後面的都留著
     db.remove('pending_log', item.id);
     sent = true;

@@ -214,10 +214,11 @@ function worthText(p, s) {
 
 function photoCard(p) {
   const list = photos.byProduct()[p.id] ?? [];
-  const full = list.length >= photos.MAX_PER_PRODUCT;
+  const use = photos.usage();
+  const full = list.length >= photos.MAX_PER_PRODUCT || use.used >= use.max;
   return `<section class="card">
     <div class="card-header">
-      <h3>${icon('grid')}照片<small class="card-meta">${list.length}／${photos.MAX_PER_PRODUCT} 張</small></h3>
+      <h3>${icon('grid')}照片${info('照片存在試算表和瀏覽器裡，所以有總量上限：全部商品加起來約 50 張。')}<small class="card-meta">${list.length}／${photos.MAX_PER_PRODUCT} 張 · 全部用了 ${Math.round((use.used / use.max) * 100)}%</small></h3>
       <div class="header-actions">${full ? '' : `<label class="btn btn-outline btn-sm">${icon('plus')}加照片<input type="file" id="photo-file" data-id="${p.id}" accept="image/*" multiple hidden></label>`}</div>
     </div>
     ${list.length ? `<div class="photo-grid">${list.map((x) => `<figure><img src="${esc(x.data)}" alt=""><button type="button" class="photo-x" data-action="photo-delete" data-id="${x.id}" aria-label="刪除這張" title="刪除這張">${icon('x')}</button></figure>`).join('')}</div>`
@@ -279,6 +280,9 @@ function productModal(id = null, preset = {}) {
     ],
     onSave({ option_ids: ids, ...v }) {
       const shopee = withOptionIds(id ? p : { shopee: preset.shopee ?? '' }, ids);
+      const mine = new Set(shopee.split(',').filter((k) => k.startsWith('opt:')));
+      const clash = all.find((o) => o.id !== id && shopeeOf(o).some((k) => mine.has(k)));
+      if (clash) throw new Error(`有選項ID 已經對到「${productLabel(clash)}」了：一個選項只能對到一個商品`);
       if (id) db.update('catalog', id, { ...v, shopee });
       else { const row = db.insert('catalog', { ...v, image: preset.image ?? '', shopee }); location.hash = `#product=${row.id}`; }
     },
@@ -472,7 +476,13 @@ export const ACTIONS = {
   'lot-edit': (el) => lotEditModal(Number(el.dataset.id)),
   'edit-list': (el) => editList(el.dataset.list),
   'import-products': () => importModal(),
-  'photo-delete': (el) => { db.remove('photos', Number(el.dataset.id)); app.render(); },
+  'photo-delete': (el) => {
+    const ph = db.get('photos', Number(el.dataset.id));
+    if (!ph) return;
+    db.remove('photos', ph.id);
+    app.render();
+    toast('已刪除照片', 'info', { action: { label: '復原', run: () => { db.insert('photos', ph); app.render(); } }, timeout: 6000 });
+  },
   'imp-open-ai': (el) => { openAI(el, IMPORT_PROMPT).then(() => toast(`已複製提示詞，到 ${el.dataset.site} 貼上`, 'info')).catch(() => {}); },
   'imp-copy-prompt': () => navigator.clipboard.writeText(IMPORT_PROMPT).then(() => toast('已複製提示詞'), () => toast('無法複製，請手動選取', 'error')),
 };
