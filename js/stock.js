@@ -1,0 +1,84 @@
+// 改庫存的唯一入口：每個動作都要有原因，順便排一列「庫存異動」紀錄（js/logs.js，同步時寫進試算表）。
+// 畫面不要直接 db.update('lots')，一律走這裡，紀錄才不會漏。規則（摘要、篩選）在 js/inventory.js。
+
+import * as db from './db.js';
+import * as logs from './logs.js';
+import * as auth from './cloud/auth.js';
+import { STOCK_LOG_TAB } from './config.js';
+import { stockLogRow } from './inventory.js';
+import { localTime } from './orders.js';
+
+const now = () => localTime(db.nowSQL());
+
+function log(product, lot, delta, after, reason, note) {
+  logs.queue(STOCK_LOG_TAB, [stockLogRow({ time: now(), product, lot, delta, after, reason, note, who: auth.getEmail() ?? '' })]);
+}
+
+const LOT_FIELDS = ['location', 'expiry', 'received', 'cost', 'condition', 'note'];
+const pickLot = (v) => Object.fromEntries(LOT_FIELDS.filter((k) => k in v).map((k) => [k, v[k] ?? '']));
+const qtyOf = (n) => {
+  const q = Number(n);
+  if (!Number.isFinite(q) || q < 0) throw new Error('數量要是 0 以上的數字');
+  return q;
+};
+
+/** 進貨（或第一次建立一批）：新增一批 */
+export function addLot(product, v, { reason = '進貨', note = '' } = {}) {
+  const qty = qtyOf(v.qty);
+  if (!qty) throw new Error('數量要大於 0');
+  const lot = db.insert('lots', { ...pickLot(v), product_id: product.id, qty, moved_at: db.nowSQL() });
+  log(product, lot, qty, qty, reason, note || v.note || '');
+  return lot;
+}
+
+/** 改數量（盤點、出貨、報廢…）：記下差多少、原因。變成 0 的批會刪掉 */
+export function setQty(product, lot, newQty, { reason, note = '' }) {
+  const qty = qtyOf(newQty);
+  const delta = qty - lot.qty;
+  if (!delta) return;
+  if (!reason) throw new Error('請選原因');
+  log(product, lot, delta, qty, reason, note);
+  if (!qty) { db.remove('lots', lot.id); return; }
+  db.update('lots', lot.id, { qty, ...(delta < 0 ? { moved_at: db.nowSQL() } : {}) });
+}
+
+/** 改這一批的資料（地點、到期日、狀況、進價、備註）：數量不變。換狀況或地點也記一列（變動 0） */
+export function editLot(product, lot, v, { note = '' } = {}) {
+  const patch = pickLot(v);
+  const changes = Object.entries(patch).filter(([k, val]) => String(lot[k] ?? '') !== String(val ?? ''))
+    .map(([k, val]) => `${LABELS[k]}：${lot[k] || '（空）'} → ${val || '（空）'}`);
+  if (!changes.length) return;
+  db.update('lots', lot.id, patch);
+  log(product, { ...lot, ...patch }, 0, lot.qty, '修改', [changes.join('；'), note].filter(Boolean).join('；'));
+}
+const LABELS = { location: '地點', expiry: '到期日', received: '進貨日', cost: '進價', condition: '狀況', note: '備註' };
+
+/**
+ * 把一批的一部分移到別的地點：從這批扣、加到目的地同樣到期日／狀況／進價的那一批（沒有就新開一批）。記兩列
+ */
+export function moveQty(product, lot, n, toLocation, { note = '' } = {}) {
+  const qty = qtyOf(n);
+  if (!qty || qty > lot.qty) throw new Error(`要移的數量要在 1 到 ${lot.qty} 之間`);
+  const to = String(toLocation ?? '').trim();
+  if (!to || to === lot.location) throw new Error('請填要移到哪個地點（跟現在不一樣的）');
+  const same = (l) => l.product_id === lot.product_id && l.location === to && l.expiry === lot.expiry && l.condition === lot.condition && Number(l.cost) === Number(lot.cost);
+  const target = db.all('lots').find(same);
+  const msg = [`${lot.location || '（沒寫地點）'} → ${to}`, note].filter(Boolean).join('；');
+  setQty(product, lot, lot.qty - qty, { reason: '移地點', note: msg });
+  if (target) {
+    db.update('lots', target.id, { qty: target.qty + qty });
+    log(product, target, qty, target.qty + qty, '移地點', msg);
+  } else {
+    const fresh = db.insert('lots', { ...pickLot(lot), location: to, product_id: lot.product_id, qty, moved_at: lot.moved_at });
+    log(product, fresh, qty, qty, '移地點', msg);
+  }
+}
+
+/** 刪掉商品：連同它的批（有庫存的話每批記一列「刪除商品」） */
+export function removeProduct(product, { note = '' } = {}) {
+  for (const l of db.where('lots', (x) => x.product_id === product.id)) {
+    if (l.qty) log(product, l, -l.qty, 0, '刪除商品', note);
+    db.remove('lots', l.id);
+  }
+  db.remove('products', product.id);
+}

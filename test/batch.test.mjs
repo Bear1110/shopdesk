@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as batch from '../js/batch.js';
+import * as logs from '../js/logs.js';
 import { PICK_LOG_TAB } from '../js/config.js';
 import { pickMark, lineKey } from '../js/orders.js';
 
@@ -10,7 +11,7 @@ const L = (order_no, product, qty = 1) => ({ order_no, product, variant: '', sku
 const marksOf = () => new Set(db.all('marks').map((m) => m.key));
 const today = db.today();
 
-test('開始：這一刻還要揀的訂單變成這批；兩台同時開始會合在一起；結束後揀貨紀錄同步時寫上去、成功才刪', async () => {
+test('開始：這一刻還要揀的訂單變成這批；兩台同時開始會合在一起；結束後揀貨紀錄排隊、同步時寫上去、成功才刪', async () => {
   db._reset({});
   const lines = [L('A1', '杯子', 2), L('A2', '杯墊')];
   const r = batch.start(lines, marksOf(), { today });
@@ -26,21 +27,21 @@ test('開始：這一刻還要揀的訂單變成這批；兩台同時開始會�
   assert.equal(batch.current(marksOf()), null);
   assert.equal([...marksOf()].filter((k) => k.startsWith('batch:')).length, 0);
 
-  await assert.rejects(batch.afterRead(lines, async () => { throw new Error('斷線'); }));
+  await assert.rejects(logs.flush(async () => { throw new Error('斷線'); }));
+  assert.equal(db.count('pending_log'), 1); // 失敗留著
   const sent = [];
-  const res = await batch.afterRead(lines, async (tab, rows) => { sent.push([tab, rows]); });
-  assert.equal(res.changed, true);
+  assert.equal(await logs.flush(async (tab, rows) => { sent.push([tab, rows]); }), true);
   assert.equal(sent.length, 1);
   assert.equal(sent[0][0], PICK_LOG_TAB);
   assert.deepEqual(sent[0][1][0].slice(3, 7), [2, 3, 2, 'A2']); // 2 筆、3 件、揀好 2、A2 沒揀完
-  assert.equal((await batch.afterRead(lines, async () => sent.push('again'))).changed, false); // 寫過就刪了
+  assert.equal(await logs.flush(async () => sent.push('again')), false); // 寫過就刪了
   assert.equal(batch.start(lines, marksOf(), { today }).no, `${today} 第 2 批`); // 沒揀完的 A2 進下一批
 });
 
-test('揀貨中新進來的訂單：開網頁後第一次只記下來，之後新增的才算', async () => {
+test('揀貨中新進來的訂單：開網頁後第一次只記下來，之後新增的才算', () => {
   db._reset({});
   const lines = [L('A1', '杯子')];
   batch.start(lines, marksOf(), { today });
-  assert.equal((await batch.afterRead([...lines, L('N1', '杯墊')], async () => {})).arrived, 0);
-  assert.equal((await batch.afterRead([...lines, L('N1', '杯墊'), L('N2', '碗')], async () => {})).arrived, 1);
+  assert.equal(batch.arrivals([...lines, L('N1', '杯墊')]), 0);
+  assert.equal(batch.arrivals([...lines, L('N1', '杯墊'), L('N2', '碗')]), 1);
 });

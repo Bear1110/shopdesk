@@ -1,0 +1,90 @@
+// js/inventory.js（商品、庫存批的規則）和 js/stock.js（改庫存都記原因）。資料全部是假的。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as db from '../js/db.js';
+import * as stock from '../js/stock.js';
+import * as logs from '../js/logs.js';
+import { expiryDate, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, shopeeIndex, parseList, isStale } from '../js/inventory.js';
+import { STOCK_LOG_TAB } from '../js/config.js';
+
+const T = '2026-12-15';
+
+test('到期日：只寫月份當月底；認得好幾種寫法；過期／快到期', () => {
+  assert.equal(expiryDate('2027-02'), '2027-02-28');
+  assert.equal(expiryDate('2028/2'), '2028-02-29');
+  assert.equal(expiryDate('2027年3月5日'), '2027-03-05');
+  assert.equal(expiryDate('不知道'), '');
+  assert.equal(expiryStatus('2026-11', T), 'expired');
+  assert.equal(expiryStatus('2027-02', T), 'soon');
+  assert.equal(expiryStatus('2028-01', T), '');
+  assert.deepEqual(parseList('正常\n瑕疵, 正常、待查'), ['正常', '瑕疵', '待查']);
+});
+
+const P = [
+  { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬 320ml', status: '在賣', tags: '洗碗,英國', shopee: 'opt:9' },
+  { id: 2, brand: 'Finish', name: '洗碗粉', spec: '', status: '不賣了', tags: '', shopee: '' },
+];
+const LOTS = [
+  { id: 11, product_id: 1, location: '家裡', qty: 5, expiry: '2028-01', condition: '正常', cost: 50, moved_at: '2026-12-01 01:00:00' },
+  { id: 12, product_id: 1, location: 'A倉', qty: 20, expiry: '2027-01', condition: '正常', cost: 40, moved_at: '2026-11-01 01:00:00' },
+  { id: 13, product_id: 1, location: '家裡', qty: 2, expiry: '2026-10', condition: '過期', cost: 40, moved_at: '' },
+];
+
+test('庫存摘要：各批相加、先到期的排前面、最近到期日、成本', () => {
+  const s = stockOf(stockByProduct(LOTS, T), 1);
+  assert.equal(s.qty, 27);
+  assert.equal(s.value, 5 * 50 + 22 * 40);
+  assert.deepEqual(s.lots.map((l) => l.id), [13, 12, 11]);
+  assert.equal(s.expiry, '2026-10-31');
+  assert.equal(s.expiryStatus, 'expired');
+  assert.deepEqual([...s.locations].sort(), ['A倉', '家裡']);
+  assert.equal(stockOf(stockByProduct(LOTS, T), 2).qty, 0);
+  assert.equal(isStale(s, T), false);
+  assert.equal(isStale({ qty: 3, movedAt: '2026-01-01 00:00:00' }, T), true);
+});
+
+test('篩選：各組同時成立；數量是「這組改選這個」會剩幾個；搜尋也看地點', () => {
+  const st = stockByProduct(LOTS, T);
+  const g = Object.fromEntries(filterGroups(P, st, { status: '在賣' }, T).map((x) => [x.key, x.options.map((o) => `${o.value}:${o.count}`)]));
+  assert.deepEqual(g.status.sort(), ['不賣了:1', '在賣:1']); // 狀態組自己不受「在賣」限制
+  assert.deepEqual(g.brand, ['Fairy:1']);
+  assert.ok(g.alert.includes('有過期的:1'));
+  assert.ok(g.condition.includes('過期:1'));
+  assert.ok(matchesFilters(P[0], stockOf(st, 1), { tag: '英國', location: 'A倉' }, T));
+  assert.ok(!matchesFilters(P[0], stockOf(st, 1), { brand: 'Finish' }, T));
+  assert.ok(matchesFilters(P[0], stockOf(st, 1), {}, T, 'fairy a倉'));
+  assert.ok(filterGroups(P, st, { brand: '不存在' }, T).find((x) => x.key === 'brand').options.some((o) => o.value === '不存在' && o.count === 0)); // 選中的還在
+});
+
+test('揀貨單的儲位：蝦皮商品鍵 → 正常狀況的地點', () => {
+  const idx = shopeeIndex(P, stockByProduct(LOTS, T));
+  assert.equal(idx['opt:9'].location, 'A倉、家裡');
+});
+
+test('改庫存都記原因：進貨、盤點調整、移地點、修改、變 0 的批刪掉', () => {
+  db._reset({ catalog: [P[0]] });
+  const p = db.get('catalog', 1);
+  const lot = stock.addLot(p, { location: '家裡', qty: 10, expiry: '2027-05', condition: '正常', cost: 40 });
+  assert.throws(() => stock.addLot(p, { qty: 0 }), /大於 0/);
+  stock.setQty(p, db.get('lots', lot.id), 8, { reason: '盤點調整', note: '少 2' });
+  assert.throws(() => stock.setQty(p, db.get('lots', lot.id), 7, { reason: '' }), /原因/);
+  stock.moveQty(p, db.get('lots', lot.id), 3, 'A倉');
+  stock.editLot(p, db.get('lots', lot.id), { condition: '瑕疵' });
+  const lots = db.all('lots');
+  assert.deepEqual(lots.map((l) => [l.location, l.qty, l.condition]).sort(), [['A倉', 3, '正常'], ['家裡', 5, '瑕疵']]);
+  stock.setQty(p, lots.find((l) => l.location === '家裡'), 0, { reason: '報廢' });
+  assert.equal(db.count('lots'), 1);
+  const rows = db.all('pending_log').flatMap((r) => (r.tab === STOCK_LOG_TAB.sheetId ? JSON.parse(r.rows) : []));
+  assert.deepEqual(rows.map((r) => [r[7], r[8], r[9]]), [[10, 10, '進貨'], [-2, 8, '盤點調整'], [-3, 5, '移地點'], [3, 3, '移地點'], [0, 5, '修改'], [-5, 0, '報廢']]);
+  assert.match(rows[4][10], /狀況：正常 → 瑕疵/);
+});
+
+test('排隊的紀錄：同步時寫上去，失敗的留著', async () => {
+  db._reset({});
+  logs.queue(STOCK_LOG_TAB, [['a']]);
+  logs.queue(STOCK_LOG_TAB, []);
+  await assert.rejects(logs.flush(async () => { throw new Error('x'); }));
+  assert.equal(db.count('pending_log'), 1);
+  assert.equal(await logs.flush(async () => {}), true);
+  assert.equal(db.count('pending_log'), 0);
+});

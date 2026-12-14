@@ -7,11 +7,13 @@ import * as inbox from './inbox.js';
 import { APP_ID, APP_NAME, CLIENT_ID, INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB } from './config.js';
 import * as batches from './batch.js';
 import { aliasSettings } from './history.js';
-import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, keyLabel, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
+import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
   pickMark, packMark, itemKey, lineKey, normDate, batchSplit, batchStats, ordersToPick } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
   applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc } from './ui.js';
 import { watchForUpdate } from './update.js';
+import * as productsPage from './products-page.js';
+import { stockByProduct, shopeeIndex } from './inventory.js';
 import { installCard, install, onInstallChange } from './install.js';
 
 const page = $('#page');
@@ -20,7 +22,7 @@ const local = {
   get: (k, def) => { try { return localStorage.getItem(`${APP_ID}.${k}`) ?? def; } catch { return def; } },
   set: (k, v) => { try { localStorage.setItem(`${APP_ID}.${k}`, v); } catch { /* 無痕模式之類：這次有效就好 */ } },
 };
-const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card', q: { orders: '', products: '' } };
+const state = { tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card', q: { orders: '' } };
 let updateReady = false; // 網站有新版本
 
 // ---------------------------------------------------------------- 資料（每次重畫從清單＋打勾記錄算出來）
@@ -38,7 +40,7 @@ function model() {
     box, parsed, today, lines, marks, batch,
     // 揀貨單用（用到才算）：batch 這批的、next 下一批（沒有進行中的批次時就是全部還要揀的）、missing 這批但不在清單上的
     get split() { return (split ??= batchSplit(lines, marks, batch?.orders ?? new Set())); },
-    products: Object.fromEntries(db.all('products').map((p) => [p.key, p])),
+    products: shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today)), // 揀貨單用：蝦皮商品鍵 → { location, note }
   };
 }
 
@@ -337,66 +339,6 @@ function togglePack(orderNo) {
   render();
 }
 
-// ---------------------------------------------------------------- 商品（儲位）
-
-/** 清單上的商品＋記過儲位的商品（不在今天清單上的也列出來） */
-function productRows(m) {
-  const picks = pickList(m.lines, { products: m.products, marks: m.marks });
-  const seen = new Set(picks.map((p) => p.key));
-  const rows = [
-    ...picks.map((p) => ({ key: p.key, name: p.product, variant: p.variant, sku: p.sku || keyLabel(p.key), location: p.location, note: p.productNote, qty: p.qty })),
-    ...Object.values(m.products).filter((p) => !seen.has(p.key)).map((p) => ({ ...p, sku: keyLabel(p.key), qty: 0 })),
-  ];
-  return rows.filter((r) => matches(state.q.products, r.name, r.variant, r.sku, r.location, r.note));
-}
-
-function productTable(m) {
-  const rows = productRows(m);
-  return rows.map((r) => `<tr>
-    <td>${r.location ? `<span class="tag">${esc(r.location)}</span>` : '<span class="text-muted">—</span>'}</td>
-    <td><b>${esc(r.name)}</b>${r.variant ? `<br><span class="text-muted">${esc(r.variant)}</span>` : ''}</td>
-    <td class="text-muted">${esc(r.sku)}</td>
-    <td class="num">${r.qty || '<span class="text-muted">—</span>'}</td>
-    <td class="text-muted">${esc(r.note)}</td>
-    <td><div class="action-buttons">${rowBtn('edit', 'edit-product', { key: r.key })}</div></td>
-  </tr>`).join('') || `<tr><td colspan="6" class="empty-state">${state.q.products ? '沒有符合的商品' : '清單上的商品會出現在這裡。'}</td></tr>`;
-}
-
-function renderProducts() {
-  const m = model();
-  const noLoc = pickList(m.lines, { products: m.products }).filter((p) => !p.location).length;
-  page.innerHTML = `
-    <section class="card">
-      <div class="card-header">
-        <h3>${icon('tag')}商品${info('同一個商品：有蝦皮的選項ID 就用它認（改名也認得），再來是貨號，都沒有才用「名稱＋規格」。')}<small class="card-meta">${noLoc ? `${noLoc} 種還沒填儲位` : '儲位都填好了'}</small></h3>
-      </div>
-      <p class="form-hint card-hint">清單上出現過的商品都會自動記在這裡（出貨後也留著）。填上儲位（例如 A-3、架子 2 上層），揀貨單就會照儲位排。</p>
-      <input class="search-input" id="search" type="search" placeholder="搜尋名稱、規格、貨號、儲位…" value="${esc(state.q.products)}">
-      <div class="table-wrap"><table>
-        <thead><tr><th>儲位</th><th>商品</th><th>貨號／ID</th><th class="num">待出</th><th>備註</th><th></th></tr></thead>
-        <tbody id="product-rows">${productTable(m)}</tbody>
-      </table></div>
-    </section>`;
-  $('#search').oninput = (e) => { state.q.products = e.target.value; $('#product-rows').innerHTML = productTable(model()); };
-}
-
-function productModal(key) {
-  const m = model();
-  const row = productRows({ ...m, lines: m.lines }).find((r) => r.key === key) ?? m.products[key];
-  if (!row) return;
-  formModal({
-    title: row.name || '商品',
-    subtitle: [row.variant, row.sku ? `貨號 ${row.sku}` : ''].filter(Boolean).join(' · '),
-    values: row,
-    fields: [
-      { name: 'location', label: '儲位', placeholder: '例：A-3', hint: '揀貨單照這個排（A-2 會排在 A-10 前面）。' },
-      { name: 'note', label: '揀貨備註', type: 'textarea', rows: 2, placeholder: '例：在最下層、要加贈品', hint: '會顯示在揀貨單上。' },
-    ],
-    onSave(v) { db.upsert('products', { key, name: row.name, variant: row.variant, location: v.location.trim(), note: v.note.trim() }); },
-    afterSave: render,
-  });
-}
-
 // ---------------------------------------------------------------- 清單來源（設定頁的第一張卡）
 
 const prompt = () => agentPrompt({
@@ -650,6 +592,7 @@ function renderSettings() {
   const pending = db.pendingCount();
   page.innerHTML = `<div class="settings-page">
     ${sourceCard()}
+    ${productsPage.listsCard()}
     ${installCard()}
     <section class="card">
       <div class="card-header"><h3>${icon('cloud')}Google 試算表同步${info('網站用 drive.file 權限：只能讀寫它自己建立的那一份試算表。')}<small class="card-meta">${esc(STATUS_TEXT[sync.state.status])}</small></h3></div>
@@ -813,12 +756,17 @@ function refreshSettingsIfIdle() {
 
 // ---------------------------------------------------------------- 路由與事件
 
-const PAGES = { pick: renderPick, orders: renderOrders, products: renderProducts, settings: renderSettings };
+const PAGES = {
+  pick: renderPick, orders: renderOrders, settings: renderSettings,
+  products: () => productsPage.renderProducts(page),
+  product: (id) => productsPage.renderProduct(page, Number(id)),
+};
+const TAB_OF = { product: 'products' }; // 子頁面亮哪個分頁
 
 function render() {
   const [t, arg] = location.hash.slice(1).split('=');
   state.tab = PAGES[t] ? t : 'pick';
-  for (const a of document.querySelectorAll('.tab-btn')) a.classList.toggle('active', a.dataset.tab === state.tab);
+  for (const a of document.querySelectorAll('.tab-btn')) a.classList.toggle('active', a.dataset.tab === (TAB_OF[state.tab] ?? state.tab));
   PAGES[state.tab](arg);
   applyIcons(page);
   initSegmented(page);
@@ -834,7 +782,7 @@ const ACTIONS = {
   'start-batch': () => startBatch(),
   'end-batch': () => endBatch(),
   install: () => install(),
-  'edit-product': (el) => productModal(el.dataset.key),
+  ...productsPage.ACTIONS,
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
   'copy-prompt': () => copy(prompt(), '已複製給 AI agent 的指令'),
@@ -872,6 +820,7 @@ document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-o
 window.addEventListener('hashchange', render);
 window.appRefresh = () => { if (!modal.open) render(); }; // 同步讀到新清單、別台裝置的勾選後重畫
 
+productsPage.setup({ render: () => render(), model: () => model() });
 applyName();
 applyIcons();
 initTapTips();

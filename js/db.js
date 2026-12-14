@@ -28,11 +28,25 @@ export const SCHEMA = {
     columns: { id: 'int', key: 'text', at: 'text' },
     defaults: {},
   },
-  // 商品集合：清單上出現過的每個商品自動記一筆（orders.newProducts），key 是 orders.itemKey（opt:<選項ID> 優先）。
-  // 儲位決定揀貨單的順序；first_seen 是第一次出現在待出貨清單的日期。之後的成本、自己的圖也加在這裡
-  products: {
-    synced: true, sheetId: 3, key: 'key',
-    columns: { id: 'int', key: 'text', name: 'text', variant: 'text', location: 'text', note: 'text', image: 'text', product_id: 'text', first_seen: 'text' },
+  // 商品集合（js/inventory.js）：自己的商品。status／tags 是可以自己加的清單；shopee：對到的蝦皮商品鍵（orders.itemKey，逗號分隔）
+  catalog: {
+    synced: true, sheetId: 7,
+    columns: { id: 'int', brand: 'text', name: 'text', spec: 'text', barcode: 'text', status: 'text', tags: 'text',
+      price_auction: 'real', price_mall: 'real', cost: 'real', shopee: 'text', image: 'text', note: 'text', created_at: 'text' },
+    defaults: { status: '在賣' },
+  },
+  // 庫存批：同一個商品可以有很多批（地點、到期日、狀況、進價不同）。改數量一律走 js/stock.js（會記異動原因）。
+  // moved_at：最後一次數量減少（賣掉、報廢）的時間，用來算「多久沒動」
+  lots: {
+    synced: true, sheetId: 5,
+    columns: { id: 'int', product_id: 'int', location: 'text', qty: 'real', expiry: 'text', received: 'text', cost: 'real',
+      condition: 'text', note: 'text', moved_at: 'text', created_at: 'text' },
+    defaults: { condition: '正常' },
+  },
+  // 要接在試算表紀錄分頁（揀貨紀錄、庫存異動）最下面、還沒寫上去的列（js/logs.js）。會同步：哪台裝置都能送出去
+  pending_log: {
+    synced: true, sheetId: 6,
+    columns: { id: 'int', tab: 'int', rows: 'text' },
     defaults: {},
   },
   // 待出貨清單的原始資料（js/inbox.js），只存在這台電腦
@@ -44,7 +58,8 @@ export const SCHEMA = {
 };
 
 // 停用的表用過的 sheetId：試算表裡可能還留著那個分頁當封存，新表不能再用這些編號
-export const RETIRED_SHEET_IDS = [4]; // 4：batches（揀貨批次第一版，改存在 marks／settings）
+// 3：products（第一版的商品集合，改成 catalog＋lots）、4：batches（揀貨批次第一版，改存在 marks／settings）
+export const RETIRED_SHEET_IDS = [3, 4];
 
 // Values reported for settings nobody has saved yet.
 const SETTING_DEFAULTS = {};

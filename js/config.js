@@ -42,6 +42,8 @@ export const APP_PROPERTY = { key: APP_ID, value: '1' };
 export const INBOX_TAB = { sheetId: 900, title: '蝦皮待出貨' };
 export const ARCHIVE_TAB = { sheetId: 901, title: '訂單紀錄' };
 export const PACK_LOG_TAB = { sheetId: 902, title: '包貨紀錄', header: ['訂單編號', '包好時間', '記錄時間'] };
-//   PICK_LOG_TAB 揀貨紀錄：網站寫的，每結束一批揀貨接一列（js/batch.js：先記在 settings、同步時寫上去）
+//   PICK_LOG_TAB 揀貨紀錄：網站寫的，每結束一批揀貨接一列（js/batch.js → js/logs.js 排隊、同步時寫上去）
 export const PICK_LOG_TAB = { sheetId: 903, title: '揀貨紀錄', header: ['批號', '開始', '結束', '訂單數', '件數', '揀好件數', '沒揀完的訂單', '不在清單上的訂單', '這批的訂單'] };
-export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB];
+//   STOCK_LOG_TAB 庫存異動：網站寫的，每次改庫存（進貨、盤點、出貨、報廢、移地點…）接一列，含原因（js/stock.js）
+export const STOCK_LOG_TAB = { sheetId: 904, title: '庫存異動', header: ['時間', '商品', '品牌', '規格', '地點', '到期日', '狀況', '變動', '變動後', '原因', '備註', '誰'] };
+export const EXTRA_TABS = [INBOX_TAB, ARCHIVE_TAB, PACK_LOG_TAB, PICK_LOG_TAB, STOCK_LOG_TAB];

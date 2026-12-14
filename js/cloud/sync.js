@@ -18,6 +18,7 @@ import * as db from '../db.js';
 import * as inbox from '../inbox.js';
 import * as history from '../history.js';
 import * as batch from '../batch.js';
+import * as logs from '../logs.js';
 import { parseSheet } from '../orders.js';
 import { APP_ID, SHEET_MODE, INBOX_TAB } from '../config.js';
 
@@ -190,10 +191,9 @@ async function syncOnce() {
     if (inboxRead.dropped) state.notice = '試算表已經有比較新的清單（AI agent 寫的），你貼的那份沒有寫上去。';
     const append = (tab, rows) => s.appendRows(token, tab, rows);
     localChanged = (await history.afterRead(values, append)) || localChanged;
-    // 揀貨批次：結束了的寫進揀貨紀錄；揀貨中有新訂單進來就告訴使用者（js/batch.js）
-    const picked = await batch.afterRead(parseSheet(values, { extra: history.aliasSettings(), today: db.today() }).lines, append);
-    localChanged = picked.changed || localChanged;
-    if (picked.arrived) state.notice = `新進來 ${picked.arrived} 筆訂單，放在下一批（揀貨單最下面）。`;
+    localChanged = (await logs.flush(append)) || localChanged; // 排隊中的紀錄（揀貨紀錄、庫存異動）
+    const arrived = batch.arrivals(parseSheet(values, { extra: history.aliasSettings(), today: db.today() }).lines); // 揀貨中新進來的訂單
+    if (arrived) state.notice = `新進來 ${arrived} 筆訂單，放在下一批（揀貨單最下面）。`;
     taken = db.takePending();
     const remote = await s.readAll(token);
     const writes = {};

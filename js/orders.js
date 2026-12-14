@@ -406,15 +406,6 @@ export function localTime(utc, offsetMinutes = 480) {
 }
 
 /**
- * 商品集合：清單上出現、但 products 表還沒有的商品 → 要新增的列。用揀貨單的分組（同一個商品合一列，圖片取第一張有的）。
- * 只新增不覆蓋：使用者改過的名稱、儲位、圖片不會被 AI agent 的資料蓋掉。products：{ key: 列 }
- */
-export function newProducts(lines, products, today) {
-  return pickList(lines).filter((p) => !products[p.key])
-    .map((p) => ({ key: p.key, name: p.product, variant: p.variant, image: p.image, product_id: p.product_id, first_seen: today }));
-}
-
-/**
  * 貼上的文字（從試算表、Excel 複製，或 CSV）→ 二維陣列。有 tab 就用 tab 切，不然當 CSV（支援雙引號）。
  */
 export function parseDelimited(text) {

@@ -3,15 +3,15 @@
 // 存法（都跟著同步，換台裝置也接得下去）：
 // - 這批有哪些訂單：marks 裡的 batch:<訂單編號>，跟打勾一樣一筆一列：兩台裝置同時按開始，訂單會合在一起、不會互相蓋掉
 // - 批號、開始時間：settings batch.current（JSON）
-// - 結束了、還沒寫進「揀貨紀錄」分頁的那一列：settings batch.closed.<批號>。同步時寫上去，成功了才刪（跟包貨紀錄一樣）
+// - 結束時「揀貨紀錄」那一列排進 js/logs.js（會同步），同步時寫進試算表
 // 計算規則在 js/orders.js（有測試），這裡只管存取。
 
 import * as db from './db.js';
+import * as logs from './logs.js';
 import { PICK_LOG_TAB } from './config.js';
 import { batchMark, parseMark, nextBatchNo, ordersToPick, batchSplit, batchStats, batchLogRow, localTime, dueBy } from './orders.js';
 
 const META = 'batch.current';
-const CLOSED = 'batch.closed.';
 
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 
@@ -37,7 +37,7 @@ export function start(lines, marks, { due = false, today }) {
 
 /** 結束這批：記下揀貨紀錄那一列（等同步寫上去），清掉批次。沒揀完的訂單沒有 batch: 標記，自然進下一批 */
 export function end(b, lines, marks) {
-  db.setSetting(CLOSED + b.no, JSON.stringify(batchLogRow(b, batchStats(b.orders, lines, marks), localTime(db.nowSQL()))));
+  logs.queue(PICK_LOG_TAB, [batchLogRow(b, batchStats(b.orders, lines, marks), localTime(db.nowSQL()))]);
   db.removeWhere('settings', (r) => r.key === META);
   db.removeWhere('marks', (r) => r.key.startsWith('batch:'));
 }
@@ -45,26 +45,15 @@ export function end(b, lines, marks) {
 let seenNext = null; // 上次同步時「下一批」有哪些訂單：比出新進來的
 
 /**
- * 同步時（讀完待出貨之後）呼叫：結束了的批次寫進揀貨紀錄；揀貨中的話，算出這次新進來幾筆訂單。
- * append(tab, rows)：接在分頁最下面。回傳 { changed: 本機資料有變, arrived: 新進來的訂單數 }
+ * 同步讀完待出貨之後呼叫：揀貨中的話，算出這次新進來幾筆訂單（下一批）。開網頁後第一次只記下來
  */
-export async function afterRead(lines, append) {
-  let changed = false;
-  for (const r of db.all('settings').filter((x) => x.key.startsWith(CLOSED))) {
-    const row = parse(r.value);
-    if (row) await append(PICK_LOG_TAB, [row]); // 失敗會丟錯：這列留著下次再試
-    db.removeWhere('settings', (x) => x.key === r.key);
-    changed = true;
-  }
+export function arrivals(lines) {
   const marks = new Set(db.all('marks').map((m) => m.key));
   const b = current(marks);
-  let arrived = 0;
-  if (b) {
-    const next = new Set(batchSplit(lines, marks, b.orders).next.map((l) => l.order_no));
-    if (seenNext) for (const o of next) if (!seenNext.has(o)) arrived++; // 開網頁後第一次只記下來
-    seenNext = next;
-  } else {
-    seenNext = null;
-  }
-  return { changed, arrived };
+  if (!b) { seenNext = null; return 0; }
+  const next = new Set(batchSplit(lines, marks, b.orders).next.map((l) => l.order_no));
+  let n = 0;
+  if (seenNext) for (const o of next) if (!seenNext.has(o)) n++;
+  seenNext = next;
+  return n;
 }

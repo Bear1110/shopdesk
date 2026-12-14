@@ -10,7 +10,7 @@ const row = (o) => HEADER_ROW.map((h) => o[h] ?? '');
 const values = [HEADER_ROW, row({ 訂單編號: 'NEW1', 商品名稱: '洗碗精', 規格: '檸檬', 選項ID: '111' })];
 const old = (d) => `${d} 01:00:00`;
 
-test('讀到清單：新商品記進商品集合、出貨了的包好時間接到包貨紀錄、勾選刪掉', async () => {
+test('讀到清單：出貨了的包好時間接到包貨紀錄、勾選刪掉', async () => {
   db._reset({ marks: [
     { id: 1, key: packMark('OLD1'), at: old('2020-01-01') },
     { id: 2, key: pickMark('OLD1#opt:9'), at: old('2020-01-01') },
@@ -19,7 +19,6 @@ test('讀到清單：新商品記進商品集合、出貨了的包好時間接�
   const appended = [];
   const changed = await afterRead(values, async (tab, rows) => { appended.push([tab, rows]); });
   assert.equal(changed, true);
-  assert.deepEqual(db.all('products').map((p) => p.key), ['opt:111']);
   assert.equal(appended.length, 1);
   assert.equal(appended[0][0], PACK_LOG_TAB);
   assert.deepEqual(appended[0][1][0].slice(0, 2), ['OLD1', '2020-01-01 09:00']); // 轉成台灣時間

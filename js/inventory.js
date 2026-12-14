@@ -1,0 +1,157 @@
+// 商品與庫存的規則（純函式、不碰畫面和資料庫，測試在 test/inventory.test.mjs）。
+//
+// 模型（照業務、不做會計帳本）：
+// - 商品：自己的商品集合（品牌、名稱、規格、狀態、標籤、拍賣價／商城價、預設成本、對到哪些蝦皮商品）
+// - 庫存批（lot）：同一個商品可以有很多批：地點、數量、到期日、進貨日、進價、狀況、備註。總數＝各批相加
+// - 每次改數量都有原因，另外記一列到試算表「庫存異動」（js/stock.js）；現在的數字不靠紀錄去算
+// 狀況、原因、商品狀態、地點都是使用者可以自己加的清單（settings list.*，見 LIST_DEFAULTS）
+
+/** 可以自己加的清單和預設值（settings 的 list.<名稱>，一行一個） */
+export const LIST_DEFAULTS = {
+  status: ['在賣', '暫停', '不賣了'],
+  condition: ['正常', '瑕疵', '過期', '待查'],
+  reason: ['進貨', '盤點調整', '出貨', '報廢', '退貨', '移地點', '其他'],
+  location: [],
+};
+
+/** 清單文字（一行一個或逗號分隔）→ 陣列，去重、去空白 */
+export function parseList(text) {
+  return [...new Set(String(text ?? '').split(/[\n,，、]/).map((s) => s.trim()).filter(Boolean))];
+}
+
+/** 標籤欄（逗號分隔）→ 陣列 */
+export const tagsOf = (p) => parseList(p.tags);
+/** 對到的蝦皮商品鍵（orders.itemKey，逗號分隔）→ 陣列 */
+export const shopeeOf = (p) => parseList(p.shopee);
+
+/** 商品顯示名稱：品牌 名稱 規格 */
+export const productLabel = (p) => [p.brand, p.name, p.spec].filter(Boolean).join(' ');
+
+/**
+ * 到期日 → 比較用的 'YYYY-MM-DD'（只寫到月份的當成那個月最後一天）。認得 2027-03、2027/3、2027-03-15、2027年3月。
+ * 認不得回傳 ''（當成沒寫）
+ */
+export function expiryDate(s) {
+  const t = String(s ?? '').trim();
+  let m = t.match(/^(\d{4})\s*[-/.年]\s*(\d{1,2})(?:\s*[-/.月]\s*(\d{1,2}))?/);
+  if (!m) return '';
+  const [y, mo] = [Number(m[1]), Number(m[2])];
+  if (mo < 1 || mo > 12) return '';
+  const d = m[3] ? Number(m[3]) : new Date(Date.UTC(y, mo, 0)).getUTCDate(); // 月底
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** 到期狀態：'expired' 過了、'soon' warnDays 天內、'' 還早或沒寫 */
+export function expiryStatus(expiry, today, warnDays = 90) {
+  const d = expiryDate(expiry);
+  if (!d || !today) return '';
+  if (d < today) return 'expired';
+  return (Date.parse(d) - Date.parse(today)) / 86400000 <= warnDays ? 'soon' : '';
+}
+
+/**
+ * 每個商品的庫存摘要：{ 商品id: { qty, value, lots: [排好的批], locations: Set, conditions: Set, expiry: 最近的到期日, expiryStatus, movedAt } }。
+ * lots 照到期日（早的在前、沒寫的最後）、再照地點排：先到期的先賣。value＝進價×數量（沒填進價的不算）
+ */
+export function stockByProduct(lots, today = '') {
+  const out = new Map();
+  for (const l of lots) {
+    const s = out.get(l.product_id) ?? { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', movedAt: '' };
+    s.qty += l.qty;
+    s.value += (l.cost || 0) * l.qty;
+    s.lots.push(l);
+    if (l.location) s.locations.add(l.location);
+    if (l.condition) s.conditions.add(l.condition);
+    const d = expiryDate(l.expiry);
+    if (d && l.qty > 0 && (!s.expiry || d < s.expiry)) s.expiry = d;
+    if (l.moved_at > s.movedAt) s.movedAt = l.moved_at;
+    out.set(l.product_id, s);
+  }
+  for (const s of out.values()) {
+    s.lots.sort((a, b) => (expiryDate(a.expiry) || '9999').localeCompare(expiryDate(b.expiry) || '9999') || String(a.location).localeCompare(String(b.location), 'zh-Hant'));
+    s.expiryStatus = expiryStatus(s.expiry, today);
+  }
+  return out;
+}
+
+const EMPTY = { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', expiryStatus: '', movedAt: '' };
+export const stockOf = (stock, id) => stock.get(id) ?? EMPTY;
+
+/** 多久沒動算「呆滯」：最後一次數量減少（或建立）超過這麼多天、而且還有庫存 */
+export const STALE_DAYS = 90;
+export function isStale(s, today) {
+  if (!s.qty || !today) return false;
+  const last = String(s.movedAt || '').slice(0, 10);
+  return !last || (Date.parse(today) - Date.parse(last)) / 86400000 > STALE_DAYS;
+}
+
+/**
+ * 篩選分組（膠囊）。每組選一個，組跟組之間是「而且」。回傳 [{ key, label, options: [{ value, label, count }] }]，
+ * 數量是「其他組照目前選的、這一組改選這個」會有幾個，看得出點下去剩多少。沒有東西的選項不列（選中的例外）
+ */
+export const FILTER_GROUPS = [
+  { key: 'status', label: '狀態', values: (p) => [p.status || '在賣'] },
+  { key: 'alert', label: '提醒', values: (p, s, today) => [
+    s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期', !s.qty && '沒庫存',
+    isStale(s, today) && `${STALE_DAYS} 天沒動`, !shopeeOf(p).length && '沒對到蝦皮',
+  ].filter(Boolean) },
+  { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },
+  { key: 'location', label: '地點', values: (p, s) => [...s.locations] },
+  { key: 'condition', label: '狀況', values: (p, s) => [...s.conditions] },
+  { key: 'tag', label: '標籤', values: (p) => tagsOf(p) },
+];
+
+/** 這個商品符不符合目前的篩選（filters：{ 組: 值 }）和搜尋字 */
+export function matchesFilters(p, s, filters, today, query = '') {
+  for (const g of FILTER_GROUPS) {
+    const want = filters[g.key];
+    if (want && !g.values(p, s, today).includes(want)) return false;
+  }
+  if (!query) return true;
+  const hay = [p.brand, p.name, p.spec, p.barcode, p.tags, p.note, ...s.locations].join(' ').toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+}
+
+export function filterGroups(products, stock, filters, today, query = '') {
+  return FILTER_GROUPS.map((g) => {
+    const others = { ...filters, [g.key]: '' };
+    const counts = new Map();
+    for (const p of products) {
+      const s = stockOf(stock, p.id);
+      if (!matchesFilters(p, s, others, today, query)) continue;
+      for (const v of new Set(g.values(p, s, today))) counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
+    const options = [...counts].map(([value, count]) => ({ value, label: value, count }))
+      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value, 'zh-Hant'));
+    if (filters[g.key] && !counts.has(filters[g.key])) options.unshift({ value: filters[g.key], label: filters[g.key], count: 0 });
+    return { key: g.key, label: g.label, options };
+  }).filter((g) => g.options.length);
+}
+
+/** 排序方式 */
+export const SORTS = {
+  name: { label: '名稱', cmp: (a, b) => productLabel(a.p).localeCompare(productLabel(b.p), 'zh-Hant') },
+  qty: { label: '庫存多', cmp: (a, b) => b.s.qty - a.s.qty },
+  expiry: { label: '先到期', cmp: (a, b) => (a.s.expiry || '9999').localeCompare(b.s.expiry || '9999') },
+  value: { label: '壓的錢多', cmp: (a, b) => b.s.value - a.s.value },
+};
+
+/**
+ * 揀貨單用：蝦皮商品鍵 → { location, note }。地點取正常狀況、最早到期的那一批（先到期先出），有好幾個地點就列前兩個
+ */
+export function shopeeIndex(products, stock) {
+  const out = {};
+  for (const p of products) {
+    const s = stockOf(stock, p.id);
+    const good = s.lots.filter((l) => l.qty > 0 && (!l.condition || l.condition === '正常'));
+    const locs = [...new Set(good.map((l) => l.location).filter(Boolean))];
+    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', productId: p.id };
+    for (const k of shopeeOf(p)) out[k] = info;
+  }
+  return out;
+}
+
+/** 異動紀錄的一列（照 STOCK_LOG_TAB.header）：時間、商品、品牌、規格、地點、到期日、狀況、變動、變動後、原因、備註、誰 */
+export function stockLogRow({ time, product, lot, delta, after, reason, note = '', who = '' }) {
+  return [time, product.name, product.brand ?? '', product.spec ?? '', lot.location ?? '', lot.expiry ?? '', lot.condition ?? '', delta, after, reason, note, who];
+}

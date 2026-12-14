@@ -300,7 +300,7 @@ export function initTapTips() {
 // ---------------------------------------------------------------- 表單視窗
 
 /**
- * 表單視窗。fields：[{ name, label, type: text|number|date|select|checkbox|textarea, options: [[value, label]],
+ * 表單視窗。fields：[{ name, label, type: text|number|date|select|checkbox|textarea, options: [[value, label]], suggest: [用過的值（文字欄跳出來選）],
  *   required, step, placeholder, wide, hint, rows, maxLength, showIf, hideIf, labelIf（規則見 js/fields.js）,
  *   section: 這一欄上面的小標題（分區塊；欄位藏起來時一起藏） }]。
  *   視窗是一欄、由上往下讀：照使用者想的順序排欄位，欄位多就用 section 分區塊。
@@ -324,7 +324,9 @@ export function formModal({ title, subtitle = '', fields, values = {}, onSave, o
     } else if (f.type === 'textarea') {
       input = `<textarea id="${id}" name="${f.name}" rows="${f.rows ?? 3}" ${f.maxLength ? `maxlength="${f.maxLength}"` : ''} placeholder="${esc(f.placeholder ?? '')}">${esc(v)}</textarea>`;
     } else {
-      input = `<input id="${id}" type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ''} placeholder="${esc(f.placeholder ?? '')}" ${req}>`;
+      // suggest：打字時跳出用過的值（datalist），也可以打新的
+      const list = f.suggest?.length ? `<datalist id="${id}-list">${f.suggest.map((o) => `<option value="${esc(o)}"></option>`).join('')}</datalist>` : '';
+      input = `<input id="${id}" type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ''} ${list ? `list="${id}-list" autocomplete="off"` : ''} placeholder="${esc(f.placeholder ?? '')}" ${req}>${list}`;
     }
     return `<div class="form-group ${f.wide ? 'form-group-wide' : ''}">${f.section ? `<h4 class="form-section">${esc(f.section)}</h4>` : ''}<label for="${id}"><span class="label-text">${esc(fieldLabel(f, values))}</span>${f.required ? ' *' : ''}</label>${input}${f.hint ? `<p class="form-hint">${esc(f.hint)}</p>` : ''}</div>`;
   };

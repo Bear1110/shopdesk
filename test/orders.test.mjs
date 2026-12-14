@@ -201,19 +201,6 @@ test('商品鍵給人看的文字、篩選 id 解析', async () => {
   assert.equal(resolveFilter('不存在'), null);
 });
 
-test('商品集合：清單上的新商品各記一筆，已經有的不動', async () => {
-  const { newProducts } = await import('../js/orders.js');
-  const lines = [
-    { product: '洗碗精', variant: '檸檬', option_id: '1', qty: 1, order_no: 'A' },
-    { product: '洗碗精', variant: '檸檬', option_id: '1', qty: 1, order_no: 'B', image: 'https://example.com/1.jpg', product_id: '9' }, // 第一列沒圖，第二列有：取有的
-    { product: '洗碗精', variant: '蘋果', option_id: '2', qty: 1, order_no: 'A' },
-    { product: '杯墊', variant: '', sku: 'CS-1', qty: 1, order_no: 'A' },
-  ];
-  const rows = newProducts(lines, { 'opt:2': {} }, T);
-  assert.deepEqual(rows.map((r) => r.key).sort(), ['opt:1', 'sku:CS-1']);
-  assert.deepEqual(rows.find((r) => r.key === 'opt:1'), { key: 'opt:1', name: '洗碗精', variant: '檸檬', image: 'https://example.com/1.jpg', product_id: '9', first_seen: T });
-});
-
 test('給 AI agent 的指令：兩個分頁都寫，訂單紀錄只能往下加', () => {
   const p = agentPrompt({ sheetUrl: 'https://example.com/s', tab: '蝦皮待出貨', archiveTab: '訂單紀錄' });
   assert.match(p, /「訂單紀錄」分頁的最下面/);

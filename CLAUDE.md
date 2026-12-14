@@ -17,8 +17,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 - **資料不丟**（使用者要累積下來做統計、管理）：
   - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：AI agent 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大、瀏覽器放不下），之後做統計頁時才讀。同一筆訂單每天都會出現：第一次≈進單、最後一次≈出貨。
   - 「包貨紀錄」分頁（`PACK_LOG_TAB`，sheetId 902）：訂單出貨（不在清單上、最後打勾超過 3 天）後，網站把「包好了」的時間轉成台灣時間接在最下面，再刪掉那筆訂單的所有勾選（`history.afterRead` ＋ `orders.shippedOrders`）。`marks` 只留清單上的訂單：它每次同步整份上下傳、也存在瀏覽器（約 5MB 上限），不能拿來當永久紀錄。兩台裝置同時處理可能寫兩次，統計時用訂單編號去重。
-  - `products` 是商品集合：試算表清單上出現過的商品自動記一筆（`newProducts`，只新增不覆蓋）。畫面不提供刪除。
-  - 上面兩件事都在同步裡、讀完「待出貨」之後、拿待同步修改之前做（`js/cloud/sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
+  - 包貨紀錄在同步裡、讀完「待出貨」之後、拿待同步修改之前做（`js/cloud/sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
   - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`orders.localTime`）；其他日期都是台灣時間。
 - `EXTRA_TABS`（待出貨、訂單紀錄、包貨紀錄）不在 `SCHEMA` 裡：只會被接在最下面或整份讀，不走 SCHEMA 的同步（待出貨只在「貼上清單」時被網站整份換掉）。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
 - `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機，下次同步整份寫進「待出貨」分頁（`inbox.afterRead` → `sheets.replaceTab`），之後跟 AI agent 寫的走同一條路；分頁在那之間被 AI agent 改過的話，以分頁為準。
@@ -45,9 +44,20 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 
 名稱改 `js/config.js` 的 `APP_NAME`（安裝成 App 的名字另外在 `manifest.webmanifest`）；主題色改 `css/style.css` 的 `--accent` 一行。底色是奶油色亮色系（`:root`），主題色的深淺用 `color-mix` 跟著算。
 
+## 商品與庫存（js/inventory.js 規則、js/stock.js 改庫存、js/products-page.js 畫面）
+
+- 不做會計帳本：`catalog`（商品）＋`lots`（庫存批：地點、數量、到期日、進貨日、進價、狀況、備註），現在的數量就存在批上。
+- **改庫存一律走 `stock.js`**（addLot／setQty／moveQty／editLot／removeProduct）：每次都要原因，排一列「庫存異動」（`STOCK_LOG_TAB` 904）。
+  畫面不要直接 `db.update('lots')`。數量變 0 的批會刪掉；`moved_at` 是最後一次減少的時間（算「多久沒動」）。
+- 要寫進紀錄分頁的列都走 `js/logs.js`：存在 `pending_log` 表（會同步，哪台裝置都能送），同步時寫上去、成功才刪。揀貨紀錄也走這裡。
+- 狀況、異動原因、商品狀態、地點、標籤都是可以自己加的清單（settings `list.<名稱>`，預設在 `inventory.LIST_DEFAULTS`）：不要把選項寫死在畫面裡。
+- 篩選（`FILTER_GROUPS`）：每組選一個、組跟組是「而且」；數字是「這組改選這個」會剩幾個。要加新的篩選就加一組。
+- 蝦皮商品鍵（`orders.itemKey`）記在商品的 `shopee`（逗號分隔）。揀貨單的儲位：對到的商品、正常狀況、最早到期那批的地點（`shopeeIndex`）。
+- 待做：匯入舊的盤點表（專用轉換）＋AI 匯入、提醒（快到期／呆滯／快賣完）、包好時自動扣庫存（要先把蝦皮商品對好）。
+
 ## SCHEMA 的 sheetId
 
-settings 1、marks 2、products 3、（4 已停用：揀貨批次第一版的 batches 表）、（`EXTRA_TABS`：待出貨 900、訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903）。只能新增、不能改號或重用。
+settings 1、marks 2、lots 5、pending_log 6、catalog 7；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：待出貨 900、訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904。只能新增、不能改號或重用。
 
 ## 一定要遵守
 

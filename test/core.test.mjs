@@ -16,33 +16,34 @@ test('型別整理：文字的空白保留、選填 id 不是正整數就是 nul
 
 test('新增、修改、刪除都記進待同步；id 用時間產生不會撞號', () => {
   db._reset({});
-  const a = db.insert('products', { key: 'A', name: 'A' });
-  const b = db.insert('products', { key: 'B', name: 'B' });
+  const a = db.insert('catalog', { name: 'A' });
+  const b = db.insert('catalog', { name: 'B' });
   assert.ok(b.id > a.id);
-  assert.equal(a.location, ''); // 缺值的文字欄位是空白
-  db.update('products', a.id, { location: 'A-1' });
-  db.remove('products', b.id);
-  assert.equal(db.count('products'), 1);
+  assert.equal(a.spec, ''); // 缺值的文字欄位是空白
+  assert.equal(a.status, '在賣'); // 預設值
+  db.update('catalog', a.id, { spec: '大' });
+  db.remove('catalog', b.id);
+  assert.equal(db.count('catalog'), 1);
   assert.equal(db.pendingCount(), 2); // a 改過、b 刪了
 });
 
 test('同步合併：試算表的內容＋這台裝置的修改（以列為單位，最後寫入者勝）', () => {
-  db._reset({ products: [{ id: 1, key: 'a', name: '本機改過' }, { id: 3, key: 'c', name: '本機新增' }] });
-  const taken = { products: { up: new Set(['a', 'c']), del: new Set(['d']) } };
-  const remote = [{ id: 1, key: 'a', name: '舊的' }, { id: 2, key: 'b', name: '別台新增' }, { id: 4, key: 'd', name: '本機刪掉的' }];
-  const m = db.mergeTable('products', remote, taken.products);
-  const names = db.all('products').map((r) => r.name).sort();
+  db._reset({ marks: [{ id: 1, key: 'a', at: '本機改過' }, { id: 3, key: 'c', at: '本機新增' }] });
+  const taken = { marks: { up: new Set(['a', 'c']), del: new Set(['d']) } };
+  const remote = [{ id: 1, key: 'a', at: '舊的' }, { id: 2, key: 'b', at: '別台新增' }, { id: 4, key: 'd', at: '本機刪掉的' }];
+  const m = db.mergeTable('marks', remote, taken.marks);
+  const names = db.all('marks').map((r) => r.at).sort();
   assert.deepEqual(names, ['別台新增', '本機改過', '本機新增']);
   assert.ok(m.remoteDirty); // 要寫回試算表
   assert.ok(m.localChanged); // 本機多了「別台新增」
 });
 
 test('備份：匯出再匯入整個取代，格式不對拒絕', () => {
-  db._reset({ products: [{ id: 1, key: 'a', name: 'A' }] });
+  db._reset({ catalog: [{ id: 1, name: 'A' }] });
   const backup = JSON.parse(JSON.stringify(db.exportAll()));
-  db._reset({ products: [{ id: 9, key: 'x', name: 'X' }, { id: 10, key: 'y', name: 'Y' }] });
+  db._reset({ catalog: [{ id: 9, name: 'X' }, { id: 10, name: 'Y' }] });
   db.replaceAll(backup);
-  assert.deepEqual(db.all('products').map((r) => r.name), ['A']);
+  assert.deepEqual(db.all('catalog').map((r) => r.name), ['A']);
   assert.throws(() => db.replaceAll({ format: 'other', tables: {} }), /備份/);
 });
 

@@ -832,3 +832,50 @@ details.guide .pick-list { margin-top: 8px; }
 }
 /* 固定的「結束這批」不要蓋住最後幾列：清單下面留出按鈕的高度 */
 .pick-list:not(.preview):has(+ .batch-cta-sticky) { padding-bottom: 64px; }
+
+/* ============================================================
+   商品頁（js/products-page.js）
+   ============================================================ */
+.tag-plain { background: var(--bg-input); color: var(--text-secondary); font-weight: 500; }
+.pf-groups { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.pf-group { display: flex; gap: 10px; align-items: baseline; }
+.pf-label { flex: none; width: 3.2rem; font-size: 0.8rem; color: var(--text-muted); }
+.pf-group .filter-chips { margin-bottom: 0; }
+.pf-more { border-style: dashed; }
+.product-list { display: flex; flex-direction: column; gap: 6px; }
+.product-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px;
+  background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); }
+@media (hover: hover) { .product-row:hover { border-color: var(--accent); color: var(--text-primary); } }
+.product-main { display: flex; flex-direction: column; min-width: 0; }
+.product-main b { overflow-wrap: anywhere; }
+.product-main .text-muted { font-size: 0.8rem; }
+.product-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.product-tags:empty { display: none; }
+.product-locs { font-size: 0.8rem; text-align: right; max-width: 18rem; }
+.product-qty { display: flex; flex-direction: column; align-items: flex-end; min-width: 3.5rem; }
+.product-qty b { font-size: 1.25rem; color: var(--text-heading); }
+.product-qty small { color: var(--text-muted); font-size: 0.75rem; }
+.back-link { margin-bottom: 10px; }
+.back-link a { display: inline-flex; align-items: center; gap: 2px; }
+.info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px 16px; margin: 4px 0 12px; }
+.info-grid dt { font-size: 0.78rem; color: var(--text-muted); }
+.info-grid dd { color: var(--text-primary); overflow-wrap: anywhere; }
+.chip-x { background: none; border: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; display: inline-flex; vertical-align: middle; }
+.chip-x svg { width: 12px; height: 12px; }
+.lot-list { display: flex; flex-direction: column; gap: 6px; }
+.lot-row { display: grid; grid-template-columns: 4rem 1fr auto; gap: 12px; align-items: center; padding: 10px 12px;
+  background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.lot-qty { display: flex; flex-direction: column; align-items: center; }
+.lot-qty b { font-size: 1.3rem; color: var(--text-heading); }
+.lot-qty small { color: var(--text-muted); font-size: 0.75rem; }
+.lot-main { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.lot-main .text-muted { flex-basis: 100%; font-size: 0.8rem; }
+.lot-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 599px) {
+  .product-row { grid-template-columns: 1fr auto; }
+  .product-locs { grid-column: 1 / -1; grid-row: 2; text-align: left; max-width: none; }
+  .lot-row { grid-template-columns: 3.2rem 1fr; }
+  .lot-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .pf-group { gap: 6px; }
+  .pf-label { width: 2.6rem; }
+}
