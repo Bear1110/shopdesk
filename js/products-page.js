@@ -6,11 +6,11 @@ import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
-import { tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
+import { joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, keyLabel, pickSub } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
-import { guess, score, MIN_SCORE } from './match.js';
+import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
@@ -63,8 +63,8 @@ function unmapped(products = db.all('catalog'), lines = app.model().lines) {
 }
 
 /** 「可能是：」最像的幾個自己的商品（js/match.js 猜的），點一下就對上 */
-function guessChips(item, products, lines) {
-  const g = guess(item, products, { lines });
+function guessChips(item, guessOf) {
+  const g = guessOf(item);
   if (!g.length) return '';
   return `<span class="filter-chips"><span class="text-muted">可能是：</span>${g.map((x) =>
     filterChip({ action: 'link-guess', label: productLabel(x.product), data: { id: x.product.id, key: item.key } })).join('')}</span>`;
@@ -124,6 +124,7 @@ export function renderProducts(page) {
   const groups = filterGroups(all, state.filters, state.q);
   const lines = app.model().lines;
   const missing = unmapped(products, lines);
+  const guessOf = missing.length ? guesser(products, lines) : null; // 索引每次畫面建一次，每個蝦皮商品共用
   const look = { first: photos.firsts(), defaults: { status: firstOf('status'), condition: firstOf('condition') } }; // 列表每列要的，搜尋時重用
   page.innerHTML = `
     <section class="card">
@@ -144,7 +145,7 @@ export function renderProducts(page) {
       <div class="card-header"><h3>${icon('inbox')}蝦皮上有、還沒建立的商品<small class="card-meta">${missing.length} 個</small></h3></div>
       <p class="form-hint card-hint">待出貨清單上這些商品還沒對到你的商品：揀貨單不知道它們放哪、包好了也不會扣庫存。「可能是」點一下就對上（猜錯可以復原），都不是就建立新商品。</p>
       <div class="product-list">${missing.map((p) => `<div class="product-row">
-        <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc(pickSub(p))}</span>${guessChips(p, products, lines)}</span>
+        <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc(pickSub(p))}</span>${guessChips(p, guessOf)}</span>
         <span></span>
         <button type="button" class="btn btn-outline btn-sm" data-action="product-from-shopee" data-key="${esc(p.key)}">${icon('plus')}建立</button>
       </div>`).join('')}</div>
@@ -174,7 +175,7 @@ export function renderProduct(page, id) {
   const p = db.get('catalog', id);
   if (!p) { page.innerHTML = `<section class="card"><div class="empty-state">找不到這個商品。<a href="#products">回商品列表</a></div></section>`; return; }
   const today = db.today();
-  const s = stockOf(stockByProduct(db.where('lots', (l) => l.product_id === p.id), today), p.id);
+  const s = stock.productStock(p.id, today);
   const normal = firstOf('condition');
   const shopee = shopeeOf(p);
   // 對到的蝦皮商品：清單上有的照商品合成一個（一個蝦皮商品記了好幾個身分），清單上沒有的一個鍵一個
@@ -198,7 +199,7 @@ export function renderProduct(page, id) {
       </dl>
       <div class="settings-row">
         <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
-          <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join(','))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
+          <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join('\n'))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
       </div>
     </section>
@@ -299,7 +300,7 @@ function productModal(id = null, preset = {}) {
 }
 
 function deleteProduct(p) {
-  const s = stockOf(stockByProduct(db.where('lots', (l) => l.product_id === p.id)), p.id);
+  const s = stock.productStock(p.id);
   confirmTyped({
     title: `刪除「${productLabel(p)}」？`,
     body: s.qty ? `這個商品還有 ${fmt(s.qty, 0)} 件庫存（${s.lots.length} 批），會一起刪掉，並在「庫存異動」記下來。` : '這個商品沒有庫存。',
@@ -391,17 +392,23 @@ function linkShopeeModal(id) {
   modal.querySelector('.sheet-list').onclick = (e) => {
     const b = e.target.closest('[data-key]');
     if (!b) return;
-    try { catalog.linkShopee(id, items.find((x) => x.key === b.dataset.key).keys); } catch (err) { toast(err.message, 'error'); return; }
-    closeModal();
-    toast('已對到這個商品');
-    app.render();
+    if (linkItem(id, items.find((x) => x.key === b.dataset.key))) closeModal();
   };
+}
+
+/** 把蝦皮商品（pickList 的一列）對到商品 id：提示可以復原。回傳有沒有成功 */
+function linkItem(id, item) {
+  if (!item) return false;
+  try { catalog.linkShopee(id, item.keys); } catch (err) { toast(err.message, 'error'); return false; }
+  toast(`已對到「${productLabel(db.get('catalog', id))}」`, 'success', { action: { label: '復原', run: () => { catalog.unlinkShopee(id, item.keys); app.render(); } } });
+  app.render();
+  return true;
 }
 
 function productFromShopee(key) {
   const x = pickList(app.model().lines).find((i) => i.key === key);
   if (!x) return;
-  productModal(null, { name: x.product, spec: x.variant, image: x.image, shopee: x.keys.join(',') });
+  productModal(null, { name: x.product, spec: x.variant, image: x.image, shopee: joinKeys(x.keys) });
 }
 
 // ---------------------------------------------------------------- AI 匯入
@@ -455,15 +462,9 @@ export const ACTIONS = {
   'new-product': () => productModal(),
   'edit-product': (el) => productModal(Number(el.dataset.id)),
   'product-from-shopee': (el) => productFromShopee(el.dataset.key),
-  'link-guess': (el) => {
-    const item = unmapped().find((x) => x.key === el.dataset.key);
-    if (!item) return;
-    try { catalog.linkShopee(Number(el.dataset.id), item.keys); } catch (err) { toast(err.message, 'error'); return; }
-    toast(`已對到「${productLabel(db.get('catalog', Number(el.dataset.id)))}」`, 'success', { action: { label: '復原', run: () => { catalog.unlinkShopee(Number(el.dataset.id), item.keys); app.render(); } } });
-    app.render();
-  },
+  'link-guess': (el) => linkItem(Number(el.dataset.id), unmapped().find((x) => x.key === el.dataset.key)),
   'link-shopee': (el) => linkShopeeModal(Number(el.dataset.id)),
-  'unlink-shopee': (el) => { catalog.unlinkShopee(Number(el.dataset.id), el.dataset.keys.split(',')); app.render(); },
+  'unlink-shopee': (el) => { catalog.unlinkShopee(Number(el.dataset.id), el.dataset.keys.split('\n')); app.render(); },
   'add-lot': (el) => addLotModal(Number(el.dataset.id)),
   'lot-qty': (el) => lotQtyModal(Number(el.dataset.id)),
   'lot-move': (el) => lotMoveModal(Number(el.dataset.id)),

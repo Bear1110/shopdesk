@@ -24,8 +24,13 @@ export function parseList(text) {
 
 /** 標籤欄（逗號分隔）→ 陣列 */
 export const tagsOf = (p) => parseList(p.tags);
-/** 對到的蝦皮商品鍵（orders.itemKey，逗號分隔）→ 陣列 */
-export const shopeeOf = (p) => parseList(p.shopee);
+/**
+ * 對到的蝦皮商品鍵（orders.itemKeys）→ 陣列。一行一個（joinKeys）：名稱｜規格裡常常有逗號、頓號（「米色,45x30」），不能用 parseList 切。
+ * 以前用逗號分隔：只在逗號後面像是下一個鍵（opt:、sku:、或含「｜」的名稱）時才切
+ */
+export const shopeeOf = (p) => [...new Set(String(p.shopee ?? '').split(/\n|,(?=\s*(?:opt:|sku:|[^,\n｜]*｜))/).map((s) => s.trim()).filter(Boolean))];
+/** 蝦皮商品鍵 → 存的文字（一行一個） */
+export const joinKeys = (keys) => [...new Set(keys)].join('\n');
 
 /** 商品顯示名稱：品牌 名稱 規格 */
 export const productLabel = (p) => [p.brand, p.name, p.spec].filter(Boolean).join(' ');
@@ -197,13 +202,16 @@ export const SORTS = {
 };
 
 /**
- * 揀貨單用：蝦皮商品鍵 → { location, note, image, productId }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }；normal：正常的狀況，清單第一個）。地點取正常狀況、最早到期的那一批（先到期先出），有好幾個地點就列前兩個
+ * 揀貨單用：蝦皮商品鍵 → { location, note, image, productId }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }；normal：正常的狀況，清單第一個）。地點取可以出貨的批（goodLots）裡最早到期的那一批（先到期先出），有好幾個地點就列前兩個
  */
-export function shopeeIndex(products, stock, photos = {}, normal = LIST_DEFAULTS.condition[0]) {
+/** 可以出貨的批：有數量、狀況正常（normal：清單第一個；沒寫的也算）、沒過期。先到期的在前（照 stockByProduct 排的順序）。揀貨地點和扣庫存都用這個 */
+export const goodLots = (s, normal, today) =>
+  s.lots.filter((l) => l.qty > 0 && (l.condition || normal) === normal && expiryStatus(l.expiry, today) !== 'expired');
+
+export function shopeeIndex(products, stock, { photos = {}, normal = LIST_DEFAULTS.condition[0], today = '' } = {}) {
   const out = {};
   for (const p of products) {
-    const s = stockOf(stock, p.id);
-    const good = s.lots.filter((l) => l.qty > 0 && (!l.condition || l.condition === normal));
+    const good = goodLots(stockOf(stock, p.id), normal, today);
     const locs = [...new Set(good.map((l) => l.location).filter(Boolean))];
     const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', productId: p.id, image: photos[p.id] || p.image || '' };
     for (const k of shopeeOf(p)) out[k] = info;
@@ -221,5 +229,5 @@ export const optionIds = (p) => shopeeOf(p).filter((k) => k.startsWith('opt:')).
 /** 存回去：表單填的 ID ＋ 原本的其他鍵 */
 export function withOptionIds(p, text) {
   const ids = parseList(text).map((x) => x.replace(/\D/g, '')).filter(Boolean);
-  return [...shopeeOf(p).filter((k) => !k.startsWith('opt:')), ...ids.map((x) => `opt:${x}`)].join(',');
+  return joinKeys([...shopeeOf(p).filter((k) => !k.startsWith('opt:')), ...ids.map((x) => `opt:${x}`)]);
 }

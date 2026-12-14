@@ -137,6 +137,9 @@ export const itemKey = (line) => itemKeys(line)[0];
  * 一列能認的所有身分：選項ID、貨號、名稱｜規格（照這個順序，第一個就是 itemKey）。
  * 對應商品時全部記下來、比對時任何一個對上就算：AI agent 寫的有選項ID、自己貼的蝦皮匯出檔沒有，兩種都對得到
  */
+/** 這一列對到的商品資訊（index：蝦皮商品鍵 → 資訊，例如 shopeeIndex）：任何一個身分對上就算 */
+export const infoOf = (line, index) => itemKeys(line).map((k) => index[k] ?? (index.get ? index.get(k) : undefined)).find(Boolean);
+
 export function itemKeys(line) {
   const sku = line.option_sku || line.sku;
   return [line.option_id && `opt:${line.option_id}`, sku && `sku:${sku}`, `${line.product}｜${line.variant}`].filter(Boolean);
@@ -302,7 +305,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
     const keys = itemKeys(l);
-    const info = keys.map((x) => products[x]).find(Boolean);
+    const info = infoOf(l, products);
     const gk = info?.productId ? `prod:${info.productId}` : keys[0];
     const g = groups.get(gk) ?? { key: gk, info, keys: new Set(), product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;

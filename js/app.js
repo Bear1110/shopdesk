@@ -43,7 +43,7 @@ function model() {
     // 揀貨單用（用到才算）：batch 這批的、next 下一批（沒有進行中的批次時就是全部還要揀的）、missing 這批但不在清單上的
     get split() { return (split ??= batchSplit(lines, marks, batch?.orders ?? new Set())); },
     // 揀貨單用（用到才算）：蝦皮商品鍵 → { location, note, image }
-    get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), photos.firsts(), firstOf('condition'))); },
+    get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), { photos: photos.firsts(), normal: firstOf('condition'), today })); },
   };
 }
 
@@ -109,6 +109,7 @@ const rowOpts = (m) => ({ showShop: m.multiShop, flagUnmapped: db.count('catalog
 
 function renderPick() {
   const m = model();
+  const opts = rowOpts(m);
   const lines = scopeLines(m);
   const picks = pickList(lines, { products: m.products, marks: m.marks });
   const s = summary(picks, orderList(lines, { marks: m.marks, today: m.today }));
@@ -140,7 +141,7 @@ function renderPick() {
       </div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickScope === 'due' ? '今天要出的 ' : ''}${ordersToPick(lines, m.marks).size} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
-      ${picks.length ? `<div class="pick-list ${active ? '' : 'preview'}">${picks.map((p) => pickRow(p, active, rowOpts(m))).join('')}</div>` : `<div class="empty-state">${emptyPick(m)}</div>`}
+      ${picks.length ? `<div class="pick-list ${active ? '' : 'preview'}">${picks.map((p) => pickRow(p, active, opts)).join('')}</div>` : `<div class="empty-state">${emptyPick(m)}</div>`}
       ${active ? `<button type="button" class="btn btn-primary batch-cta batch-cta-sticky" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
     </section>`;
@@ -160,11 +161,12 @@ const hhmm = (s) => String(s ?? '').match(/(\d{1,2}:\d{2})/)?.[1] ?? '';
 function nextBatchSection(next, orders, m) {
   const picks = pickList(next, { products: m.products, marks: m.marks });
   const units = picks.reduce((n, p) => n + p.qty, 0);
+  const opts = rowOpts(m);
   return `<details class="next-batch">
     <summary><span class="next-batch-title">${icon('inbox')}下一批</span>
       <span class="tag tag-warn">新進來 ${orders} 筆訂單 · ${units} 件</span>
       <span class="next-batch-note">這批結束後再揀 <span class="next-batch-arrow">${icon('chevron-right')}</span></span></summary>
-    <div class="pick-list preview">${picks.map((p) => pickRow(p, false, rowOpts(m))).join('')}</div>
+    <div class="pick-list preview">${picks.map((p) => pickRow(p, false, opts)).join('')}</div>
   </details>`;
 }
 
@@ -335,7 +337,6 @@ function renderOrders() {
   if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, m.lines.length > 0, m.multiShop); applyIcons(page); };
 }
 
-/** 包好了：順便把這筆訂單的商品都算揀好；取消包好不動揀貨的勾 */
 /** 包好了：順便把這筆訂單的商品都算揀好，自動扣庫存（js/packing.js），提示扣了什麼、可以復原。取消包好就加回去 */
 function togglePack(orderNo) {
   const m = model();
@@ -343,7 +344,8 @@ function togglePack(orderNo) {
     const back = packing.unpack(orderNo);
     if (back) toast(`已取消包好，${back} 件加回庫存`, 'info');
   } else {
-    const r = packing.pack(orderNo, m.lines.filter((l) => l.order_no === orderNo), m.products, m.marks);
+    const r = packing.pack(orderNo, m);
+    if (!db.count('catalog')) { render(); return; } // 沒在用商品／庫存：跟以前一樣，不提示
     const warn = r.short.length || r.unmapped;
     toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } }, timeout: warn ? 10000 : 6000 });
   }
@@ -352,10 +354,9 @@ function togglePack(orderNo) {
 
 /** 「已包好。扣庫存：Fairy 洗碗精 檸檬 −2（A倉）；庫存不夠：…；1 件還沒對應商品，沒扣」 */
 function packMessage(r) {
-  const name = (p) => productLabel(p);
   const parts = [
-    r.shipped.length && `扣庫存：${r.shipped.map((s) => `${name(s.product)} −${s.n}（${s.places.join('、')}）`).join('、')}`,
-    r.short.length && `庫存不夠：${r.short.map((s) => `${name(s.product)} 差 ${s.n}`).join('、')}`,
+    r.shipped.length && `扣庫存：${r.shipped.map((s) => `${productLabel(s.product)} −${s.n}（${s.places.join('、')}）`).join('、')}`,
+    r.short.length && `庫存不夠：${r.short.map((s) => `${productLabel(s.product)} 差 ${s.n}`).join('、')}`,
     r.unmapped && `${r.unmapped} 件還沒對到商品，沒扣（到「商品」對應）`,
   ].filter(Boolean);
   return `已包好。${parts.join('；') || '沒有要扣的庫存。'}`;

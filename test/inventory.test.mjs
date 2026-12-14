@@ -122,7 +122,7 @@ test('庫存分段篩選照大小排；先到期排序不算已經過期的；�
   assert.deepEqual(rows.sort(SORTS.expiry.cmp).map((r) => r.p.id), [3, 1]);
   const p = { shopee: 'opt:9,sku:CS-1,杯子｜白' };
   assert.deepEqual(optionIds(p), ['9']);
-  assert.equal(withOptionIds(p, '9, 206911746946、 abc'), 'sku:CS-1,杯子｜白,opt:9,opt:206911746946');
+  assert.equal(withOptionIds(p, '9, 206911746946、 abc'), 'sku:CS-1\n杯子｜白\nopt:9\nopt:206911746946');
 });
 
 test('刪掉商品：批、照片一起刪，有庫存的記一列', () => {
@@ -200,14 +200,14 @@ test('蝦皮商品記好幾個身分：選項ID 對到的，名稱｜規格也�
   const agent = { option_id: '111', product: 'Fairy洗碗精', variant: '檸檬', qty: 1, order_no: 'A' };
   assert.deepEqual(itemKeys(agent), ['opt:111', 'Fairy洗碗精｜檸檬']);
   assert.equal(catalog.learnKeys([agent]), true);
-  assert.equal(db.get('catalog', 1).shopee, 'opt:111,Fairy洗碗精｜檸檬');
+  assert.equal(db.get('catalog', 1).shopee, 'opt:111\nFairy洗碗精｜檸檬');
   assert.equal(catalog.learnKeys([agent]), false); // 學過了
   const pasted = { product: 'Fairy洗碗精', variant: '檸檬', qty: 2, order_no: 'B' };
   const idx = shopeeIndex(db.all('catalog'), stockByProduct([], T));
   assert.equal(pickList([agent, pasted], { products: idx }).length, 1); // 同一個商品合成一列
   catalog.linkShopee(1, ['opt:222', 'X｜白']);
   catalog.unlinkShopee(1, ['opt:222', 'X｜白']);
-  assert.equal(db.get('catalog', 1).shopee, 'opt:111,Fairy洗碗精｜檸檬');
+  assert.equal(db.get('catalog', 1).shopee, 'opt:111\nFairy洗碗精｜檸檬');
 });
 
 test('包好了自動扣庫存：正常、沒過期、先到期的先扣；不夠回報；取消包好原樣加回去（扣光的批重建）；出貨後不再記', async () => {
@@ -226,8 +226,8 @@ test('包好了自動扣庫存：正常、沒過期、先到期的先扣；不�
     { order_no: 'O1', option_id: '1', product: '杯子', variant: '', qty: 3 },
     { order_no: 'O1', option_id: '9', product: '沒對應', variant: '', qty: 1 },
   ];
-  const products = shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), db.today()));
-  const r = packing.pack('O1', lines, products, new Set());
+  const products = shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), db.today()), { today: db.today() });
+  const r = packing.pack('O1', { lines, products, marks: new Set() });
   assert.deepEqual([r.shipped[0].n, r.shipped[0].places, r.short, r.unmapped], [3, ['A', 'B'], [], 1]);
   assert.ok(!db.get('lots', 10)); // A 扣光刪掉
   assert.equal(db.get('lots', 11).qty, 4);
@@ -236,10 +236,17 @@ test('包好了自動扣庫存：正常、沒過期、先到期的先扣；不�
   assert.deepEqual(db.all('lots').filter((l) => l.location === 'A' || l.location === 'B').map((l) => [l.location, l.qty, l.expiry]).sort(), [['A', 2, '2027-01'], ['B', 5, '2028-01']]);
   assert.ok(!db.all('marks').some((m) => m.key === packMark('O1')));
   assert.equal(db.getSetting('shipped.O1'), '');
-  const big = packing.pack('O2', [{ order_no: 'O2', option_id: '1', product: '杯子', variant: '', qty: 20 }], products, new Set());
+  const big = packing.pack('O2', { lines: [{ order_no: 'O2', option_id: '1', product: '杯子', variant: '', qty: 20 }], products, marks: new Set() });
   assert.deepEqual(big.short.map((s) => s.n), [13]); // 只有 7 件可以扣
   packing.forget('O2');
   assert.equal(packing.unpack('O2'), 0); // 出貨後清掉了：取消不會加回去
   const log = db.all('pending_log').flatMap((x) => JSON.parse(x.rows)).map((row) => row[9]);
   assert.ok(log.includes('出貨') && log.includes('取消出貨'));
+});
+
+test('蝦皮商品鍵一行一個：名稱｜規格裡的逗號、頓號不會被切開；以前逗號分隔的也讀得懂', async () => {
+  const { shopeeOf, joinKeys } = await import('../js/inventory.js');
+  const keys = ['opt:1', '亞麻餐墊｜米色,45x30', '杯子、碗｜白，大'];
+  assert.deepEqual(shopeeOf({ shopee: joinKeys(keys) }), keys);
+  assert.deepEqual(shopeeOf({ shopee: 'opt:1,sku:A,亞麻餐墊｜米色,45x30' }), ['opt:1', 'sku:A', '亞麻餐墊｜米色,45x30']); // 舊的
 });

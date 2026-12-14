@@ -3,7 +3,7 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { shopeeOf, productLabel } from './inventory.js';
+import { shopeeOf, joinKeys, productLabel } from './inventory.js';
 import { sameKey } from './stock-import.js';
 import { itemKeys } from './orders.js';
 import { firstOf } from './lists.js';
@@ -17,24 +17,24 @@ function checkShopee(id, keys) {
   if (clash) throw new Error(`有蝦皮商品已經對到「${productLabel(clash)}」了：一個蝦皮商品只能對到一個商品`);
 }
 
-/** 存商品：id 是 null 就新增。v 裡的 shopee 是逗號分隔的蝦皮鍵。回傳存好的那一列 */
+/** 存商品：id 是 null 就新增。v 裡的 shopee 是蝦皮鍵（joinKeys）。回傳存好的那一列 */
 export function saveProduct(id, v) {
-  checkShopee(id, String(v.shopee ?? '').split(',').filter(Boolean));
+  checkShopee(id, shopeeOf(v));
   return id ? db.update('catalog', id, v) : db.insert('catalog', v);
 }
 
 /** 對到蝦皮商品：keys 是那個蝦皮商品所有的身分（pickList 的 keys），全部記下來 */
 export function linkShopee(id, keys) {
   checkShopee(id, keys);
-  const p = db.get('catalog', id);
-  return db.update('catalog', id, { shopee: [...new Set([...shopeeOf(p), ...keys])].join(',') });
+  return addKeys(id, keys);
 }
+const addKeys = (id, keys) => db.update('catalog', id, { shopee: joinKeys([...shopeeOf(db.get('catalog', id)), ...keys]) });
 
 /** 拿掉對應：keys 一起拿掉 */
 export function unlinkShopee(id, keys) {
   const p = db.get('catalog', id);
   const drop = new Set(keys);
-  return db.update('catalog', id, { shopee: shopeeOf(p).filter((k) => !drop.has(k)).join(',') });
+  return db.update('catalog', id, { shopee: joinKeys(shopeeOf(p).filter((k) => !drop.has(k))) });
 }
 
 /**
@@ -57,7 +57,7 @@ export function learnKeys(lines) {
       add.get(id).push(k);
     }
   }
-  for (const [id, keys] of add) db.update('catalog', id, { shopee: [...shopeeOf(db.get('catalog', id)), ...keys].join(',') });
+  for (const [id, keys] of add) addKeys(id, keys); // 沒對到別的商品的才加，不用再檢查
   return add.size > 0;
 }
 

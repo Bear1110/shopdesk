@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as logs from './logs.js';
 import * as auth from './cloud/auth.js';
 import { STOCK_LOG_TAB } from './config.js';
-import { stockLogRow, stockByProduct, stockOf, expiryStatus } from './inventory.js';
+import { stockLogRow, stockByProduct, stockOf, goodLots } from './inventory.js';
 import { localTime } from './orders.js';
 import { firstOf } from './lists.js';
 
@@ -25,6 +25,20 @@ const qtyOf = (n) => {
   if (!Number.isFinite(q) || q < 0) throw new Error('數量要是 0 以上的數字');
   return q;
 };
+
+/** 一個商品的庫存摘要（js/inventory.js 的 stockByProduct，只算這個商品的批） */
+export const productStock = (id, today = db.today()) => stockOf(stockByProduct(db.where('lots', (l) => l.product_id === id), today), id);
+
+/** 把 n 件加到 target 這批（有的話），沒有就照 like 的樣子（location 可以換）新建一批。記一列 */
+function addBack(product, target, like, n, reason, note) {
+  if (target) {
+    db.update('lots', target.id, { qty: target.qty + n });
+    log(product, target, n, target.qty + n, reason, note);
+  } else {
+    const fresh = db.insert('lots', { ...pickLot(like), product_id: product.id, qty: n, moved_at: like.moved_at });
+    log(product, fresh, n, n, reason, note);
+  }
+}
 
 /** 進貨（或第一次建立一批）：新增一批 */
 export function addLot(product, v, { reason = '進貨', note = '' } = {}) {
@@ -68,13 +82,7 @@ export function moveQty(product, lot, n, toLocation, { note = '' } = {}) {
   const target = db.all('lots').find(same);
   const msg = [`${lot.location || '（沒寫地點）'} → ${to}`, note].filter(Boolean).join('；');
   setQty(product, lot, lot.qty - qty, { reason: '移地點', note: msg });
-  if (target) {
-    db.update('lots', target.id, { qty: target.qty + qty });
-    log(product, target, qty, target.qty + qty, '移地點', msg);
-  } else {
-    const fresh = db.insert('lots', { ...pickLot(lot), location: to, product_id: lot.product_id, qty, moved_at: lot.moved_at });
-    log(product, fresh, qty, qty, '移地點', msg);
-  }
+  addBack(product, target, { ...lot, location: to }, qty, '移地點', msg);
 }
 
 /**
@@ -101,10 +109,8 @@ export function importLots(items, { reason = '匯入', note = '' } = {}) {
  * 不夠的不扣成負的，回報差幾件。回傳 { taken: [{ lot: 扣之前的那批, n }], short }：taken 給取消時原樣加回去
  */
 export function ship(product, n, { note = '' } = {}) {
-  const normal = firstOf('condition');
   const today = db.today();
-  const lots = stockOf(stockByProduct(db.where('lots', (l) => l.product_id === product.id), today), product.id).lots
-    .filter((l) => l.qty > 0 && (l.condition || normal) === normal && expiryStatus(l.expiry, today) !== 'expired');
+  const lots = goodLots(productStock(product.id, today), firstOf('condition'), today);
   let left = qtyOf(n);
   const taken = [];
   for (const lot of lots) {
@@ -119,16 +125,7 @@ export function ship(product, n, { note = '' } = {}) {
 
 /** 取消出貨：ship 扣的原樣加回去（那批扣光被刪掉了就照原樣再建一批），每批記一列「取消出貨」 */
 export function unship(product, taken, { note = '' } = {}) {
-  for (const { lot, n } of taken) {
-    const now = db.get('lots', lot.id);
-    if (now) {
-      db.update('lots', now.id, { qty: now.qty + n });
-      log(product, now, n, now.qty + n, '取消出貨', note);
-    } else {
-      const fresh = db.insert('lots', { ...pickLot(lot), product_id: product.id, qty: n, moved_at: lot.moved_at });
-      log(product, fresh, n, n, '取消出貨', note);
-    }
-  }
+  for (const { lot, n } of taken) addBack(product, db.get('lots', lot.id), lot, n, '取消出貨', note);
 }
 
 /** 刪掉商品：連同它的批（有庫存的話每批記一列「刪除商品」） */

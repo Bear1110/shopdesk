@@ -4,16 +4,17 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { packMark, pickMark, lineKey, itemKeys } from './orders.js';
+import { packMark, pickMark, lineKey, infoOf } from './orders.js';
 import { lotPlace } from './inventory.js';
 
 const shippedKey = (orderNo) => `shipped.${orderNo}`;
 
 /**
- * 包好：lines 是這筆訂單在清單上的列；products 是 model().products（蝦皮商品鍵 → { productId }）；marks 現在的勾選。
+ * 包好：m 是 app 的 model()（清單的列 lines、蝦皮商品鍵 → 商品的 products、現在的勾選 marks）。
  * 回傳 { shipped: [{ product, n, places }], short: [{ product, n }], unmapped: 沒對到商品的件數 }
  */
-export function pack(orderNo, lines, products, marks) {
+export function pack(orderNo, { lines: all, products, marks }) {
+  const lines = all.filter((l) => l.order_no === orderNo);
   const at = db.nowSQL();
   db.insert('marks', { key: packMark(orderNo), at });
   for (const l of lines) { // 包好了就是都揀好了
@@ -23,7 +24,7 @@ export function pack(orderNo, lines, products, marks) {
   const need = new Map(); // 商品 id → 件數
   let unmapped = 0;
   for (const l of lines) {
-    const id = itemKeys(l).map((k) => products[k]).find(Boolean)?.productId;
+    const id = infoOf(l, products)?.productId;
     if (id) need.set(id, (need.get(id) ?? 0) + l.qty);
     else unmapped += l.qty;
   }
