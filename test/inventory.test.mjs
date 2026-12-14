@@ -96,6 +96,8 @@ test('快賣完：庫存 ÷ 每月賣幾件', () => {
   assert.equal(daysLeft({ monthly_out: 0 }, { qty: 15 }), null);
   const st = stockByProduct([{ id: 1, product_id: 9, qty: 10, location: 'A', condition: '正常', moved_at: '2026-12-10 00:00:00' }], T);
   assert.ok(matchesFilters(productRows([{ id: 9, monthly_out: 60, shopee: 'x' }], st, T)[0], { alert: '快賣完' }));
+  assert.ok(matchesFilters(productRows([{ id: 9, shopee: 'x' }], st, T, new Map([[9, 60]]))[0], { alert: '快賣完' })); // 最近 30 天賣 60 件：一樣快賣完
+  assert.ok(!matchesFilters(productRows([{ id: 9, monthly_out: 60, shopee: 'x' }], st, T, new Map([[9, 1]]))[0], { alert: '快賣完' })); // 訂單算的優先
 });
 
 test('排隊的紀錄很多時切成好幾筆，一筆一格放得下（試算表一格 5 萬字）', async () => {

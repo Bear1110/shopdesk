@@ -483,18 +483,33 @@ export function applyFilter(orders, id) {
  * totalOrders, since: 讀到的最早一天（訂單紀錄只讀最後一段，約兩個月）}
  */
 export function productSales(orders, productId, { today, days = 30 } = {}) {
-  const from = new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+  const from = daysAgo(today, days);
   const out = { recent: 0, recentOrders: 0, total: 0, totalOrders: 0, since: '' };
   for (const o of orders) {
     if (o.state === 'cancelled') continue;
     const items = o.items.filter((i) => i.productId === productId);
     if (!items.length) continue;
     const units = unitsOf(items);
-    const day = items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
+    const day = saleDay(items);
     out.total += units;
     out.totalOrders++;
     if (day && (!out.since || day < out.since)) out.since = day;
     if (day >= from) { out.recent += units; out.recentOrders++; }
+  }
+  return out;
+}
+
+const daysAgo = (today, days) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+/** 這筆訂單（這幾個商品）是哪天賣的：下單時間，沒有的話撈取時間 */
+const saleDay = (items) => items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
+
+/** 每個商品最近 days 天賣了幾件：Map 商品 id → 件數（商品列表的「快賣完」；取消的不算，跟 productSales 一樣） */
+export function soldByProduct(orders, { today, days = 30 } = {}) {
+  const from = daysAgo(today, days);
+  const out = new Map();
+  for (const o of orders) {
+    if (o.state === 'cancelled') continue;
+    for (const i of o.items) if (i.productId && saleDay([i]) >= from) out.set(i.productId, (out.get(i.productId) ?? 0) + i.qty);
   }
   return out;
 }

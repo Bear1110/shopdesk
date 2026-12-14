@@ -8,7 +8,7 @@ import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
-import { pickList, keyLabel, pickSub, productSales } from './orders.js';
+import { pickList, keyLabel, pickSub, productSales, soldByProduct } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
@@ -131,7 +131,7 @@ export function renderProducts(page) {
   clearTimeout(searchTimer);
   state.filters ??= { status: firstOf('status') };
   const products = db.all('catalog');
-  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today()); // 每個商品算一次，搜尋時重用
+  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), soldByProduct(app.model().orders, { today: db.today() })); // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
   const rows = visible(all);
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
   const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
@@ -249,8 +249,8 @@ export function renderProduct(page, id) {
 function salesCard(p, s) {
   const today = db.today();
   const x = productSales(app.model().orders, p.id, { today, days: 30 });
-  const left = x.recent ? Math.round(s.qty / (x.recent / 30)) : null;
-  const old = p.monthly_out ? `<p class="form-hint">以前盤點表推估：每月約 ${fmt(p.monthly_out, 0)} 件${daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天` : ''}。</p>` : '';
+  const left = x.recent ? daysLeft(p, { ...s, sold30: x.recent }) : null; // 跟列表的「快賣完」同一個算法
+  const old = p.monthly_out ? `<p class="form-hint">以前盤點表推估：每月約 ${fmt(p.monthly_out, 0)} 件${x.recent ? '（最近有訂單，上面照訂單算）' : daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天` : ''}。</p>` : '';
   if (!x.total && !old) return '';
   return `<div class="sales-box">
     <div class="price-big">

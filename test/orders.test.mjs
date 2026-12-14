@@ -412,4 +412,6 @@ test('productSales：最近 30 天賣了幾件（取消的不算；日期用下�
     o('C', 'cancelled', [{ productId: 1, qty: 9, ordered_at: '2026-12-12' }]),
   ];
   assert.deepEqual(productSales(orders, 1, { today: '2026-12-15' }), { recent: 2, recentOrders: 1, total: 3, totalOrders: 2, since: '2026-10-01' });
+  const { soldByProduct } = await import('../js/orders.js');
+  assert.deepEqual([...soldByProduct(orders, { today: '2026-12-15' })], [[1, 2]]); // 商品 2 沒有日期：不算最近
 });

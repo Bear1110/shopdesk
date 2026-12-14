@@ -113,9 +113,13 @@ export function isStale(s, today) {
 export const QTY_BUCKETS = [['沒庫存', 0, 0], ['1–9', 1, 9], ['10–49', 10, 49], ['50–199', 50, 199], ['200 以上', 200, Infinity]];
 export const qtyBucket = (q) => (QTY_BUCKETS.find(([, lo, hi]) => q >= lo && q <= hi) ?? QTY_BUCKETS[0])[0];
 
-/** 推估還能賣幾天：庫存 ÷ 每月賣幾件（monthly_out，匯入舊表時推估）。沒有推估值回傳 null */
+/**
+ * 推估還能賣幾天：庫存 ÷ 每月賣幾件。每月賣幾件用 s.sold30（最近 30 天訂單紀錄裡賣的，orders.soldByProduct），
+ * 沒有的話用 monthly_out（以前匯入盤點表時推估的）。都沒有回傳 null
+ */
 export function daysLeft(p, s) {
-  return p.monthly_out > 0 ? Math.round((s.qty / p.monthly_out) * 30) : null;
+  const monthly = s.sold30 > 0 ? s.sold30 : p.monthly_out;
+  return monthly > 0 ? Math.round((s.qty / monthly) * 30) : null;
 }
 /** 還能賣幾天以內算「快賣完」 */
 export const LOW_DAYS = 30;
@@ -141,9 +145,10 @@ export const FILTER_GROUPS = [
  * 商品列表用的列：每個商品的篩選值、搜尋字、名稱、壓了多少錢先算好一次，篩選、分組計數、排序都直接用
  * → [{ p, s, facets: { 組: [值] }, hay, label, worth }]
  */
-export function productRows(products, stock, today) {
+/** sold：商品 id → 最近 30 天賣了幾件（orders.soldByProduct），算「快賣完」 */
+export function productRows(products, stock, today, sold = new Map()) {
   return products.map((p) => {
-    const s = stockOf(stock, p.id);
+    const s = { ...stockOf(stock, p.id), sold30: sold.get(p.id) ?? 0 };
     return {
       p, s,
       facets: Object.fromEntries(FILTER_GROUPS.map((g) => [g.key, g.values(p, s, today)])),
