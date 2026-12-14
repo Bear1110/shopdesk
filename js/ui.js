@@ -121,7 +121,8 @@ export function raise(el) {
 
 /**
  * 短訊息。type：success | error | info。
- * action: { label, run } 加一個按鈕（按了才消失，或 timeout 毫秒後消失）；id 相同的訊息不重複出現。
+ * 一般訊息 3 秒後消失。action: { label, run } 加一個按鈕（例如「復原」），留久一點讓人來得及按：
+ * 預設 8 秒（timeout 可改；timeout: 0 表示按了才消失）。id 相同的訊息不重複出現。
  */
 export function toast(message, type = 'success', { action, id, timeout } = {}) {
   if (id && document.getElementById(id)) return;
@@ -141,8 +142,12 @@ export function toast(message, type = 'success', { action, id, timeout } = {}) {
     btn.textContent = action.label;
     btn.addEventListener('click', () => { t.remove(); action.run(); });
     t.appendChild(btn);
-    if (timeout) setTimeout(() => t.remove(), timeout);
-    else t.classList.add('toast-sticky');
+    t.classList.add('toast-action');
+    const ms = timeout ?? 8000;
+    if (ms) {
+      t.style.animation = `slideIn 0.25s ease, fadeOut 0.3s ease ${(ms - 300) / 1000}s forwards`;
+      setTimeout(() => t.remove(), ms);
+    } else t.style.animation = 'slideIn 0.25s ease';
     return;
   }
   setTimeout(() => t.remove(), 3000);
