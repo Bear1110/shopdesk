@@ -136,7 +136,7 @@ await sleep(1500);
 // 揀貨單：兩個賣場的同一個商品合成一列、標各幾件
 await go('#pick');
 const fairy = await js(`[...document.querySelectorAll('.pick-row')].find((r) => r.textContent.includes('Fairy'))?.textContent.replace(/\\s+/g, ' ')`);
-await check('揀貨單：兩個賣場的同一個商品合成一列（甲店 ×2、乙店 ×1）', fairy?.includes('甲店 ×2') && fairy?.includes('乙店 ×1'), fairy);
+await check('揀貨單：兩個賣場的同一個商品合成一列，標出各幾件（甲店 2、乙店 1）', fairy?.includes('甲店 2') && fairy?.includes('乙店 1'), fairy);
 await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));
 await check('揀貨單：最新一次沒撈到的訂單有提醒', await js(`document.querySelector('[data-action=show-gone]') != null`));
 

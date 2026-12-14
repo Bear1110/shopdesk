@@ -8,7 +8,7 @@ import { ARCHIVE_TAB } from './config.js';
 import { pickList, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
 import { productLabel } from './inventory.js';
 import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local } from './ui.js';
-import { page, state, render, current, staleNote, sourceProblem, shopTabs, bindShopTab, goneCount } from './view.js';
+import { page, state, render, current, staleNote, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -38,7 +38,7 @@ const searched = (orders) => orders.filter((o) =>
 const STATE_TAG = {
   gone: '<span class="tag tag-warn">不在清單上了</span>', shipped: '<span class="tag">已寄出</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
 };
-const orderTags = (o, showShop) => `${showShop && o.shop ? `<span class="tag tag-plain">${esc(o.shop)}</span>` : ''}${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}`;
+const orderTags = (o, showShop) => `${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.cod ? `<span class="tag tag-warn">貨到付款${o.paid ? ` $${esc(o.paid)}` : ''}</span>` : ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
 /** 訂單的按鈕：清單上的「包好了」；不在清單上、還沒確認的「已寄出／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
@@ -61,7 +61,7 @@ function orderFilterChips(scoped) {
 }
 
 /** hasLines：清單上有沒有東西（空的時候說「全部包好了」還是「沒有訂單」） */
-/** showShop：有好幾個賣場時訂單標出賣場（current().multiShop） */
+/** showShop：有好幾個賣場時是賣場名稱清單（current().shopNames，標出賣場、配色用），不然 false */
 function orderListHTML(filtered, hasLines, showShop, scope) {
   const orders = searched(filtered);
   if (!orders.length) {
@@ -126,7 +126,7 @@ export function renderOrders(item) {
       ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
       ${problem || `${orderFilterChips(scoped)}
       <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
-      <div id="order-list">${orderListHTML(filtered, m.lines.length > 0, m.multiShop, scope)}</div>`}
+      <div id="order-list">${orderListHTML(filtered, m.lines.length > 0, m.multiShop && m.shopNames, scope)}</div>`}
     </section>`;
   bindShopTab();
   const scopeEl = $('#order-scope');
@@ -134,7 +134,7 @@ export function renderOrders(item) {
   const view = $('#order-view');
   view.onchange = () => { state.orderView = view.value; local.set('orderView', view.value); render(); };
   const search = $('#search');
-  if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, m.lines.length > 0, m.multiShop, scope); applyIcons(page); };
+  if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, m.lines.length > 0, m.multiShop && m.shopNames, scope); applyIcons(page); };
 }
 
 /** 包好了：順便把這筆訂單的商品都算揀好，自動扣庫存（js/packing.js），提示扣了什麼、可以復原。取消包好就加回去 */

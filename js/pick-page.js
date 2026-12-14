@@ -7,7 +7,7 @@ import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
 import { pickList, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc } from './ui.js';
-import { page, state, render, current, sourceMeta, staleNote, sourceProblem, refreshBtn, shopTabs, bindShopTab, goneNote } from './view.js';
+import { page, state, render, current, sourceMeta, staleNote, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -20,7 +20,7 @@ function emptyPick(m) {
 }
 
 
-const rowOpts = (m) => ({ showShop: m.multiShop, flagUnmapped: db.count('catalog') > 0 });
+const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames, flagUnmapped: db.count('catalog') > 0 });
 
 export function renderPick() {
   const m = current();
@@ -119,10 +119,10 @@ function endBatch() {
 
 /** active：可以打勾；false 是預覽（還沒開始揀貨、或下一批），只能看 */
 /**
- * showShop：有好幾個賣場時標出這個商品是哪個賣場的（混的話標各幾件）
+ * showShop：有好幾個賣場時標出各賣場各幾件（例：共 8 件＝甲店 6＋乙店 2）
  * flagUnmapped：有建商品的話，還沒對到商品的標「未對應」（揀貨單不知道它放哪、包好了也不會扣庫存）
  */
-function pickRow(p, active = true, { showShop = false, flagUnmapped = false } = {}) {
+function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmapped = false } = {}) {
   const sub = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : '', p.productNote].filter(Boolean).join(' · ');
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
   return `<div class="pick-item"><button type="button" class="pick-row ${p.picked ? 'done' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'disabled'}>
@@ -130,7 +130,7 @@ function pickRow(p, active = true, { showShop = false, flagUnmapped = false } = 
     <span class="pick-loc ${p.location ? "" : "none"}">${esc(p.location) || "—"}</span>
     ${thumb(p.image)}
     <span class="pick-main"><b>${esc(p.product)}${flagUnmapped && !p.mapped ? ' <span class="tag tag-warn">未對應</span>' : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
-      ? `<span class="product-tags">${p.shops.map(([shop, n]) => `<span class="tag tag-plain">${esc(shop)}${p.shops.length > 1 ? ` ×${n}` : ''}</span>`).join('')}</span>` : ''}</span>
+      ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`
       : `<b>×${p.qty}</b><small>${orders}</small>`}</span>

@@ -76,6 +76,13 @@ export const refreshBtn = (cls = 'btn-primary') => {
 };
 
 /** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
+/**
+ * 賣場標籤：色點＋名稱（＋件數 n）。顏色照賣場在 names（current().shopNames）裡的順序，
+ * 好幾個賣場混在一起時一眼分得出來（照名稱雜湊的話兩個賣場可能撞同一色）
+ */
+export const shopTag = (name, n, names = []) =>
+  `<span class="shop-tag shop-c${Math.max(0, names.indexOf(name)) % 5}">${esc(shopLabel(name))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
+
 export function shopTabs(m) {
   if (m.shopNames.length < 2) return '';
   return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
