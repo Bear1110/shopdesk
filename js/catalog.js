@@ -5,10 +5,13 @@ import * as db from './db.js';
 import * as stock from './stock.js';
 import { shopeeOf, productLabel } from './inventory.js';
 import { sameKey } from './stock-import.js';
+import { firstOf } from './lists.js';
 
-/** 這些蝦皮鍵有沒有已經對到別的商品（id：自己，可以是 null）。有的話丟錯 */
+/** 這次新加的蝦皮鍵有沒有已經對到別的商品（id：自己，可以是 null）。有的話丟錯。原本就有的不檢查：舊資料重複了也還能改別的欄位 */
 function checkShopee(id, keys) {
-  const mine = new Set(keys);
+  const had = new Set(id ? shopeeOf(db.get('catalog', id) ?? {}) : []);
+  const mine = new Set(keys.filter((k) => !had.has(k)));
+  if (!mine.size) return;
   const clash = db.all('catalog').find((o) => o.id !== id && shopeeOf(o).some((k) => mine.has(k)));
   if (clash) throw new Error(`有蝦皮商品已經對到「${productLabel(clash)}」了：一個蝦皮商品只能對到一個商品`);
 }
@@ -41,8 +44,9 @@ export function importPlan(plan) {
   for (const x of plan) {
     const old = byKey.get(sameKey(x.product));
     const fields = Object.fromEntries(Object.entries(x.product).filter(([, v]) => v != null && v !== ''));
+    fields.status ??= firstOf('status');
     if (old) {
-      db.update('catalog', old.id, { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall, status: fields.status ?? old.status });
+      db.update('catalog', old.id, { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall, ...(x.product.status ? { status: x.product.status } : {}) });
       update++;
       continue;
     }

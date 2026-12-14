@@ -4,9 +4,9 @@
 import * as db from './db.js';
 import * as stock from './stock.js';
 import * as catalog from './catalog.js';
-import { listOf, firstOf, saveList } from './lists.js';
+import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
-import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
+import { tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, keyLabel, pickSub } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
@@ -43,11 +43,10 @@ export function listsCard() {
 }
 
 function editList(name) {
-  const saved = parseList(db.getSetting(`list.${name}`));
   formModal({
     title: LIST_LABELS[name],
     subtitle: `一行一個。${LIST_HINTS[name]}`,
-    values: { items: (saved.length ? saved : LIST_DEFAULTS[name]).join('\n') },
+    values: { items: savedList(name).join('\n') },
     fields: [{ name: 'items', label: '選項', type: 'textarea', rows: 8, wide: true }],
     onSave(v) { saveList(name, v.items); },
     afterSave: app.render,
@@ -73,7 +72,7 @@ function filterChips(groups) {
     const shown = opened ? g.options : g.options.slice(0, limit);
     return `<div class="pf-group"><span class="pf-label">${g.label}</span><div class="filter-chips">${shown.map((o) =>
       filterChip({ action: 'pf', label: o.label, count: o.count, on: state.filters[g.key] === o.value, data: { group: g.key, value: o.value } })).join('')}${g.options.length > limit
-      ? `<button type="button" class="filter-chip pf-more" data-action="pf-more" data-group="${g.key}">${opened ? '收起' : `更多 ${g.options.length - limit}`}</button>` : ''}</div></div>`;
+      ? filterChip({ action: 'pf-more', label: opened ? '收起' : `更多 ${g.options.length - limit}`, data: { group: g.key }, cls: 'pf-more' }) : ''}</div></div>`;
   }).join('')}</div>`;
 }
 
@@ -102,9 +101,11 @@ function productRow({ p, s }, photo, defaults) {
   </a>`;
 }
 
-const visible = (all) => all.filter((r) => matchesFilters(r, state.filters, state.q)).sort(SORTS[state.sort].cmp);
+const visible = (all) => filterRows(all, state.filters, state.q).sort(SORTS[state.sort].cmp);
+let searchTimer = null; // 搜尋框的延遲重畫：重畫整頁時取消，不然會把舊資料畫回去
 
 export function renderProducts(page) {
+  clearTimeout(searchTimer);
   state.filters ??= { status: firstOf('status') };
   const products = db.all('catalog');
   const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today()); // 每個商品算一次，搜尋時重用
@@ -113,6 +114,7 @@ export function renderProducts(page) {
   const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
   const groups = filterGroups(all, state.filters, state.q);
   const missing = unmapped(products);
+  const look = { first: photos.firsts(), defaults: { status: firstOf('status'), condition: firstOf('condition') } }; // 列表每列要的，搜尋時重用
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
@@ -126,7 +128,7 @@ export function renderProducts(page) {
       <p class="form-hint card-hint">庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。</p>
       ${products.length ? filterChips(groups) : ''}
       <input class="search-input" id="pf-search" type="search" placeholder="搜尋品牌、名稱、規格、條碼、地點…" value="${esc(state.q)}">
-      <div class="product-list" id="pf-list">${listHTML(rows, products.length)}</div>
+      <div class="product-list" id="pf-list">${listHTML(rows, products.length, look)}</div>
     </section>
     ${missing.length ? `<section class="card">
       <div class="card-header"><h3>${icon('inbox')}蝦皮上有、還沒建立的商品<small class="card-meta">${missing.length} 個</small></h3></div>
@@ -138,21 +140,18 @@ export function renderProducts(page) {
       </div>`).join('')}</div>
     </section>` : ''}`;
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
-  let timer = null;
   $('#pf-search').oninput = (e) => { // 打字時只重畫列表（篩選數量等停下來、下次重畫再更新）
     state.q = e.target.value;
     state.limit = PAGE_SIZE;
-    clearTimeout(timer);
-    timer = setTimeout(() => { $('#pf-list').innerHTML = listHTML(visible(all), products.length); }, 120);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { $('#pf-list').innerHTML = listHTML(visible(all), products.length, look); }, 120);
   };
 }
 
 /** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */
-function listHTML(rows, total) {
+function listHTML(rows, total, { first, defaults }) {
   if (rows.length) {
     const more = rows.length - state.limit;
-    const first = photos.firsts();
-    const defaults = { status: firstOf('status'), condition: firstOf('condition') };
     return rows.slice(0, state.limit).map((r) => productRow(r, first[r.p.id], defaults)).join('')
       + (more > 0 ? `<button type="button" class="btn btn-outline pf-more-rows" data-action="pf-rows">再顯示 ${Math.min(more, PAGE_SIZE)} 個（還有 ${more} 個）</button>` : '');
   }
@@ -166,6 +165,7 @@ export function renderProduct(page, id) {
   if (!p) { page.innerHTML = `<section class="card"><div class="empty-state">找不到這個商品。<a href="#products">回商品列表</a></div></section>`; return; }
   const today = db.today();
   const s = stockOf(stockByProduct(db.where('lots', (l) => l.product_id === p.id), today), p.id);
+  const normal = firstOf('condition');
   const shopee = shopeeOf(p);
   const names = Object.fromEntries(pickList(app.model().lines).map((x) => [x.key, `${x.product}${x.variant ? ` · ${x.variant}` : ''}`]));
   const dl = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
@@ -195,7 +195,7 @@ export function renderProduct(page, id) {
         <div class="header-actions"><button type="button" class="btn btn-primary btn-sm" data-action="add-lot" data-id="${p.id}">${icon('plus')}進貨</button></div>
       </div>
       <p class="form-hint card-hint">先到期的排前面，先賣。改數量要選原因，會記到試算表「庫存異動」。</p>
-      ${s.lots.length ? `<div class="lot-list">${s.lots.map((l) => lotRow(l, today, firstOf('condition'))).join('')}</div>` : '<div class="empty-state">沒有庫存。按「進貨」加一批。</div>'}
+      ${s.lots.length ? `<div class="lot-list">${s.lots.map((l) => lotRow(l, today, normal)).join('')}</div>` : '<div class="empty-state">沒有庫存。按「進貨」加一批。</div>'}
     </section>`;
   const file = $('#photo-file');
   if (file) file.onchange = () => addPhotos(file);
@@ -276,7 +276,7 @@ function productModal(id = null, preset = {}) {
     ],
     onSave({ option_ids: ids, ...v }) {
       const shopee = withOptionIds(id ? p : { shopee: preset.shopee ?? '' }, ids);
-      const row = catalog.saveProduct(id, { ...v, shopee, ...(id ? {} : { image: preset.image ?? '' }) });
+      const row = catalog.saveProduct(id, { ...v, shopee, image: p.image ?? '' });
       if (!id) location.hash = `#product=${row.id}`;
     },
     onDelete: id ? () => { deleteProduct(p); return false; } : undefined,

@@ -144,10 +144,13 @@ export function keyLabel(key) {
   return '';
 }
 
-/** 貨到付款：包裹上要收錢，訂單卡標出來 */
 /** 蝦皮商品（pickList 的一列）的小字：規格 · 貨號（沒有貨號就用鍵） */
 export const pickSub = (p) => [p.variant, p.sku || keyLabel(p.key)].filter(Boolean).join(' · ');
 
+/** 賣場名稱（舊資料沒有「賣場」欄的顯示成「沒寫賣場」） */
+export const shopLabel = (shop) => shop || '沒寫賣場';
+
+/** 貨到付款：包裹上要收錢，訂單卡標出來 */
 export const isCOD = (payment) => /貨到付款|\bcod\b/i.test(payment ?? '');
 
 /** 訂單裡的某個商品（揀貨打勾的單位） */
@@ -167,11 +170,14 @@ export const batchMark = (orderNo) => `batch:${orderNo}`;
  *   batches   分頁裡有幾批（不同天）；AI agent 用「往下加」的寫法時會大於 1
  *   rows      有資料的列數（不含標題）
  */
+/** 一個賣場的清單比最新的舊超過這麼多天就不算了（AI agent 不再撈那個賣場） */
+export const SHOP_STALE_DAYS = 3;
+
 export function parseSheet(values, { extra = {}, today = '' } = {}) {
   const [headers = [], ...body] = values ?? [];
   const { cols, extraCols, unknown, missing } = mapHeaders(headers, extra);
   const rows = body.filter(hasData);
-  const empty = { lines: [], fetchedAt: '', shopDays: {}, shopFetched: {}, batches: 0, rows: rows.length, unknown, missing };
+  const empty = { lines: [], fetchedAt: '', shops: [], batches: 0, rows: rows.length, unknown, missing };
   if (missing.length) return empty;
 
   const parsed = rows.map((r) => {
@@ -186,14 +192,26 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     return line;
   });
 
-  // 每個賣場只看它最新的那一天（某個賣場今天沒撈成，還是看得到它昨天的）；沒寫撈取時間的列（例如自己手動加的）一律算進去
+  // 每個賣場只看它最新的那一天（某個賣場今天沒撈成，還是看得到它昨天的）。不算進來的：
+  // 比最新的一天舊超過 SHOP_STALE_DAYS 天的賣場（大概不撈了）、還沒有「賣場」欄時的舊資料（有寫賣場的更新了就是被取代了）。
+  // 沒寫撈取時間的列（例如自己手動加的）一律算進去
   const batchList = [...new Set(parsed.map((l) => l.batch).filter(Boolean))].sort();
-  const latest = new Map();
-  for (const l of parsed) if (l.batch > (latest.get(l.shop) ?? '')) latest.set(l.shop, l.batch);
-  const shopFetched = {}; // 每個賣場最新那次的撈取時間（畫面上顯示）
-  for (const l of parsed) if (l.batch && l.batch === latest.get(l.shop) && l.fetched_at > (shopFetched[l.shop] ?? '')) shopFetched[l.shop] = l.fetched_at;
-  const current = parsed.filter((l) => !l.batch || l.batch === latest.get(l.shop));
-  const fetchedAt = current.map((l) => l.fetched_at).filter(Boolean).sort().at(-1) ?? '';
+  const byShop = new Map(); // 賣場 → { shop, day, fetchedAt }
+  for (const l of parsed) {
+    if (!l.batch) continue;
+    const s = byShop.get(l.shop);
+    if (!s || l.batch > s.day) byShop.set(l.shop, { shop: l.shop, day: l.batch, fetchedAt: l.fetched_at });
+    else if (l.batch === s.day && l.fetched_at > s.fetchedAt) s.fetchedAt = l.fetched_at;
+  }
+  const newest = batchList.at(-1) ?? '';
+  const named = [...byShop.values()].filter((s) => s.shop);
+  for (const s of [...byShop.values()]) {
+    const stale = (Date.parse(newest) - Date.parse(s.day)) / 86400000 > SHOP_STALE_DAYS;
+    if (stale || (!s.shop && named.some((n) => n.day > s.day))) byShop.delete(s.shop);
+  }
+  const shops = [...byShop.values()];
+  const current = parsed.filter((l) => !l.batch || byShop.get(l.shop)?.day === l.batch);
+  const fetchedAt = shops.map((s) => s.fetchedAt).sort().at(-1) ?? '';
 
   const byKey = new Map();
   for (const l of current) {
@@ -201,8 +219,8 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     const { batch, ...line } = l;
     byKey.set(lineKey(line), line);
   }
-  // shopDays：每個賣場最新的撈取日（沒寫賣場的是 ''），用來提醒哪個賣場今天還沒進來
-  return { lines: [...byKey.values()], fetchedAt, shopDays: Object.fromEntries(latest), shopFetched, batches: batchList.length, rows: rows.length, unknown, missing };
+  // shops：算進來的賣場 [{ shop（沒寫的是 ''）, day, fetchedAt }]：顯示撈取時間、提醒哪個賣場今天還沒進來
+  return { lines: [...byKey.values()], fetchedAt, shops, batches: batchList.length, rows: rows.length, unknown, missing };
 }
 
 /** 'A-2' < 'A-10'；空的排最後 */
@@ -271,14 +289,16 @@ export function batchLogRow(b, stats, end) {
 export const dueBy = (line, today) => urgency(line.ship_by, today) !== '';
 
 /**
- * 揀貨單：同一個商品合在一起，照儲位（再照名稱）排。
- * products：{ itemKey: { location, note } }；marks：已經打勾的鍵（Set）
+ * 揀貨單：同一個商品合在一起，照儲位（再照名稱）排。對到同一個自己的商品的（例如兩個賣場各自的選項ID）也合成一列。
+ * products：{ itemKey: { location, note, image, productId } }；marks：已經打勾的鍵（Set）。打勾用每列的 lineKeys
  */
 export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
     const k = itemKey(l);
-    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
+    const pid = products[k]?.productId;
+    const gk = pid ? `prod:${pid}` : k;
+    const g = groups.get(gk) ?? { key: gk, itemKey: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
     if (!g.product_id) g.product_id = l.product_id ?? '';
     g.qty += l.qty;
@@ -286,15 +306,15 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     if (l.shop) g.shops.set(l.shop, (g.shops.get(l.shop) ?? 0) + l.qty);
     g.lineKeys.push(lineKey(l));
     if (marks.has(pickMark(lineKey(l)))) g.pickedQty += l.qty;
-    groups.set(k, g);
+    groups.set(gk, g);
   }
   return [...groups.values()].map((g) => ({
     ...g,
     orders: g.orders.size,
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
-    image: products[g.key]?.image || g.image,
-    location: products[g.key]?.location ?? '',
-    productNote: products[g.key]?.note ?? '',
+    image: products[g.itemKey]?.image || g.image,
+    location: products[g.itemKey]?.location ?? '',
+    productNote: products[g.itemKey]?.note ?? '',
     picked: g.lineKeys.every((lk) => marks.has(pickMark(lk))),
   })).sort((a, b) => naturalCmp(a.location, b.location) || naturalCmp(a.product, b.product) || naturalCmp(a.variant, b.variant));
 }

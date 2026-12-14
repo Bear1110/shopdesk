@@ -137,25 +137,30 @@ export function productRows(products, stock, today) {
   });
 }
 
-const words = (query) => String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+/** 搜尋字 → 每個字都要出現（不分大小寫） */
+const searcher = (query) => {
+  const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  return (row) => words.every((w) => row.hay.includes(w));
+};
+const inFilters = (row, filters) => FILTER_GROUPS.every((g) => !filters[g.key] || row.facets[g.key].includes(filters[g.key]));
 
 /** 這一列符不符合目前的篩選（filters：{ 組: 值 }）和搜尋字 */
-export function matchesFilters(row, filters, query = '') {
-  for (const g of FILTER_GROUPS) {
-    const want = filters[g.key];
-    if (want && !row.facets[g.key].includes(want)) return false;
-  }
-  return words(query).every((w) => row.hay.includes(w));
+export const matchesFilters = (row, filters, query = '') => inFilters(row, filters) && searcher(query)(row);
+
+/** 符合篩選和搜尋的列（搜尋字只拆一次） */
+export function filterRows(rows, filters, query = '') {
+  const hit = searcher(query);
+  return rows.filter((r) => inFilters(r, filters) && hit(r));
 }
 
 /** 各組的選項和數量（rows：productRows） */
 export function filterGroups(rows, filters, query = '') {
-  const hits = rows.filter((r) => words(query).every((w) => r.hay.includes(w)));
+  const hits = filterRows(rows, {}, query);
   return FILTER_GROUPS.map((g) => {
     const others = { ...filters, [g.key]: '' };
     const counts = new Map();
     for (const r of hits) {
-      if (!matchesFilters(r, others)) continue;
+      if (!inFilters(r, others)) continue;
       for (const v of new Set(r.facets[g.key])) counts.set(v, (counts.get(v) ?? 0) + 1);
     }
     const order = g.key === 'qty' ? (v) => QTY_BUCKETS.findIndex(([name]) => name === v) : null; // 庫存分段照大小排
@@ -192,13 +197,13 @@ export const SORTS = {
 };
 
 /**
- * 揀貨單用：蝦皮商品鍵 → { location, note, image }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }）。地點取正常狀況、最早到期的那一批（先到期先出），有好幾個地點就列前兩個
+ * 揀貨單用：蝦皮商品鍵 → { location, note, image, productId }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }；normal：正常的狀況，清單第一個）。地點取正常狀況、最早到期的那一批（先到期先出），有好幾個地點就列前兩個
  */
-export function shopeeIndex(products, stock, photos = {}) {
+export function shopeeIndex(products, stock, photos = {}, normal = LIST_DEFAULTS.condition[0]) {
   const out = {};
   for (const p of products) {
     const s = stockOf(stock, p.id);
-    const good = s.lots.filter((l) => l.qty > 0 && (!l.condition || l.condition === '正常'));
+    const good = s.lots.filter((l) => l.qty > 0 && (!l.condition || l.condition === normal));
     const locs = [...new Set(good.map((l) => l.location).filter(Boolean))];
     const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', productId: p.id, image: photos[p.id] || p.image || '' };
     for (const k of shopeeOf(p)) out[k] = info;

@@ -9,8 +9,6 @@
 
 import { APP_ID } from './config.js';
 
-/** localStorage key 的開頭（測試用） */
-export const STORAGE_PREFIX = APP_ID;
 const tableKey = (name) => `${APP_ID}.t.${name}.v1`;
 const PENDING_KEY = `${APP_ID}.pending.v1`;
 // 舊版把全部表存成兩大包（synced 一包、快取一包）：讀得到就搬過來
@@ -149,21 +147,28 @@ function emptyTables() {
 
 // ---------------------------------------------------------------- load / save
 
+/** 舊版的兩大包 → 一表一個 key（只做一次）。先刪舊的再寫：兩份同時在會超過容量 */
+function migrateBlobs(ls) {
+  const old = Object.values(OLD_KEYS).map((k) => JSON.parse(ls.getItem(k) || 'null'));
+  if (!old.some(Boolean)) return;
+  for (const k of Object.values(OLD_KEYS)) ls.removeItem(k);
+  for (const blob of old) for (const [name, rows] of Object.entries(blob ?? {})) {
+    if (SCHEMA[name] && Array.isArray(rows) && ls.getItem(tableKey(name)) == null) ls.setItem(tableKey(name), JSON.stringify(rows));
+  }
+}
+
 export function load() {
   tables = emptyTables();
   pending = {};
   const ls = storage();
   if (!ls) return;
   try {
-    const old = { data: JSON.parse(ls.getItem(OLD_KEYS.data) || 'null'), cache: JSON.parse(ls.getItem(OLD_KEYS.cache) || 'null') };
+    migrateBlobs(ls);
     for (const name of Object.keys(SCHEMA)) {
-      const src = JSON.parse(ls.getItem(tableKey(name)) || 'null') ?? (SCHEMA[name].synced ? old.data : old.cache)?.[name];
+      const raw = ls.getItem(tableKey(name));
+      sizes[name] = raw?.length ?? 0;
+      const src = JSON.parse(raw || 'null');
       if (Array.isArray(src)) tables[name] = src;
-    }
-    if (old.data || old.cache) { // 搬到一表一個 key：先刪舊的（兩份同時在會超過容量），資料在記憶體裡、馬上寫回
-      for (const k of Object.values(OLD_KEYS)) ls.removeItem(k);
-      scheduleSave(...Object.keys(SCHEMA));
-      saveNow();
     }
     const p = JSON.parse(ls.getItem(PENDING_KEY) || '{}');
     for (const [name, v] of Object.entries(p)) {
@@ -177,6 +182,7 @@ export function load() {
 
 // Only the tables that changed are rewritten.
 const dirty = new Set(); // 表名 | 'pending'
+const sizes = {}; // 表名 → 存的字數（storedBytes 用，不用每次把整張表讀出來）
 const everything = () => [...Object.keys(SCHEMA), 'pending'];
 let saveTimer = null;
 function scheduleSave(...what) {
@@ -197,10 +203,12 @@ export function saveNow() {
   for (const name of dirty) {
     if (!SCHEMA[name]) continue;
     try {
-      ls.setItem(tableKey(name), JSON.stringify(tables[name]));
+      const json = JSON.stringify(tables[name]);
+      ls.setItem(tableKey(name), json);
+      sizes[name] = json.length;
     } catch (e) {
       // 快取可以重建，存不進去就丟掉；synced 的表存不進去只能報錯（試算表上還有）
-      if (!SCHEMA[name].synced) { try { ls.removeItem(tableKey(name)); } catch { /* ignore */ } } else console.error('db save failed', name, e);
+      if (!SCHEMA[name].synced) { try { ls.removeItem(tableKey(name)); sizes[name] = 0; } catch { /* ignore */ } } else console.error('db save failed', name, e);
     }
   }
   try {
@@ -219,10 +227,7 @@ export function saveNow() {
 
 /** Approximate bytes this device's records take in localStorage (UTF-16). */
 export function storedBytes() {
-  try {
-    const ls = storage();
-    return Object.keys(SCHEMA).filter((n) => SCHEMA[n].synced).reduce((n, name) => n + (ls?.getItem(tableKey(name))?.length ?? 0) * 2, 0);
-  } catch { return 0; }
+  return Object.keys(SCHEMA).filter((n) => SCHEMA[n].synced).reduce((n, name) => n + (sizes[name] ?? 0) * 2, 0);
 }
 
 // Listeners hear about each changed table once per task, not once per row.

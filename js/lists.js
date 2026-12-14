@@ -4,10 +4,15 @@
 import * as db from './db.js';
 import { LIST_DEFAULTS, parseList, collator } from './inventory.js';
 
-/** 存的清單（沒存過就是預設）。地點另外加上庫存批用過的地點 */
-export function listOf(name) {
+/** 存的清單（沒存過就是預設）：設定頁編輯的就是這份 */
+export function savedList(name) {
   const saved = parseList(db.getSetting(`list.${name}`));
-  const base = saved.length ? saved : LIST_DEFAULTS[name] ?? [];
+  return saved.length ? saved : LIST_DEFAULTS[name] ?? [];
+}
+
+/** 選項：存的清單；地點另外加上庫存批用過的地點 */
+export function listOf(name) {
+  const base = savedList(name);
   if (name !== 'location') return base;
   return [...new Set([...base, ...db.all('lots').map((l) => l.location).filter(Boolean)])].sort(collator.compare);
 }

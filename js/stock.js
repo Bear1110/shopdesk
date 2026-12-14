@@ -18,9 +18,8 @@ function log(product, lot, delta, after, reason, note) {
 const LOT_FIELDS = ['location', 'expiry', 'received', 'cost', 'condition', 'note'];
 const LABELS = { location: '地點', expiry: '到期日', received: '進貨日', cost: '進價', condition: '狀況', note: '備註' };
 const pickLot = (v) => Object.fromEntries(LOT_FIELDS.filter((k) => k in v).map((k) => [k, v[k] ?? '']));
-// 狀況不能是空的：沒填就用清單的第一個（預設「正常」）
-const withCondition = (lot) => ('condition' in lot && !lot.condition ? { ...lot, condition: firstOf('condition') } : lot);
-const newLot = (v) => withCondition({ condition: '', ...pickLot(v) });
+// 狀況不能是空的：沒填就用清單的第一個（預設「正常」）。normal 可以先算好傳進來（整批匯入時）
+const newLot = (v, normal = firstOf('condition')) => ({ ...pickLot(v), condition: v.condition || normal });
 const qtyOf = (n) => {
   const q = Number(n);
   if (!Number.isFinite(q) || q < 0) throw new Error('數量要是 0 以上的數字');
@@ -49,7 +48,8 @@ export function setQty(product, lot, newQty, { reason, note = '' }) {
 
 /** 改這一批的資料（地點、到期日、狀況、進價、備註）：數量不變。換狀況或地點也記一列（變動 0） */
 export function editLot(product, lot, v, { note = '' } = {}) {
-  const patch = withCondition(pickLot(v));
+  const patch = pickLot(v);
+  if ('condition' in patch && !patch.condition) patch.condition = firstOf('condition');
   const changes = Object.entries(patch).filter(([k, val]) => String(lot[k] ?? '') !== String(val ?? ''))
     .map(([k, val]) => `${LABELS[k]}：${lot[k] || '（空）'} → ${val || '（空）'}`);
   if (!changes.length) return;
@@ -83,11 +83,12 @@ export function moveQty(product, lot, n, toLocation, { note = '' } = {}) {
 export function importLots(items, { reason = '匯入', note = '' } = {}) {
   const rows = [];
   const who = auth.getEmail() ?? '';
+  const normal = firstOf('condition');
   for (const { product, lots, movedAt } of items) {
     for (const v of lots) {
       const qty = qtyOf(v.qty);
       if (!qty) continue;
-      const lot = db.insert('lots', { ...newLot(v), product_id: product.id, qty, moved_at: movedAt || db.nowSQL() });
+      const lot = db.insert('lots', { ...newLot(v, normal), product_id: product.id, qty, moved_at: movedAt || db.nowSQL() });
       rows.push(stockLogRow({ time: now(), product, lot, delta: qty, after: qty, reason, note: [note, v.note].filter(Boolean).join('；'), who }));
     }
   }

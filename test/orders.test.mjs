@@ -256,7 +256,7 @@ test('好幾個賣場：每個賣場只看自己最新的那天；賣場篩選�
   ];
   const p = parseSheet(values, { today: T });
   assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['A-NEW', 'B-1']);
-  assert.deepEqual(p.shopDays, { 甲店: '2026-12-15', 乙店: '2026-12-14' });
+  assert.deepEqual(p.shops.map((x) => [x.shop, x.day]), [['甲店', '2026-12-15'], ['乙店', '2026-12-14']]);
   const orders = orderList(p.lines, { today: T });
   const chips = quickFilters(orders).map((f) => f.id);
   assert.ok(chips.includes('shop:甲店') && chips.includes('shop:乙店'));
@@ -270,5 +270,22 @@ test('好幾個賣場：揀貨單記每個賣場各幾件、每個賣場最新�
     row({ 賣場: '乙店', 撈取時間: '2026-12-15 09:10', 訂單編號: 'B1', 商品名稱: '杯子', 數量: 1 }),
   ], { today: T });
   assert.deepEqual(pickList(p.lines)[0].shops, [['甲店', 2], ['乙店', 1]]);
-  assert.deepEqual(p.shopFetched, { 甲店: '2026-12-15 09:00', 乙店: '2026-12-15 09:10' });
+  assert.deepEqual(p.shops.map((x) => x.fetchedAt), ['2026-12-15 09:00', '2026-12-15 09:10']);
+});
+
+test('好幾個賣場：太久沒撈的賣場、沒寫賣場的舊資料（有寫的更新了）不算；對到同一個商品的合成一列', () => {
+  const p = parseSheet([H,
+    row({ 撈取時間: '2026-12-13 09:00', 訂單編號: 'LEGACY', 商品名稱: '杯子' }), // 還沒有賣場欄時寫的，沒清掉
+    row({ 賣場: '甲店', 撈取時間: '2026-12-15 09:00', 訂單編號: 'A1', 商品名稱: '杯子', 選項ID: '111', 數量: 2 }),
+    row({ 賣場: '乙店', 撈取時間: '2026-12-15 09:10', 訂單編號: 'B1', 商品名稱: '杯子（乙店）', 選項ID: '222', 數量: 1 }),
+    row({ 賣場: '丙店', 撈取時間: '2026-12-01 09:00', 訂單編號: 'C1', 商品名稱: '不撈了' }),
+  ], { today: T });
+  assert.deepEqual(p.lines.map((l) => l.order_no).sort(), ['A1', 'B1']);
+  assert.deepEqual(p.shops.map((x) => x.shop), ['甲店', '乙店']);
+  const info = { location: 'A-2', productId: 5 };
+  const picks = pickList(p.lines, { products: { 'opt:111': info, 'opt:222': info } });
+  assert.equal(picks.length, 1);
+  assert.equal(picks[0].qty, 3);
+  assert.equal(picks[0].location, 'A-2');
+  assert.equal(picks[0].lineKeys.length, 2);
 });

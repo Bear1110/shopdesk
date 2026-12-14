@@ -182,3 +182,13 @@ test('資料層自己補預設、檢查規則：沒填狀況用清單第一個�
   photos.restore(photos.remove(ph.id));
   assert.equal(db.count('photos'), 1);
 });
+
+test('舊資料蝦皮鍵已經重複：還是能改別的欄位（只檢查新加的鍵）；AI 匯入沒給狀態用清單第一個', async () => {
+  const catalog = await import('../js/catalog.js');
+  db._reset({ catalog: [{ id: 1, name: 'A', shopee: 'sku:X' }, { id: 2, name: 'B', shopee: 'sku:X' }], settings: [{ id: 1, key: 'list.status', value: '待上架\n在賣' }] });
+  catalog.saveProduct(1, { name: 'A2', shopee: 'sku:X' });
+  assert.equal(db.get('catalog', 1).name, 'A2');
+  assert.throws(() => catalog.saveProduct(1, { shopee: 'sku:X,opt:9' }) && catalog.saveProduct(2, { shopee: 'sku:X,opt:9' }), /只能對到一個商品/);
+  catalog.importPlan([{ product: { name: 'C' }, lots: [] }]);
+  assert.equal(db.all('catalog').find((p) => p.name === 'C').status, '待上架');
+});

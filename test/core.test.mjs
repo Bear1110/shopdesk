@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
+import { APP_ID } from '../js/config.js';
 import { SHEET_IDS } from '../js/cloud/sheets.js';
 
 test('型別整理：文字的空白保留、選填 id 不是正整數就是 null、缺值套預設', () => {
@@ -65,7 +66,6 @@ test('欄位規則：showIf、hideIf 決定要不要出現，labelIf 換標題',
 });
 
 test('一張表一個 localStorage key：舊版的兩大包會搬過來；一張存不進去不拖累別張', () => {
-  const APP_ID = db.STORAGE_PREFIX;
   const store = new Map();
   let full = '';
   const ls = {
