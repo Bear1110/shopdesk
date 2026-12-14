@@ -10,15 +10,16 @@
  * 認得的欄位，順序就是分頁第一列的標題（照 Muse 實際給的欄位排，2026-12-14 的樣本）。
  * label：標題；aliases：其他認得的寫法（比對時忽略大小寫、全半形、空白、標點）。
  * 單價、小計、付款方式、買家實付這些目前只顯示或保留，沒有計算規則：放在這裡是為了建表時有標題、Muse 照著寫。
+ * order: true 是「整筆訂單共用」的欄位（每列都一樣），訂單卡取第一個有值的。
  */
 export const FIELDS = [
   { key: 'fetched_at', label: '撈取時間', aliases: ['更新時間', '抓取時間', '時間戳記', 'timestamp', 'fetchedat'] },
   { key: 'order_no', label: '訂單編號', required: true, aliases: ['訂單號碼', '訂單號', '訂單', 'ordersn', 'orderno', 'orderid'] },
-  { key: 'ordered_at', label: '下單時間', aliases: ['訂單成立時間', '成立時間', '下單日期', 'createtime', 'orderedat'] },
+  { key: 'ordered_at', order: true, label: '下單時間', aliases: ['訂單成立時間', '成立時間', '下單日期', 'createtime', 'orderedat'] },
   { key: 'ship_by', label: '最晚出貨日', aliases: ['出貨期限', '最晚出貨日期', '出貨截止', '出貨截止日', 'shipby', 'deadline'] },
-  { key: 'buyer', label: '買家帳號', aliases: ['買家', '買家名稱', '收件人', '收件者', 'buyer'] },
-  { key: 'carrier', label: '物流方式', aliases: ['物流', '寄送方式', '運送方式', '物流公司', 'carrier', 'shipping'] },
-  { key: 'tracking', label: '物流單號', aliases: ['包裹查詢號碼', '寄件編號', '運單號', 'trackingno', 'tracking'] },
+  { key: 'buyer', order: true, label: '買家帳號', aliases: ['買家', '買家名稱', '收件人', '收件者', 'buyer'] },
+  { key: 'carrier', order: true, label: '物流方式', aliases: ['物流', '寄送方式', '運送方式', '物流公司', 'carrier', 'shipping'] },
+  { key: 'tracking', order: true, label: '物流單號', aliases: ['包裹查詢號碼', '寄件編號', '運單號', 'trackingno', 'tracking'] },
   { key: 'product', label: '商品名稱', required: true, aliases: ['商品', '品名', '商品名', 'product', 'item', 'itemname'] },
   { key: 'variant', label: '規格', aliases: ['選項', '商品選項', '規格名稱', '款式', 'variation', 'variant', 'option'] },
   { key: 'qty', label: '數量', aliases: ['件數', '購買數量', 'qty', 'quantity'] },
@@ -29,10 +30,10 @@ export const FIELDS = [
   { key: 'sku', label: '商品貨號', aliases: ['貨號', '主商品貨號', '料號', 'sku'] },
   { key: 'option_sku', label: '選項貨號', aliases: ['規格貨號', 'optionsku', 'modelsku'] },
   { key: 'image', label: '商品圖片', aliases: ['圖片', '圖片網址', '商品圖', '商品圖片網址', 'image', 'imageurl', 'img', 'photo'] },
-  { key: 'seller_note', label: '賣家備註', aliases: ['賣家筆記', 'sellernote'] },
-  { key: 'note', label: '買家備註', aliases: ['備註', '訂單備註', '買家留言', 'note', 'remark'] },
-  { key: 'payment', label: '付款方式', aliases: ['付款', 'payment', 'paymentmethod'] },
-  { key: 'paid', label: '買家實付', aliases: ['實付金額', '訂單金額', '訂單總金額', 'total', 'paid'] },
+  { key: 'seller_note', order: true, label: '賣家備註', aliases: ['賣家筆記', 'sellernote'] },
+  { key: 'note', order: true, label: '買家備註', aliases: ['備註', '訂單備註', '買家留言', 'note', 'remark'] },
+  { key: 'payment', order: true, label: '付款方式', aliases: ['付款', 'payment', 'paymentmethod'] },
+  { key: 'paid', order: true, label: '買家實付', aliases: ['實付金額', '訂單金額', '訂單總金額', 'total', 'paid'] },
 ];
 
 export const HEADER_ROW = FIELDS.map((f) => f.label);
@@ -117,8 +118,15 @@ export function itemKey(line) {
   return sku ? `sku:${sku}` : `${line.product}｜${line.variant}`;
 }
 
+/** 商品鍵 → 給人看的「貨號／ID」：sku:X → X、opt:X → 選項 X、名稱＋規格的 → 空白 */
+export function keyLabel(key) {
+  if (key.startsWith('sku:')) return key.slice(4);
+  if (key.startsWith('opt:')) return `選項 ${key.slice(4)}`;
+  return '';
+}
+
 /** 貨到付款：包裹上要收錢，訂單卡標出來 */
-export const isCOD = (line) => /貨到付款|cod/i.test(line.payment ?? '');
+export const isCOD = (payment) => /貨到付款|\bcod\b/i.test(payment ?? '');
 
 /** 訂單裡的某個商品（揀貨打勾的單位） */
 export const lineKey = (line) => `${line.order_no}#${itemKey(line)}`;
@@ -190,7 +198,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   const groups = new Map();
   for (const l of lines) {
     const k = itemKey(l);
-    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, option_id: l.option_id, image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
+    const g = groups.get(k) ?? { key: k, product: l.product, variant: l.variant, sku: l.option_sku || l.sku, image: '', qty: 0, orders: new Set(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
     g.qty += l.qty;
     g.orders.add(l.order_no);
@@ -207,19 +215,22 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
   })).sort((a, b) => naturalCmp(a.location, b.location) || naturalCmp(a.product, b.product) || naturalCmp(a.variant, b.variant));
 }
 
+const ORDER_LEVEL = FIELDS.filter((f) => f.order).map((f) => f.key);
+
 /** 訂單清單：一筆訂單一張卡。還沒包的在前，再照期限、訂單編號 */
 export function orderList(lines, { marks = new Set(), today = '' } = {}) {
   const groups = new Map();
   for (const l of lines) {
-    const o = groups.get(l.order_no) ?? { order_no: l.order_no, buyer: l.buyer, ship_by: l.ship_by, carrier: l.carrier, tracking: l.tracking, note: l.note, seller_note: l.seller_note, cod: isCOD(l), paid: l.paid, items: [], units: 0 };
+    const o = groups.get(l.order_no) ?? { order_no: l.order_no, ship_by: l.ship_by, items: [], units: 0 };
     o.items.push({ ...l, picked: marks.has(pickMark(lineKey(l))) });
     o.units += l.qty;
-    if (!o.note && l.note) o.note = l.note;
+    for (const k of ORDER_LEVEL) if (!o[k] && l[k]) o[k] = l[k]; // 訂單層的欄位：Muse 每列都重複填，但只要有一列有就用
     if (isDate(l.ship_by) && (!isDate(o.ship_by) || l.ship_by < o.ship_by)) o.ship_by = l.ship_by;
     groups.set(l.order_no, o);
   }
   return [...groups.values()].map((o) => ({
     ...o,
+    cod: isCOD(o.payment),
     packed: marks.has(packMark(o.order_no)),
     picked: o.items.every((i) => i.picked),
     urgency: urgency(o.ship_by, today),
@@ -239,25 +250,35 @@ export const ORDER_FILTERS = [
   { id: 'note', label: '有備註', test: (o) => !!(o.note || o.seller_note) },
 ];
 
-const carrierFilter = (name) => ({ id: `carrier:${name}`, label: name, test: (o) => o.carrier === name });
+/** 依清單上出現的值自動長出來的篩選（id 是 前綴＋值）。之後要「依買家」「依付款方式」就在這裡加一筆 */
+const DYNAMIC_FILTERS = [{ prefix: 'carrier:', field: 'carrier' }];
+const valueFilter = ({ prefix, field }, value) => ({ id: prefix + value, label: value, test: (o) => o[field] === value });
 
-/**
- * 篩選膠囊：[{ id, label, count }]。沒有符合的不列（「全部」和目前選的例外，選的那個變 0 也要看得到、才能取消）。
- * 物流方式照筆數多到少排在後面。
- */
-export function quickFilters(orders, active = 'all') {
-  const carriers = [...new Set(orders.map((o) => o.carrier).filter(Boolean))]
-    .map(carrierFilter)
-    .map((f) => ({ ...f, n: orders.filter(f.test).length }))
-    .sort((a, b) => b.n - a.n);
-  return [...ORDER_FILTERS, ...carriers]
-    .map((f) => ({ id: f.id, label: f.label, count: orders.filter(f.test).length }))
-    .filter((f) => f.id === 'all' || f.id === active || f.count > 0);
+/** id → 篩選；認不得的回傳 null（當成全部） */
+export function resolveFilter(id) {
+  const fixed = ORDER_FILTERS.find((f) => f.id === id);
+  if (fixed) return fixed;
+  const d = DYNAMIC_FILTERS.find((x) => id?.startsWith(x.prefix));
+  return d ? valueFilter(d, id.slice(d.prefix.length)) : null;
 }
 
-/** 套用篩選；認不得的 id（例如那個物流今天沒有了）當成全部 */
+/**
+ * 篩選膠囊：[{ id, label, count }]。固定的在前，動態的照筆數多到少排在後面。
+ * 沒有符合的不列；「全部」和目前選的例外（選的那個變 0 筆、甚至值已經不在清單上，也要看得到才能取消）。
+ */
+export function quickFilters(orders, active = 'all') {
+  const counted = (f) => ({ id: f.id, label: f.label, count: orders.filter(f.test).length });
+  const dynamic = DYNAMIC_FILTERS.flatMap((d) => [...new Set(orders.map((o) => o[d.field]).filter(Boolean))]
+    .map((v) => counted(valueFilter(d, v))).sort((x, y) => y.count - x.count));
+  const list = [...ORDER_FILTERS.map(counted), ...dynamic];
+  const missing = !list.some((f) => f.id === active) && resolveFilter(active);
+  if (missing) list.push(counted(missing));
+  return list.filter((f) => f.id === 'all' || f.id === active || f.count > 0);
+}
+
+/** 套用篩選；認不得的 id 當成全部 */
 export function applyFilter(orders, id) {
-  const f = ORDER_FILTERS.find((x) => x.id === id) ?? (id?.startsWith('carrier:') ? carrierFilter(id.slice(8)) : null);
+  const f = resolveFilter(id);
   return f ? orders.filter(f.test) : orders;
 }
 
@@ -319,8 +340,9 @@ export function musePrompt({ sheetUrl = '<試算表網址>', tab }) {
    找到「${tab}」分頁。第一列是標題，不要改。
 3. 把第 2 列以下的舊資料全部清掉，再從第 2 列開始寫這次撈到的資料：
    - 一筆訂單裡的「每一個商品規格」寫一列（同一筆訂單有 3 種規格就寫 3 列，訂單資料每列都重複填）
-   - 欄位照第一列的標題填，拿不到的留空白：
+   - 欄位照第一列的標題填，拿不到的留空白。要填的欄位：
      ${HEADER_ROW.join('、')}
+     第一列少了哪一欄，就把那一欄的標題加在第一列最右邊再填（不要改已經有的標題、不要調順序）
    - 撈取時間：這次撈取的時間，格式 2026-12-15 09:00，每一列都填一樣的
    - 日期用 2026/12/16 或 2026/12/16 20:52 這種格式
    - 商品ID、選項ID、物流單號、訂單編號照原樣寫，不要變成科學記號（例如 2.06912E+11）

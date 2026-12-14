@@ -745,17 +745,19 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-row.done .pick-main b { text-decoration: line-through; }
 
 .order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.order-card { background: var(--bg-input); border: 1px solid var(--border-color); border-left: 3px solid var(--border-light); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
-.order-card.today { border-left-color: var(--yellow); }
-.order-card.late { border-left-color: var(--red); }
-.order-card.done { opacity: 0.55; border-left-color: var(--green); }
+/* 訂單的期限色條：.today／.late／.done 只決定顏色（--urgency），卡片、清單各自決定畫在哪 */
+.order-card.today, .order-table tr.today { --urgency: var(--yellow); }
+.order-card.late, .order-table tr.late { --urgency: var(--red); }
+.order-card.done, .order-table tr.done { --urgency: var(--green); }
+.order-card { background: var(--bg-input); border: 1px solid var(--border-color); border-left: 3px solid var(--urgency, var(--border-light)); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.order-card.done { opacity: 0.55; }
 .order-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .order-no { font: inherit; font-weight: 600; font-family: ui-monospace, Consolas, monospace; color: var(--text-heading); background: none; border: none; padding: 0; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
 @media (hover: hover) { .order-no:hover { color: var(--accent); } }
 .order-items { list-style: none; display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
 .order-items li { display: flex; justify-content: space-between; gap: 8px; }
 .order-items li > span { min-width: 0; overflow-wrap: anywhere; }
-.order-items li.picked > span:first-child::before { content: '✓ '; color: var(--green); }
+.picked > .item-label::before { content: '✓ '; color: var(--green); }
 .order-note { font-size: 0.85rem; color: var(--yellow); overflow-wrap: anywhere; }
 .order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
 
@@ -784,22 +786,17 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 
 /* 訂單清單（表格）：期限顏色畫在第一欄左邊，跟卡片一樣 */
 .order-table td { vertical-align: top; }
-.order-table td:first-child { border-left: 3px solid transparent; }
-.order-table tr.today td:first-child { border-left-color: var(--yellow); }
-.order-table tr.late td:first-child { border-left-color: var(--red); }
+.order-table td:first-child { border-left: 3px solid var(--urgency, transparent); }
 .order-table .order-head { margin: 2px 0; }
 .order-table .order-head:empty { display: none; }
-.order-table td.wrap > div { overflow-wrap: anywhere; }
-.order-table .picked::before { content: '✓ '; color: var(--green); }
+.order-table .o-items { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
 .order-table .order-note { font-size: 0.8rem; }
 @media (max-width: 599px) {
   /* 手機的訂單清單：不左右滑，每列拆成「訂單｜期限」「商品」「物流｜按鈕」 */
   .order-table, .order-table tbody { display: block; }
   .order-table thead { display: none; }
-  .order-table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px 4px 10px 8px; border-bottom: 1px solid var(--border-color); border-left: 3px solid transparent; }
-  .order-table tr.today { border-left-color: var(--yellow); }
-  .order-table tr.late { border-left-color: var(--red); }
-  .order-table td, .order-table td:first-child:not([colspan]) { position: static; display: block; padding: 0; border: none; background: none; box-shadow: none; white-space: normal; min-width: 0; }
+  .order-table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px 4px 10px 8px; border-bottom: 1px solid var(--border-color); border-left: 3px solid var(--urgency, transparent); }
+  .order-table td, .order-table td:first-child { display: block; padding: 0; border: none; white-space: normal; min-width: 0; }
   .order-table .o-date { text-align: right; color: var(--text-secondary); }
   .order-table .o-items { grid-column: 1 / -1; }
   .order-table .o-units { display: none; }

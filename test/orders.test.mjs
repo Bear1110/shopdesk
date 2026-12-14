@@ -169,3 +169,28 @@ test('訂單快速篩選：筆數、沒有的不列（選中的例外）、物�
   assert.deepEqual(applyFilter(orders, 'carrier:蝦皮店到店').map((x) => x.order_no), ['2', '3']);
   assert.equal(applyFilter(orders, '不存在').length, 3);
 });
+
+test('review 修正：選中的物流沒了還留著、訂單層欄位任一列有就用、QR code 不是貨到付款', async () => {
+  const { quickFilters, applyFilter, isCOD } = await import('../js/orders.js');
+  const chips = quickFilters([{ carrier: '蝦皮店到店', urgency: '', units: 1 }], 'carrier:7-ELEVEN');
+  assert.deepEqual(chips.find((f) => f.id === 'carrier:7-ELEVEN'), { id: 'carrier:7-ELEVEN', label: '7-ELEVEN', count: 0 });
+  assert.equal(applyFilter([{ carrier: '蝦皮店到店' }], 'carrier:7-ELEVEN').length, 0);
+  const lines = parseSheet([H,
+    row({ 訂單編號: 'C1', 商品名稱: 'a' }),
+    [...row({ 訂單編號: 'C1', 商品名稱: 'b', 物流方式: '7-ELEVEN' })],
+  ], { today: T }).lines.map((l, i) => (i === 1 ? { ...l, payment: '貨到付款', tracking: 'TW9' } : l));
+  const [c1] = orderList(lines, { today: T });
+  assert.deepEqual([c1.carrier, c1.tracking, c1.cod], ['7-ELEVEN', 'TW9', true]);
+  assert.equal(isCOD('QR Code 支付'), false);
+  assert.equal(isCOD('COD'), true);
+});
+
+test('商品鍵給人看的文字、篩選 id 解析', async () => {
+  const { keyLabel, resolveFilter } = await import('../js/orders.js');
+  assert.equal(keyLabel('sku:X-1'), 'X-1');
+  assert.equal(keyLabel('opt:123'), '選項 123');
+  assert.equal(keyLabel('杯子｜白'), '');
+  assert.equal(resolveFilter('cod').id, 'cod');
+  assert.equal(resolveFilter('carrier:全家').label, '全家');
+  assert.equal(resolveFilter('不存在'), null);
+});

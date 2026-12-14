@@ -25,7 +25,8 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
 - 商品圖片只收網址（`normImage`，=IMAGE() 裡的也抓得出來）：一格最多 5 萬字，base64 圖片塞不下也拖慢同步。CSP 的 img-src 開了 https:。
 - 欄位照 Muse 實際給的排（2026-12-14 樣本，`REALDATA/` 有一份，不進 git）。
 - 同一個商品：`opt:<選項ID>` 優先，再來 `sku:<選項貨號或商品貨號>`，都沒有用 `名稱｜規格`（`itemKey`）。`products` 表用這個當 key 記儲位；之後的商品集合也對這個鍵。
-- 讀分頁用 UNFORMATTED_VALUE＋日期 FORMATTED_STRING：12 位數的 ID 不會被顯示格式弄壞。
+- 讀分頁用 UNFORMATTED_VALUE＋日期 FORMATTED_STRING：12 位數的 ID 不會被顯示格式弄壞；代價是只靠顯示格式補出來的前導 0（貨號 00123）會不見（選項ID 優先，影響小）。
+- 2026-12-14 商品鍵從 `sku:`／`名稱｜規格` 改成 `opt:<選項ID>` 優先：當時還沒人有資料，沒做轉換。之後再改鍵要把 products、marks 一起轉。
 - Muse 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
 - 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。出貨後（不在清單上）超過 14 天的自動清掉。
 
