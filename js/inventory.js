@@ -123,6 +123,10 @@ export function daysLeft(p, s) {
 }
 /** 還能賣幾天以內算「快賣完」 */
 export const LOW_DAYS = 30;
+/** 快賣完：有庫存，照賣的速度 LOW_DAYS 天內會賣完（商品列表的提醒、統計頁的庫存健康） */
+export const isLow = (p, s) => s.qty > 0 && (daysLeft(p, s) ?? Infinity) <= LOW_DAYS;
+/** 賣不動：有庫存，最近 30 天一件都沒賣（s.sold30，要給 productRows 銷量才算得出來） */
+export const isIdle = (s) => s.qty > 0 && !s.sold30;
 
 /**
  * 篩選分組（膠囊）。每組選一個，組跟組之間是「而且」。回傳 [{ key, label, options: [{ value, label, count }] }]，
@@ -132,7 +136,7 @@ export const FILTER_GROUPS = [
   { key: 'status', label: '狀態', values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
   { key: 'alert', label: '提醒', values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期',
-    isStale(s, today) && `${STALE_DAYS} 天沒動`, s.qty > 0 && (daysLeft(p, s) ?? Infinity) <= LOW_DAYS && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',
+    isStale(s, today) && `${STALE_DAYS} 天沒動`, isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',
   ].filter(Boolean) },
   { key: 'qty', label: '庫存', values: (p, s) => [qtyBucket(s.qty)] },
   { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },

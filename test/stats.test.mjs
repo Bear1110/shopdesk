@@ -1,12 +1,13 @@
 // js/stats.js（統計頁的規則）。資料全部是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { periodStats, orderRevenue, money, shiftDay, firstDay, change } from '../js/stats.js';
+import { periodStats, orderRevenue, parseMoney, firstDay, change } from '../js/stats.js';
+import { shiftDay } from '../js/orders.js';
 
 const o = (order_no, day, items, extra = {}) => ({ order_no, state: 'open', shop: '甲店', items: items.map((i) => ({ fetched_at: `${day} 09:00`, ...i })), ...extra });
 
 test('錢：認得 $、逗號、元；不是正數當沒有', () => {
-  assert.deepEqual([money('$1,280'), money('99 元'), money(''), money('-5'), money('abc')], [1280, 99, 0, 0, 0]);
+  assert.deepEqual([parseMoney('$1,280'), parseMoney('99 元'), parseMoney(''), parseMoney('-5'), parseMoney('abc')], [1280, 99, 0, 0, 0]);
   assert.equal(orderRevenue({ paid: '598', items: [{ subtotal: 1 }] }), 598); // 買家實付優先
   assert.equal(orderRevenue({ items: [{ subtotal: '100' }, { price: 30, qty: 2 }] }), 160); // 沒有實付：小計、單價×數量
   assert.equal(orderRevenue({ items: [{ product: 'x', qty: 1 }] }), null); // 都沒有：不知道

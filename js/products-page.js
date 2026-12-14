@@ -8,7 +8,7 @@ import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
-import { pickList, keyLabel, pickSub, salesByProduct } from './orders.js';
+import { pickList, keyLabel, pickSub, salesByProduct, recentSold } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
@@ -131,7 +131,7 @@ export function renderProducts(page) {
   clearTimeout(searchTimer);
   state.filters ??= { status: firstOf('status') };
   const products = db.all('catalog');
-  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), new Map([...salesByProduct(app.allShops().orders, { today: db.today() })].map(([id, x]) => [id, x.recent]))); // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
+  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), recentSold(app.allShops().orders, db.today())); // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
   const rows = visible(all);
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
   const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });

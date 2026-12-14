@@ -479,8 +479,8 @@ export function applyFilter(orders, id) {
 /** 這筆訂單是哪天的（'YYYY-MM-DD'）：下單時間，沒有的話撈取時間（清單上的是最新一次撈到的那天，只是大概）。都沒有回傳 '' */
 export const orderDay = (o) => o.items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
 
-/** today 往前 days 天的日期（'YYYY-MM-DD'） */
-const daysAgo = (today, days) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+/** day（'YYYY-MM-DD'）加 n 天（負的往前） */
+export const shiftDay = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 /**
  * 每個商品賣了多少：Map 商品 id → { recent: 最近 days 天的件數, recentOrders, total: 讀到的訂單裡全部的件數, totalOrders, since: 讀到的最早一天 }。
@@ -489,7 +489,7 @@ const daysAgo = (today, days) => new Date(Date.parse(`${today}T00:00:00Z`) - day
  * 商品列表的「快賣完」和商品詳細都用這個，兩邊才會一樣
  */
 export function salesByProduct(orders, { today, days = 30 } = {}) {
-  const from = daysAgo(today, days);
+  const from = shiftDay(today, -days);
   const out = new Map();
   for (const o of orders) {
     if (o.state === 'cancelled') continue;
@@ -508,8 +508,11 @@ export function salesByProduct(orders, { today, days = 30 } = {}) {
   return out;
 }
 
-/** 件數加總（揀貨單的列、分段） */
-export const unitsOf = (picks) => picks.reduce((n, p) => n + p.qty, 0);
+/** 每個商品最近 30 天賣了幾件：Map 商品 id → 件數（商品列表、統計頁的「快賣完」「賣不動」，給 inventory.productRows） */
+export const recentSold = (orders, today) => new Map([...salesByProduct(orders, { today })].map(([id, x]) => [id, x.recent]));
+
+/** 件數加總（揀貨單的列、分段、訂單的商品） */
+export const unitsOf = (list) => list.reduce((n, x) => n + (x.qty || 0), 0);
 
 /**
  * 揀貨單照地點分段（pickList 的列，已經照地點排好）：[{ key, label, items, units }]。
@@ -571,7 +574,7 @@ export function shippedOrders(marks, lines, today, graceDays = 3, lastSeen = {})
     if (String(m.at) > g.last) g.last = String(m.at);
     byOrder.set(order, g);
   }
-  const done = [...byOrder].filter(([, g]) => g.last.slice(0, 10) < daysAgo(today, g.void ? VOID_DAYS : graceDays));
+  const done = [...byOrder].filter(([, g]) => g.last.slice(0, 10) < shiftDay(today, -(g.void ? VOID_DAYS : graceDays)));
   return {
     log: done.filter(([, g]) => g.pack).map(([order_no, g]) => ({ order_no, at: g.pack })),
     remove: done.flatMap(([, g]) => g.keys),

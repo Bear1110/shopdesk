@@ -266,3 +266,12 @@ test('價格紀錄：有變的才記（空白當沒有）；新商品記一開�
   stock.removeProduct(db.get('catalog', p.id));
   assert.equal(db.count('prices'), 0);
 });
+
+test('isLow／isIdle：快賣完、賣不動（統計頁和商品列表共用）', async () => {
+  const { isLow, isIdle } = await import('../js/inventory.js');
+  assert.equal(isLow({}, { qty: 5, sold30: 10 }), true); // 15 天賣完
+  assert.equal(isLow({}, { qty: 50, sold30: 10 }), false);
+  assert.equal(isLow({}, { qty: 0, sold30: 10 }), false); // 沒庫存不算快賣完
+  assert.equal(isLow({ monthly_out: 30 }, { qty: 10, sold30: 0 }), true); // 沒訂單用以前的推估
+  assert.deepEqual([isIdle({ qty: 3, sold30: 0 }), isIdle({ qty: 3, sold30: 1 }), isIdle({ qty: 0, sold30: 0 })], [true, false, false]);
+});
