@@ -906,44 +906,18 @@ details.guide .pick-list { margin-top: 8px; }
   .product-row.has-photo .product-locs { grid-column: 2 / -1; }
 }
 
-/* 設定頁「AI agent 什麼時候撈」的 24 小時鐘面（js/settings-page.js 的 clockFace）：0 點在最上面，順時針一格 15 度 */
-.clock-face { position: relative; width: 248px; height: 248px; margin: 12px 0 4px; border-radius: 50%; background: var(--bg-input); border: 1px solid var(--border-color); }
-.clock-face .clock-h {
-  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0;
-  border: 1px solid transparent; border-radius: 50%; background: none; color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer;
-  transform: rotate(var(--a)) translateY(-104px) rotate(calc(-1 * var(--a)));
+/* 設定頁「AI agent 什麼時候撈」：24 個鐘點分四排（js/settings-page.js 的 clockFace），Material 的篩選膠囊：選中的淡色底＋打勾 */
+.hour-grid { display: grid; grid-template-columns: auto repeat(6, minmax(0, 1fr)); gap: 6px 6px; align-items: center; margin: 12px 0 4px; max-width: 460px; }
+.hour-part { color: var(--text-muted); font-size: 0.8rem; padding-right: 6px; }
+.hour-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 32px; padding: 0 4px;
+  border: 1px solid var(--border-color); border-radius: 8px; background: none; color: var(--text-primary);
+  font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.clock-face .clock-h.major { color: var(--text-heading); font-weight: 600; }
-.clock-face .clock-h.on { background: var(--accent); color: #fff; font-weight: 600; }
-@media (hover: hover) { .clock-face .clock-h:not(.on):hover { border-color: var(--accent); } }
-.clock-face .clock-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.clock-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
-.clock-center b { font-size: 1.6rem; color: var(--text-heading); line-height: 1; }
-.clock-center small { color: var(--text-muted); font-size: 0.75rem; }
-.clock-face .clock-h:nth-child(1) { --a: 0deg; }
-.clock-face .clock-h:nth-child(2) { --a: 15deg; }
-.clock-face .clock-h:nth-child(3) { --a: 30deg; }
-.clock-face .clock-h:nth-child(4) { --a: 45deg; }
-.clock-face .clock-h:nth-child(5) { --a: 60deg; }
-.clock-face .clock-h:nth-child(6) { --a: 75deg; }
-.clock-face .clock-h:nth-child(7) { --a: 90deg; }
-.clock-face .clock-h:nth-child(8) { --a: 105deg; }
-.clock-face .clock-h:nth-child(9) { --a: 120deg; }
-.clock-face .clock-h:nth-child(10) { --a: 135deg; }
-.clock-face .clock-h:nth-child(11) { --a: 150deg; }
-.clock-face .clock-h:nth-child(12) { --a: 165deg; }
-.clock-face .clock-h:nth-child(13) { --a: 180deg; }
-.clock-face .clock-h:nth-child(14) { --a: 195deg; }
-.clock-face .clock-h:nth-child(15) { --a: 210deg; }
-.clock-face .clock-h:nth-child(16) { --a: 225deg; }
-.clock-face .clock-h:nth-child(17) { --a: 240deg; }
-.clock-face .clock-h:nth-child(18) { --a: 255deg; }
-.clock-face .clock-h:nth-child(19) { --a: 270deg; }
-.clock-face .clock-h:nth-child(20) { --a: 285deg; }
-.clock-face .clock-h:nth-child(21) { --a: 300deg; }
-.clock-face .clock-h:nth-child(22) { --a: 315deg; }
-.clock-face .clock-h:nth-child(23) { --a: 330deg; }
-.clock-face .clock-h:nth-child(24) { --a: 345deg; }
+.hour-chip .i, .hour-chip svg { width: 14px; height: 14px; margin: 0; }
+.hour-chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: transparent; color: var(--text-heading); font-weight: 600; }
+@media (hover: hover) { .hour-chip:not(.on):hover { background: color-mix(in srgb, var(--accent) 6%, transparent); } }
+.hour-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .clock-custom { margin-top: 6px; }
 .clock-custom summary { cursor: pointer; color: var(--text-muted); font-size: 0.85rem; }
 .clock-custom .header-actions { margin-top: 6px; justify-content: flex-start; }

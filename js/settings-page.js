@@ -64,12 +64,13 @@ function scheduleRow() {
   const times = agentTimes();
   const copied = db.getSetting('agent.copiedTimes');
   const changed = copied && copied !== times.join(',');
+  const odd = times.filter((t) => !t.endsWith(':00')); // 不是整點的（格子上看不出分鐘）另外列出來
   return `<div class="settings-row">
     <div><b>AI agent 什麼時候撈</b><p class="form-hint">每天這些時間（台灣時間）。網站照上次複製給 AI agent 的時間，提醒哪一次還沒進來（過了一小時還沒撈到）。</p>
-      <div class="filter-chips">${times.map((t) => `<span class="filter-chip">${esc(t)}${times.length > 1
-        ? ` <button type="button" class="chip-x" data-action="time-remove" data-time="${esc(t)}" aria-label="拿掉 ${esc(t)}">${icon('x')}</button>` : ''}</span>`).join('')}</div>
-      ${changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : ''}
       ${clockFace(times)}
+      ${changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : ''}
+      ${odd.length ? `<div class="filter-chips">${odd.map((t) => `<span class="filter-chip">${esc(t)}${times.length > 1
+        ? ` <button type="button" class="chip-x" data-action="time-remove" data-time="${esc(t)}" aria-label="拿掉 ${esc(t)}">${icon('x')}</button>` : ''}</span>`).join('')}</div>` : ''}
       <details class="clock-custom"><summary>自訂時間（不是整點，例如 21:30）</summary>
         <div class="header-actions"><input type="time" id="time-new" class="input-sm" value="21:30" aria-label="要加的時間">
           <button type="button" class="btn btn-outline btn-sm" data-action="time-add">${icon('plus')}加</button></div>
@@ -77,12 +78,14 @@ function scheduleRow() {
   </div>`;
 }
 
-/** 24 小時的鐘面：點一個鐘點就排那個整點、再點一下拿掉（那個小時的時間都拿掉）。位置在 css 的 .clock-face（不用 inline style） */
+/**
+ * 每天幾點撈：24 個鐘點分成凌晨／早上／下午／晚上四排（Material 的篩選膠囊），點一下排那個整點、再點一下拿掉（那個小時的時間都拿掉）
+ */
 function clockFace(times) {
   const hours = new Set(times.map((t) => Number(t.slice(0, 2))));
-  return `<div class="clock-face" role="group" aria-label="每天幾點撈：點一下排、再點一下拿掉">
-    ${Array.from({ length: 24 }, (_, h) => `<button type="button" class="clock-h${hours.has(h) ? ' on' : ''}${h % 6 ? '' : ' major'}" data-action="clock-hour" data-hour="${h}" aria-pressed="${hours.has(h)}" aria-label="${h} 點">${h}</button>`).join('')}
-    <div class="clock-center"><b>${times.length}</b><small>次／每天</small></div>
+  const PARTS = [['凌晨', 0], ['早上', 6], ['下午', 12], ['晚上', 18]];
+  return `<div class="hour-grid" role="group" aria-label="每天幾點撈：點一下排、再點一下拿掉">${PARTS.map(([label, from]) => `<span class="hour-part">${label}</span>
+    ${Array.from({ length: 6 }, (_, k) => from + k).map((h) => `<button type="button" class="hour-chip${hours.has(h) ? ' on' : ''}" data-action="clock-hour" data-hour="${h}" aria-pressed="${hours.has(h)}">${hours.has(h) ? icon('tick') : ''}${String(h).padStart(2, '0')}</button>`).join('')}`).join('')}
   </div>`;
 }
 const saveTimes = (times) => { db.setSetting('agent.times', times.join(',')); render(); };

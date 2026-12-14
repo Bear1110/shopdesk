@@ -185,9 +185,9 @@ await go('#settings');
 await js(`document.querySelector('#time-new').value = '15:00'`);
 await click('[data-action=time-add]');
 await check('設定：加 15:00，指令跟著寫「每天 09:00、15:00」', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00')`));
-await click('.clock-h[data-hour="18"]');
-await check('設定：鐘面點 18 點就排 18:00、那一格變亮', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00、18:00')`) && await js(`document.querySelector('.clock-h[data-hour="18"]').classList.contains('on')`));
-await click('.clock-h[data-hour="18"]');
+await click('.hour-chip[data-hour="18"]');
+await check('設定：點 18 就排 18:00、那一格變成選中', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00、18:00')`) && await js(`document.querySelector('.hour-chip[data-hour="18"]').classList.contains('on')`));
+await click('.hour-chip[data-hour="18"]');
 await check('設定：再點一下 18 點就拿掉', await js(`document.querySelector('.prompt-text')?.textContent.startsWith('每天 09:00、15:00 ')`));
 
 // 每一頁：電腦、手機都沒有左右捲動
