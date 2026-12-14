@@ -75,14 +75,15 @@ export const refreshBtn = (cls = 'btn-primary') => {
     : `<button type="button" class="btn ${cls} btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button>`;
 };
 
-/** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
+const SHOP_COLORS = 5; // css 的 .shop-c0～c4；第 6 個賣場開始重複（旁邊都寫名稱，不會看錯）
 /**
  * 賣場標籤：色點＋名稱（＋件數 n）。顏色照賣場在 names（current().shopNames）裡的順序，
- * 好幾個賣場混在一起時一眼分得出來（照名稱雜湊的話兩個賣場可能撞同一色）
+ * 好幾個賣場混在一起時一眼分得出來（照名稱雜湊的話兩個賣場可能撞同一色）。不在 names 裡的（很久沒撈的賣場的舊訂單）灰色
  */
 export const shopTag = (name, n, names = []) =>
-  `<span class="shop-tag shop-c${Math.max(0, names.indexOf(name)) % 5}">${esc(shopLabel(name))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
+  `<span class="shop-tag shop-c${names.includes(name) ? names.indexOf(name) % SHOP_COLORS : 'x'}">${esc(shopLabel(name))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 
+/** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
 export function shopTabs(m) {
   if (m.shopNames.length < 2) return '';
   return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>

@@ -867,7 +867,7 @@ details.guide .pick-list { margin-top: 8px; }
 .shop-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; vertical-align: middle; }
 .shop-tag::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
 .shop-tag b { font-size: 0.95rem; }
-.shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #d9822b; } .shop-c2 { --shop: #8a5cc7; } .shop-c3 { --shop: #2a9d8f; } .shop-c4 { --shop: #d1497b; }
+.shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #d9822b; } .shop-c2 { --shop: #8a5cc7; } .shop-c3 { --shop: #2a9d8f; } .shop-c4 { --shop: #d1497b; } .shop-cx { --shop: var(--text-secondary); }
 .product-locs { font-size: 0.8rem; text-align: right; max-width: 18rem; }
 .product-qty { display: flex; flex-direction: column; align-items: flex-end; min-width: 3.5rem; }
 .product-qty b { font-size: 1.25rem; color: var(--text-heading); }

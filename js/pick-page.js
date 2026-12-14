@@ -154,7 +154,7 @@ function togglePick(key) {
 function printPick() {
   const m = current();
   const picks = pickList(scopeLines(m), { products: m.products, marks: m.marks });
-  const shops = (p) => (m.multiShop && p.shops.length ? `<br>${p.shops.map(([s, n]) => `${esc(shopLabel(s))}${p.shops.length > 1 ? ` ×${n}` : ''}`).join('　')}` : '');
+  const shops = (p) => (m.multiShop && p.shops.length ? `<br>${p.shops.map(([s, n]) => `${esc(shopLabel(s))} ${n}`).join('　')}` : '');
   const rows = picks.map((p) => `<tr><td class="print-box">☐</td><td>${esc(p.location)}</td><td><b>${esc(p.product)}</b>${p.variant ? `<br>${esc(p.variant)}` : ''}${shops(p)}</td><td>${esc(p.sku)}</td><td class="num">${p.qty}</td><td class="num">${p.orders}</td></tr>`).join('');
   printDoc(`<div class="print-sheet"><h2>揀貨單 ${esc(m.batch?.no ?? m.today)}${state.pickScope === 'due' ? '（今天要出）' : ''}</h2>
     <p>${esc(sourceMeta(m))} · ${picks.length} 種 · ${picks.reduce((n, p) => n + p.qty, 0)} 件</p>

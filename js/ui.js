@@ -145,7 +145,7 @@ export function toast(message, type = 'success', { action, id, timeout } = {}) {
     t.classList.add('toast-action');
     const ms = timeout ?? 8000;
     if (ms) {
-      t.style.animation = `slideIn 0.25s ease, fadeOut 0.3s ease ${(ms - 300) / 1000}s forwards`;
+      t.style.animation = `slideIn 0.25s ease, fadeOut 0.3s ease ${Math.max(0, ms - 300) / 1000}s forwards`;
       setTimeout(() => t.remove(), ms);
     } else t.style.animation = 'slideIn 0.25s ease';
     return;
