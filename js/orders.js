@@ -150,6 +150,8 @@ export const lineKey = (line) => `${line.order_no}#${itemKey(line)}`;
 /** 存在 marks 表的鍵：揀好了 pick:<lineKey>、包好了 pack:<訂單編號> */
 export const pickMark = (lk) => `pick:${lk}`;
 export const packMark = (orderNo) => `pack:${orderNo}`;
+/** 這筆訂單在進行中的揀貨批次裡（js/batch.js） */
+export const batchMark = (orderNo) => `batch:${orderNo}`;
 
 /**
  * 整份分頁（二維陣列，第一列是標題）→ 這一批要出的商品。
@@ -205,27 +207,32 @@ export function urgency(shipBy, today) {
 /** 還沒包的訂單的商品（包好了就不用再揀） */
 export const openLines = (lines, marks) => lines.filter((l) => !marks.has(packMark(l.order_no)));
 
-/** 還要揀的訂單編號：還沒包、而且還有商品沒揀（揀完沒包的在訂單頁等著包，不用再揀） */
-export function ordersToPick(lines, marks) {
-  const out = new Set();
-  for (const l of openLines(lines, marks)) if (!marks.has(pickMark(lineKey(l)))) out.add(l.order_no);
-  return out;
-}
-
 /**
- * 揀貨批次把清單分成三份：batch 這批的商品（還沒包的）、next 新進來的（還要揀、但不在這批，等下一批）、
- * missing 這批有、但已經不在清單上的訂單編號（可能被取消了）。batchOrders：Set
+ * 揀貨批次把清單分成三份（一次走完）：batch 這批的商品（還沒包的）、next 新進來的（還要揀、但不在這批，等下一批）、
+ * missing 這批有、但已經不在清單上的訂單編號（可能被取消了）；toPick 還要揀的訂單編號（還沒包、還有商品沒揀）。
+ * 沒有進行中的批次時 batchOrders 給空的：next 就是全部還要揀的。batchOrders：Set
  */
 export function batchSplit(lines, marks, batchOrders) {
-  const toPick = ordersToPick(lines, marks);
-  const present = new Set(lines.map((l) => l.order_no));
-  const open = openLines(lines, marks);
+  const batch = [];
+  const rest = [];
+  const present = new Set();
+  const toPick = new Set();
+  for (const l of lines) {
+    present.add(l.order_no);
+    if (marks.has(packMark(l.order_no))) continue;
+    if (!marks.has(pickMark(lineKey(l)))) toPick.add(l.order_no);
+    (batchOrders.has(l.order_no) ? batch : rest).push(l);
+  }
   return {
-    batch: open.filter((l) => batchOrders.has(l.order_no)),
-    next: open.filter((l) => !batchOrders.has(l.order_no) && toPick.has(l.order_no)),
+    batch,
+    next: rest.filter((l) => toPick.has(l.order_no)),
     missing: [...batchOrders].filter((o) => !present.has(o)),
+    toPick,
   };
 }
+
+/** 還要揀的訂單編號：還沒包、而且還有商品沒揀（揀完沒包的在訂單頁等著包，不用再揀） */
+export const ordersToPick = (lines, marks) => batchSplit(lines, marks, new Set()).toPick;
 
 /** 下一個批號：每天從 1 開始。seq 是上一批記下的 'YYYY-MM-DD:N'（settings batch.seq） → { no: 'YYYY-MM-DD 第 N 批', seq } */
 export function nextBatchNo(seq, today) {
@@ -235,15 +242,19 @@ export function nextBatchNo(seq, today) {
 }
 
 /**
- * 結束一批時寫進「揀貨紀錄」的一列（照 PICK_LOG_TAB.header）。
- * batch：{ no, started_at, orders: [訂單編號] }；lines／marks：結束當下的清單和勾選；end：結束時間（台灣時間字串）
+ * 一批的數字（結束視窗、揀貨紀錄共用）：訂單數、件數都只算還在清單上的；gone 是這批有但清單上沒有的。
+ * batchOrders：Set；回傳 { orders, units, picked, unfinished: [訂單編號], gone: [訂單編號] }
  */
-export function batchLogRow(batch, lines, marks, end) {
-  const mine = lines.filter((l) => batch.orders.includes(l.order_no));
-  const units = mine.reduce((n, l) => n + l.qty, 0);
-  const picked = mine.filter((l) => marks.has(pickMark(lineKey(l)))).reduce((n, l) => n + l.qty, 0);
-  const unfinished = [...ordersToPick(mine, marks)];
-  return [batch.no, batch.started_at, end, batch.orders.length, units, picked, unfinished.join(' '), batch.orders.join(' ')];
+export function batchStats(batchOrders, lines, marks) {
+  const mine = lines.filter((l) => batchOrders.has(l.order_no));
+  const s = summary(pickList(mine, { marks }), []);
+  const present = new Set(mine.map((l) => l.order_no));
+  return { orders: present.size, units: s.units, picked: s.pickedUnits, unfinished: [...ordersToPick(mine, marks)], gone: [...batchOrders].filter((o) => !present.has(o)) };
+}
+
+/** 「揀貨紀錄」的一列（照 PICK_LOG_TAB.header）。b：{ no, started_at, orders: Set }；end：結束時間（台灣時間字串） */
+export function batchLogRow(b, stats, end) {
+  return [b.no, b.started_at, end, stats.orders, stats.units, stats.picked, stats.unfinished.join(' '), stats.gone.join(' '), [...b.orders].join(' ')];
 }
 
 /** 今天（含已經過期）要出的 */
@@ -354,9 +365,10 @@ export function summary(picks, orders) {
   };
 }
 
-/** marks 的鍵 → { kind: 'pick' | 'pack', order: 訂單編號 }（格式見 pickMark／packMark） */
+/** marks 的鍵 → { kind: 'pick' | 'pack' | 'batch', order: 訂單編號 }（格式見 pickMark／packMark／batchMark） */
 export function parseMark(key) {
-  const [kind, rest = ''] = [key.slice(0, 4), key.slice(5)];
+  const i = key.indexOf(':');
+  const [kind, rest] = [key.slice(0, i), key.slice(i + 1)];
   return { kind, order: kind === 'pick' ? rest.split('#')[0] : rest };
 }
 

@@ -238,7 +238,7 @@ test('貼上的表格換成標準欄位：順序照 HEADER_ROW、別的寫法認
 });
 
 test('揀貨批次：開始時還要揀的訂單（揀完沒包的不算）；之後新進來的放下一批；不在清單上的標出來', async () => {
-  const { ordersToPick, batchSplit, nextBatchNo, batchLogRow } = await import('../js/orders.js');
+  const { ordersToPick, batchSplit, nextBatchNo, batchStats, batchLogRow, parseMark, batchMark } = await import('../js/orders.js');
   // A1 兩個商品都揀好了（沒包）→ 不用再揀；A2 包好了；A3 還要揀
   const marks = new Set([...LINES.filter((l) => l.order_no === 'A1').map((l) => pickMark(lineKey(l))), packMark('A2')]);
   assert.deepEqual([...ordersToPick(LINES, marks)], ['A3']);
@@ -252,6 +252,9 @@ test('揀貨批次：開始時還要揀的訂單（揀完沒包的不算）；�
   assert.deepEqual(nextBatchNo(`${T}:2`, T).seq, `${T}:3`);
   assert.deepEqual(nextBatchNo('2026-12-14:5', T).seq, `${T}:1`);
   // 揀貨紀錄的一列
-  const row = batchLogRow({ no: 'B1', started_at: '2026-12-15 15:00', orders: ['A1', 'A3'] }, LINES, marks, '2026-12-15 15:40');
-  assert.deepEqual(row, ['B1', '2026-12-15 15:00', '2026-12-15 15:40', 2, 6, 3, 'A3', 'A1 A3']);
+  const b = { no: 'B1', started_at: '2026-12-15 15:00', orders: new Set(['A1', 'A3', 'GONE']) };
+  const st = batchStats(b.orders, LINES, marks);
+  assert.deepEqual(st, { orders: 2, units: 6, picked: 3, unfinished: ['A3'], gone: ['GONE'] }); // 訂單數、件數只算還在清單上的
+  assert.deepEqual(batchLogRow(b, st, '2026-12-15 15:40'), ['B1', '2026-12-15 15:00', '2026-12-15 15:40', 2, 6, 3, 'A3', 'GONE', 'A1 A3 GONE']);
+  assert.deepEqual(parseMark(batchMark('A9')), { kind: 'batch', order: 'A9' });
 });

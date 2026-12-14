@@ -804,7 +804,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 }
 
 /* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */
-.pick-list.preview .pick-row { cursor: default; }
+.pick-list.preview .pick-row, .pick-row:disabled { cursor: default; color: var(--text-primary); opacity: 1; }
 .pick-list.preview .pick-check { visibility: hidden; }
 @media (hover: hover) { .pick-list.preview .pick-row:hover { border-color: var(--border-color); } }
 details.guide .pick-list { margin-top: 8px; }

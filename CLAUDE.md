@@ -35,10 +35,11 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 - 2026-12-14 商品鍵從 `sku:`／`名稱｜規格` 改成 `opt:<選項ID>` 優先：當時還沒人有資料，沒做轉換。之後再改鍵要把 products、marks 一起轉。
 - AI agent 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
 - 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。
-- **揀貨批次**：按「開始揀貨」時，還要揀的訂單（還沒包、還有商品沒揀：`ordersToPick`）存成 `batches` 表 key `current` 的一列，之後不再加；
-  新進來的放「下一批」、這批有但清單上沒有的標「不在清單上」（`batchSplit`）。同時只有一批。沒開始時揀貨單只能看、不能勾。
-  「結束這批」寫一列「揀貨紀錄」（`PICK_LOG_TAB` 903，`batchLogRow`；先排進 `outbox`、同步時寫上去）再刪掉那一列；沒揀完的訂單自然留到下一批。
-  批號每天從 1 開始（settings `batch.seq`）。結束不會自動算包好（使用者決定的）。
+- **揀貨批次**（`js/batch.js`）：按「開始揀貨」時，還要揀的訂單（還沒包、還有商品沒揀：`ordersToPick`）各記一筆 marks `batch:<訂單>`，
+  批號／開始時間在 settings `batch.current`；之後不再加。存成一筆一筆的 marks，兩台裝置同時開始會合在一起、不會互相蓋掉。
+  新進來的放「下一批」、這批有但清單上沒有的標「不在清單上」（`batchSplit`）。沒開始時揀貨單只能看、不能勾。
+  「結束這批」把揀貨紀錄那一列記在 settings `batch.closed.<批號>`、清掉 batch 標記；同步時寫進「揀貨紀錄」（`PICK_LOG_TAB` 903），成功才刪（跟包貨紀錄一樣）。
+  揀貨中同步讀到新訂單：`batch.afterRead` 回報幾筆，走 `sync.state.notice` 提示。批號每天從 1 開始（settings `batch.seq`）。結束不會自動算包好（使用者決定的）。
 
 ## 名稱、顏色
 
@@ -46,7 +47,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 
 ## SCHEMA 的 sheetId
 
-settings 1、marks 2、products 3、batches 4、（`EXTRA_TABS`：待出貨 900、訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903）。只能新增、不能改號或重用。
+settings 1、marks 2、products 3、（4 已停用：揀貨批次第一版的 batches 表）、（`EXTRA_TABS`：待出貨 900、訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903）。只能新增、不能改號或重用。
 
 ## 一定要遵守
 

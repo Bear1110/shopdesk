@@ -41,23 +41,10 @@ export const SCHEMA = {
     columns: { id: 'int', json: 'text' },
     defaults: {},
   },
-  // 進行中的揀貨批次（同時只有一批，key 'current'）：按「開始揀貨」那一刻還要揀的訂單，之後不會再加。
-  // 同步：換一台裝置也接得下去。結束時寫一列到「揀貨紀錄」分頁，這一列就刪掉（js/app.js startBatch／endBatch）
-  batches: {
-    synced: true, sheetId: 4, key: 'key',
-    columns: { id: 'int', key: 'text', no: 'text', started_at: 'text', orders: 'text' },
-    defaults: {},
-  },
-  // 要接在試算表分頁最下面、還沒寫上去的紀錄（js/outbox.js），只存在這台電腦
-  outbox: {
-    synced: false,
-    columns: { id: 'int', json: 'text' },
-    defaults: {},
-  },
 };
 
 // 停用的表用過的 sheetId：試算表裡可能還留著那個分頁當封存，新表不能再用這些編號
-export const RETIRED_SHEET_IDS = [];
+export const RETIRED_SHEET_IDS = [4]; // 4：batches（揀貨批次第一版，改存在 marks／settings）
 
 // Values reported for settings nobody has saved yet.
 const SETTING_DEFAULTS = {};
