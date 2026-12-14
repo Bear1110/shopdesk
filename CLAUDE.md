@@ -14,7 +14,11 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
 
 - 試算表是網站建立的（`SHEET_MODE: 'pick'`，共用的 only-for-me 用戶端，跟 collections 同一把）。
   網站只有 `drive.file` 權限，**讀不到 Muse 自己建的試算表**，所以一定是網站先建、再把網址給 Muse。
-- 「待出貨」分頁不在 `SCHEMA` 裡：它是 Muse 的，網站不寫。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
+- **資料不丟**（使用者要累積下來做統計、管理）：
+  - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：Muse 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大、瀏覽器放不下），之後做統計頁時才讀。同一筆訂單每天都會出現：第一次≈進單、最後一次≈出貨。
+  - `marks` 的「包好了」永遠留著（包好時間）；只有出貨後的逐件「揀好了」會清（`staleMarks`）。
+  - `products` 是商品集合：清單上出現過的商品自動記一筆（`newProducts`，只新增不覆蓋）。
+- Muse 的分頁（`MUSE_TABS`）不在 `SCHEMA` 裡：網站不寫內容。建表時寫好第一列標題（`orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
 - `js/inbox.js`：原始資料存在這台電腦（`inbox` 表，不同步）。分頁內容有變才換；使用者「貼上清單」會用到分頁下次變動為止。
 
 ## 規則（js/orders.js，改了一定補 test/orders.test.mjs）
@@ -28,7 +32,7 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
 - 讀分頁用 UNFORMATTED_VALUE＋日期 FORMATTED_STRING：12 位數的 ID 不會被顯示格式弄壞；代價是只靠顯示格式補出來的前導 0（貨號 00123）會不見（選項ID 優先，影響小）。
 - 2026-12-14 商品鍵從 `sku:`／`名稱｜規格` 改成 `opt:<選項ID>` 優先：當時還沒人有資料，沒做轉換。之後再改鍵要把 products、marks 一起轉。
 - Muse 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
-- 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。出貨後（不在清單上）超過 14 天的自動清掉。
+- 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。
 
 ## 名稱、顏色
 
@@ -36,7 +40,7 @@ Muse（每天 9:00，用使用者授權的 Google 連接器）
 
 ## SCHEMA 的 sheetId
 
-settings 1、marks 2、products 3、（待出貨分頁 900）。只能新增、不能改號或重用。
+settings 1、marks 2、products 3、（Muse 的分頁：待出貨 900、訂單紀錄 901）。只能新增、不能改號或重用。
 
 ## 一定要遵守
 

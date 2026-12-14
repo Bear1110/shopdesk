@@ -28,10 +28,11 @@ export const SCHEMA = {
     columns: { id: 'int', key: 'text', at: 'text' },
     defaults: {},
   },
-  // 商品資料：key 是 orders.itemKey（有貨號用貨號，沒有用「名稱｜規格」）；儲位決定揀貨單的順序
+  // 商品集合：清單上出現過的每個商品自動記一筆（orders.newProducts），key 是 orders.itemKey（opt:<選項ID> 優先）。
+  // 儲位決定揀貨單的順序；first_seen 是第一次出現在待出貨清單的日期。之後的成本、自己的圖也加在這裡
   products: {
     synced: true, sheetId: 3, key: 'key',
-    columns: { id: 'int', key: 'text', name: 'text', variant: 'text', location: 'text', note: 'text' },
+    columns: { id: 'int', key: 'text', name: 'text', variant: 'text', location: 'text', note: 'text', image: 'text', product_id: 'text', first_seen: 'text' },
     defaults: {},
   },
   // 待出貨清單的原始資料（js/inbox.js），只存在這台電腦

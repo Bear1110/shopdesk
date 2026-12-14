@@ -32,7 +32,11 @@ export const PICKER_API_KEY = '';
 // 標記在試算表的 Drive appProperties 上，用來找回網站建立的那份檔案
 export const APP_PROPERTY = { key: APP_ID, value: '1' };
 
-// Muse 每天寫進來的「待出貨」分頁：網站建立試算表時一起建（第一列寫好標題），之後只讀不寫。
+// Muse 寫的分頁：網站建立試算表時一起建（第一列寫好標題），網站不寫內容。
 // 靠 sheetId 找（使用者改分頁名稱網站還是找得到，但 Muse 是照名稱找的，改了要跟 Muse 說）。
 // sheetId 跟 db.js 的 SCHEMA 共用同一組編號：只能新增、不能改號。
+//   INBOX_TAB   待出貨：Muse 每天清掉重寫，網站同步時讀（揀貨、訂單用）
+//   ARCHIVE_TAB 訂單紀錄：Muse 每天把同一批接在最下面、永遠不清。網站平常不讀（會越來越大），之後做統計時才讀
 export const INBOX_TAB = { sheetId: 900, title: '蝦皮待出貨' };
+export const ARCHIVE_TAB = { sheetId: 901, title: '訂單紀錄' };
+export const MUSE_TABS = [INBOX_TAB, ARCHIVE_TAB];

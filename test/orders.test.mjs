@@ -97,14 +97,14 @@ test('訂單：沒包的在前、照期限排；包好、揀好、到期都算�
   assert.deepEqual([s.orders, s.items, s.units, s.packed], [3, 2, 7, 1]);
 });
 
-test('清掉舊的勾選：訂單不在清單上、而且超過 14 天；清單是空的時候不清', () => {
+test('清掉舊的勾選：只清「揀好了」，訂單不在清單上、超過 14 天；「包好了」永遠留著；清單是空的時候不清', () => {
   const marks = [
     { key: packMark('GONE'), at: '2026-11-01 01:00:00' },
     { key: pickMark('GONE#sku:X'), at: '2026-11-01 01:00:00' },
     { key: packMark('GONE2'), at: '2026-12-10 01:00:00' }, // 還不到 14 天
     { key: packMark('A1'), at: '2026-11-01 01:00:00' }, // 還在清單上
   ];
-  assert.deepEqual(staleMarks(marks, LINES, T), [packMark('GONE'), pickMark('GONE#sku:X')]);
+  assert.deepEqual(staleMarks(marks, LINES, T), [pickMark('GONE#sku:X')]);
   assert.deepEqual(staleMarks(marks, [], T), []);
 });
 
@@ -193,4 +193,23 @@ test('商品鍵給人看的文字、篩選 id 解析', async () => {
   assert.equal(resolveFilter('cod').id, 'cod');
   assert.equal(resolveFilter('carrier:全家').label, '全家');
   assert.equal(resolveFilter('不存在'), null);
+});
+
+test('商品集合：清單上的新商品各記一筆，已經有的不動', async () => {
+  const { newProducts } = await import('../js/orders.js');
+  const lines = [
+    { product: '洗碗精', variant: '檸檬', option_id: '1', image: 'https://example.com/1.jpg', product_id: '9' },
+    { product: '洗碗精', variant: '檸檬', option_id: '1' }, // 同一批重複
+    { product: '洗碗精', variant: '蘋果', option_id: '2' },
+    { product: '杯墊', variant: '', sku: 'CS-1' },
+  ];
+  const rows = newProducts(lines, new Set(['opt:2']), T);
+  assert.deepEqual(rows.map((r) => r.key), ['opt:1', 'sku:CS-1']);
+  assert.deepEqual(rows[0], { key: 'opt:1', name: '洗碗精', variant: '檸檬', image: 'https://example.com/1.jpg', product_id: '9', first_seen: T });
+});
+
+test('給 Muse 的指令：兩個分頁都寫，訂單紀錄只能往下加', () => {
+  const p = musePrompt({ sheetUrl: 'https://example.com/s', tab: '蝦皮待出貨', archiveTab: '訂單紀錄' });
+  assert.match(p, /「訂單紀錄」分頁的最下面/);
+  assert.match(p, /不要清掉、不要改、不要刪/);
 });

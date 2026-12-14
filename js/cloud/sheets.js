@@ -4,7 +4,7 @@
 // matched by header name, so reordering columns in the sheet is safe; columns
 // the sheet lacks are appended on the right.
 
-import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, INBOX_TAB } from '../config.js';
+import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, INBOX_TAB, MUSE_TABS } from '../config.js';
 import { SCHEMA, SYNCED_TABLES, RETIRED_SHEET_IDS } from '../db.js';
 import { HEADER_ROW } from '../orders.js';
 
@@ -18,7 +18,7 @@ export const SHEET_IDS = Object.fromEntries(SYNCED_TABLES.map((t) => [t, SCHEMA[
   if (used.some((id) => !(id > 0))) throw new Error('每張 synced 的表都要有 sheetId');
   if (new Set(used).size !== used.length) throw new Error('sheetId 重複了');
   for (const id of used) if (RETIRED_SHEET_IDS.includes(id)) throw new Error(`sheetId ${id} 已經停用，請換一個新的`);
-  if (used.includes(INBOX_TAB.sheetId)) throw new Error('INBOX_TAB 的 sheetId 跟資料表重複了');
+  for (const t of MUSE_TABS) if (used.includes(t.sheetId)) throw new Error(`「${t.title}」分頁的 sheetId 跟資料表重複了`);
 }
 
 // A cell holds at most 50,000 characters.
@@ -99,10 +99,10 @@ function tabSpec(table) {
   };
 }
 
-/** Muse 寫的「待出貨」分頁：放最前面，第一列是標題 */
-function inboxSpec(title = INBOX_TAB.title) {
+/** Muse 寫的分頁（config.js 的 MUSE_TABS）：放最前面，第一列是標題 */
+function museSpec(tab, title = tab.title) {
   return {
-    properties: { sheetId: INBOX_TAB.sheetId, title, index: 0, gridProperties: { frozenRowCount: 1 } },
+    properties: { sheetId: tab.sheetId, title, index: MUSE_TABS.indexOf(tab), gridProperties: { frozenRowCount: 1 } },
     data: [{ startRow: 0, startColumn: 0, rowData: [headerRow(HEADER_ROW)] }],
   };
 }
@@ -112,7 +112,7 @@ async function createSpreadsheet(token) {
     method: 'POST',
     body: {
       properties: { title: SPREADSHEET_TITLE, locale: 'zh_TW', timeZone: 'Asia/Taipei' },
-      sheets: [inboxSpec(), ...SYNCED_TABLES.map(tabSpec)],
+      sheets: [...MUSE_TABS.map((t) => museSpec(t)), ...SYNCED_TABLES.map(tabSpec)],
     },
   });
   await api(token, `${DRIVE}/${sheet.spreadsheetId}`, {
@@ -162,16 +162,16 @@ export class Spreadsheet {
   /** Add tabs that are missing (older sheet, or a tab the user deleted). Returns true if any. */
   async ensureTabs(token) {
     const missing = SYNCED_TABLES.filter((t) => !this.titles[SHEET_IDS[t]]);
-    const noInbox = !this.titles[INBOX_TAB.sheetId];
-    if (!missing.length && !noInbox) return false;
+    const missingMuse = MUSE_TABS.filter((t) => !this.titles[t.sheetId]);
+    if (!missing.length && !missingMuse.length) return false;
     const taken = new Set(Object.values(this.titles));
     const requests = missing.map((t) => ({
       addSheet: { properties: { sheetId: SHEET_IDS[t], title: taken.has(t) ? `${t}_${SHEET_IDS[t]}` : t, gridProperties: { frozenRowCount: 1 } } },
     }));
-    if (noInbox) {
-      const { properties, data } = inboxSpec(taken.has(INBOX_TAB.title) ? `${INBOX_TAB.title}_${INBOX_TAB.sheetId}` : INBOX_TAB.title);
+    for (const tab of missingMuse) { // 舊的表（例如還沒有「訂單紀錄」的）、或使用者刪掉了：補回來，第一列寫好標題
+      const { properties, data } = museSpec(tab, taken.has(tab.title) ? `${tab.title}_${tab.sheetId}` : tab.title);
       requests.push({ addSheet: { properties } }, {
-        updateCells: { start: { sheetId: INBOX_TAB.sheetId, rowIndex: 0, columnIndex: 0 }, rows: data[0].rowData, fields: 'userEnteredValue,userEnteredFormat.textFormat.bold' },
+        updateCells: { start: { sheetId: tab.sheetId, rowIndex: 0, columnIndex: 0 }, rows: data[0].rowData, fields: 'userEnteredValue,userEnteredFormat.textFormat.bold' },
       });
     }
     await api(token, `${SHEETS}/${this.id}:batchUpdate`, { method: 'POST', body: { requests } });
@@ -179,13 +179,9 @@ export class Spreadsheet {
     return true;
   }
 
-  /** 「待出貨」分頁現在的名稱（使用者可能改過） */
-  get inboxTitle() {
-    return this.titles[INBOX_TAB.sheetId] ?? INBOX_TAB.title;
-  }
-
-  get inboxURL() {
-    return `${this.url}#gid=${INBOX_TAB.sheetId}`;
+  /** Muse 的分頁現在的名稱（使用者可能改過）和直接打開那個分頁的網址 */
+  tabLink(tab) {
+    return { title: this.titles[tab.sheetId] ?? tab.title, url: `${this.url}#gid=${tab.sheetId}` };
   }
 
   /**
@@ -194,7 +190,7 @@ export class Spreadsheet {
    */
   async readInbox(token) {
     if (!this.titles[INBOX_TAB.sheetId]) return null;
-    const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(quoteTitle(this.inboxTitle))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
+    const data = await api(token, `${SHEETS}/${this.id}/values/${encodeURIComponent(quoteTitle(this.tabLink(INBOX_TAB).title))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`);
     return data.values ?? [];
   }
 
@@ -289,7 +285,7 @@ export class NotOurSheetError extends Error {
 /** 至少有一個同步分頁（靠 sheetId 認）才算是這個網站的表；空的新表也可以（會補上分頁） */
 function looksLikeOurs(titles) {
   const ids = Object.keys(titles).map(Number);
-  if ([...Object.values(SHEET_IDS), INBOX_TAB.sheetId].some((id) => ids.includes(id))) return true;
+  if ([...Object.values(SHEET_IDS), ...MUSE_TABS.map((t) => t.sheetId)].some((id) => ids.includes(id))) return true;
   return ids.length === 1 && /^(Sheet|工作表)\s*1$/i.test(Object.values(titles)[0]); // 剛建立、什麼都沒有的表
 }
 

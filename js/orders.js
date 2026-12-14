@@ -295,15 +295,29 @@ export function summary(picks, orders) {
 }
 
 /**
- * 該清掉的勾選：訂單已經不在清單上（出貨了）、而且打勾超過 keepDays 天。
+ * 該清掉的勾選：只清「揀好了」（逐件打勾的過程），而且訂單已經不在清單上（出貨了）、打勾超過 keepDays 天。
+ * 「包好了」永遠保留：它記著每筆訂單哪天幾點包好，之後統計出貨時效要用。
  * marks：[{ key, at: 'YYYY-MM-DD HH:MM:SS' }]，回傳要刪的 key。清單是空的時候不清（可能只是還沒讀到）。
  */
 export function staleMarks(marks, lines, today, keepDays = 14) {
   if (!lines.length || !isDate(today)) return [];
   const live = new Set(lines.map((l) => l.order_no));
   const cutoff = new Date(Date.parse(today) - keepDays * 86400000).toISOString().slice(0, 10);
-  const orderOf = (key) => (key.startsWith('pack:') ? key.slice(5) : key.slice(5).split('#')[0]);
-  return marks.filter((m) => !live.has(orderOf(m.key)) && String(m.at).slice(0, 10) < cutoff).map((m) => m.key);
+  return marks.filter((m) => m.key.startsWith('pick:') && !live.has(m.key.slice(5).split('#')[0]) && String(m.at).slice(0, 10) < cutoff).map((m) => m.key);
+}
+
+/**
+ * 商品集合：清單上出現、但 products 表還沒有的商品 → 要新增的列（每個商品一列，同一批重複的只算一次）。
+ * 只新增不覆蓋：使用者改過的名稱、儲位、圖片不會被 Muse 的資料蓋掉。
+ */
+export function newProducts(lines, existingKeys, today) {
+  const out = new Map();
+  for (const l of lines) {
+    const key = itemKey(l);
+    if (existingKeys.has(key) || out.has(key)) continue;
+    out.set(key, { key, name: l.product, variant: l.variant, image: l.image, product_id: l.product_id, first_seen: today });
+  }
+  return [...out.values()];
 }
 
 /**
@@ -332,7 +346,7 @@ export function parseDelimited(text) {
 }
 
 /** 給 Muse 的指令（使用者複製貼到 Muse 的排程任務裡）。只有格式說明，不含任何資料。 */
-export function musePrompt({ sheetUrl = '<試算表網址>', tab }) {
+export function musePrompt({ sheetUrl = '<試算表網址>', tab, archiveTab }) {
   return `每天早上 9:00 幫我做這件事：
 
 1. 撈出蝦皮賣家中心「待出貨」的所有訂單（每一頁都要看完）。
@@ -348,5 +362,9 @@ export function musePrompt({ sheetUrl = '<試算表網址>', tab }) {
    - 商品ID、選項ID、物流單號、訂單編號照原樣寫，不要變成科學記號（例如 2.06912E+11）
    - 商品圖片：選項的圖片網址（https:// 開頭那串），只要網址，不要貼圖片、不要用 =IMAGE()
 4. 如果今天沒有待出貨的訂單，還是要寫一列：只填「撈取時間」，其他空白（讓我知道你今天有撈過）。
-5. 完成後回報：撈到幾筆訂單、幾列商品。`;
+5. 把第 3、4 步寫進「${tab}」的同一批資料，再「接在」同一份試算表「${archiveTab}」分頁的最下面：
+   - 從第一個空白列開始寫，**不要清掉、不要改、不要刪**上面的任何資料（這是永久的紀錄）
+   - 欄位一樣照「${archiveTab}」第一列的標題填；第一列少了哪一欄，就加在最右邊
+   - 同一筆訂單昨天寫過、今天還在待出貨，今天照樣再寫一次（我要靠每天出現的日期算出貨花了幾天）
+6. 完成後回報：撈到幾筆訂單、幾列商品，兩個分頁都寫好了沒。`;
 }

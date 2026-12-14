@@ -55,8 +55,8 @@ export function onStatus(fn) {
 }
 
 export const sheetURL = () => sheet?.url ?? null;
-/** 「待出貨」分頁：{ url, title }，還沒連上試算表回傳 null */
-export const inboxTab = () => (sheet ? { url: sheet.inboxURL, title: sheet.inboxTitle } : null);
+/** Muse 的分頁（config.js 的 INBOX_TAB／ARCHIVE_TAB）：{ url, title }，還沒連上試算表回傳 null */
+export const museTab = (tab) => (sheet ? sheet.tabLink(tab) : null);
 /** 目前用的試算表：{ id, url, name, owner, mine }（name 等只有 SHEET_MODE 'pick' 才有），沒有回傳 null */
 export const currentSheet = () => (sheet ? { ...(sheet.info ?? {}), id: sheet.id, url: sheet.url } : null);
 
