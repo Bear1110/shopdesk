@@ -66,6 +66,7 @@
 | 想改 | 去 |
 | --- | --- |
 | 訂單紀錄的欄位、AI agent 的指令 | `orders.js` 的 `FIELDS`（新欄位只能加最後）、`agentPrompt` |
+| AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`、`orders.missedRun`、`view.staleNote` |
 | 什麼算「現在要出的」「不在清單上了」 | `orders.js` 的 `parseSheet`、`allOrders` |
 | 揀貨單怎麼合併、排序 | `orders.js` 的 `pickList` |
 | 訂單卡長怎樣、訂單頁的按鈕 | `orders-page.js` |

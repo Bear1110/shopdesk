@@ -338,3 +338,21 @@ test('「全部當作已寄出」：不在清單上的變成已寄出（sent 勾
   const o = allOrders(parsed, { marks: new Set([sentMark('G')]), now })[0];
   assert.deepEqual([o.state, o.packed], ['shipped', false]);
 });
+
+test('撈取時間：認得好幾種寫法、排好去重；指令照排的時間寫', async () => {
+  const { parseTimes, agentPrompt } = await import('../js/orders.js');
+  assert.deepEqual(parseTimes('21:00, 9:00 15：30 25:00 9:00'), ['09:00', '15:30', '21:00']);
+  assert.match(agentPrompt({ archiveTab: '訂單紀錄', times: ['09:00', '15:00'] }), /^每天 09:00、15:00 幫我做這件事（每個時間各做一次/);
+  assert.match(agentPrompt({ archiveTab: '訂單紀錄' }), /^每天 09:00 幫我做這件事：/);
+});
+
+test('排定的那次還沒進來：過了一小時、最新一次比它早才算（同一次撈取差幾分鐘不算）；可能是昨天的', async () => {
+  const { missedRun } = await import('../js/orders.js');
+  const at = (tw) => new Date(`${tw.replace(' ', 'T')}+08:00`);
+  const times = ['09:00', '15:00'];
+  assert.equal(missedRun('2026-12-14 09:02', times, at('2026-12-14 16:30')), '2026-12-14 15:00');
+  assert.equal(missedRun('2026-12-14 09:02', times, at('2026-12-14 15:40')), ''); // 15:00 那次還沒過一小時
+  assert.equal(missedRun('2026-12-14 14:45', times, at('2026-12-14 16:30')), ''); // 提早幾分鐘跑的也算那一次
+  assert.equal(missedRun('2026-12-13 15:01', times, at('2026-12-14 08:00')), ''); // 今天 09:00 還沒到：看昨天 15:00，有進來
+  assert.equal(missedRun('2026-12-13 09:00', times, at('2026-12-14 08:00')), '2026-12-13 15:00');
+});

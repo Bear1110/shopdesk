@@ -8,10 +8,13 @@
 
 import * as db from './db.js';
 import { PACK_LOG_TAB } from './config.js';
-import { FIELDS, splitAliases, parseSheet, shippedOrders, localTime } from './orders.js';
+import { FIELDS, splitAliases, parseSheet, shippedOrders, localTime, parseTimes, DEFAULT_TIMES } from './orders.js';
 import { forget } from './packing.js';
 
 /** 使用者在「欄位對應」加的標題寫法：{ 欄位 key: [寫法] } */
+/** AI agent 每天什麼時候撈（設定頁排的，settings agent.times）：['09:00', '15:00']。沒排過是預設 */
+export const agentTimes = () => { const t = parseTimes(db.getSetting('agent.times')); return t.length ? t : DEFAULT_TIMES; };
+
 export const aliasSettings = () => Object.fromEntries(FIELDS.map((f) => [f.key, splitAliases(db.getSetting(`alias.${f.key}`))]));
 
 /**

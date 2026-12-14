@@ -1,10 +1,11 @@
 // 各頁共用的：畫面狀態（state）、這次畫面的資料（current，js/model.js）、重畫（render，app.js 設定）、
-// 清單來源的說明（撈取時間、不是今天的、沒有清單）、賣場小分頁、「不在清單上了」的提醒。
+// 清單來源的說明（撈取時間、排定的那次還沒進來、沒有清單）、賣場小分頁、「不在清單上了」的提醒。
 
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
-import { shopLabel } from './orders.js';
+import { shopLabel, missedRun } from './orders.js';
+import { agentTimes } from './history.js';
 import { model } from './model.js';
 
 export const page = $('#page');
@@ -33,12 +34,18 @@ export function sourceMeta(m) {
   return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
-/** 清單不是今天撈的：提醒（AI agent 可能沒跑） */
+/**
+ * 照設定頁排的撈取時間，最近該進來的那一次還沒進來（過了一小時）：提醒（AI agent 可能沒跑）。
+ * 例：排 09:00、15:00，16:30 時最新的還是 09:00 那次 →「今天 15:00 那次還沒進來」
+ */
 export function staleNote(m) {
-  const late = (m.parsed?.shops ?? []).filter((s) => s.day !== m.today && m.inShop(s));
+  const times = agentTimes();
+  const late = (m.parsed?.shops ?? []).filter(m.inShop).map((s) => ({ s, missed: missedRun(s.run, times) })).filter((x) => x.missed);
   if (!late.length) return '';
-  const which = m.multiShop ? late.map((s) => `「${shopLabel(s.shop)}」是 ${s.day}`).join('、') : `這份清單是 ${late[0].day}`;
-  return `<p class="form-hint card-hint"><span class="tag tag-warn">不是今天的</span> ${esc(which)} 撈的，今天的還沒進來。AI agent 跑完後按「重新讀取」。</p>`;
+  const when = (run) => `${run.slice(0, 10) === m.today ? '今天' : run.slice(5, 10).replace('-', '/')} ${run.slice(11)}`;
+  const which = m.multiShop ? late.map((x) => `「${shopLabel(x.s.shop)}」${when(x.missed)}`).join('、') : when(late[0].missed);
+  const last = m.multiShop ? '' : `（最新的是 ${when(late[0].s.run)} 撈的）`;
+  return `<p class="form-hint card-hint"><span class="tag tag-warn">還沒進來</span> ${esc(which)} 那次還沒撈到${esc(last)}。AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程。</p>`;
 }
 
 /** 沒有清單、欄位對不上時的說明。沒問題回傳 '' */

@@ -6,9 +6,9 @@ import * as sync from './cloud/sync.js';
 import * as inbox from './inbox.js';
 import * as productsPage from './products-page.js';
 import { APP_ID, CLIENT_ID, ARCHIVE_TAB, PACK_LOG_TAB } from './config.js';
-import { aliasSettings } from './history.js';
-import { FIELDS, mapHeaders, parseSheet, splitAliases, parseDelimited, agentPrompt } from './orders.js';
-import { $, modal, esc, fmt, toast, info, icon, formModal, confirmTyped, openModal, closeModal, modalHeader, downloadFile, guide, copyText } from './ui.js';
+import { aliasSettings, agentTimes } from './history.js';
+import { FIELDS, mapHeaders, parseSheet, splitAliases, parseDelimited, agentPrompt, parseTimes } from './orders.js';
+import { $, modal, esc, fmt, toast, info, icon, formModal, confirmTyped, openModal, closeModal, modalHeader, downloadFile, guide } from './ui.js';
 import { installCard, install } from './install.js';
 import { fontSizeCard } from './fontsize.js';
 import { page, state, render, current, sourceMeta } from './view.js';
@@ -17,7 +17,7 @@ import { STATUS_TEXT, sheetLabel } from './sync-ui.js';
 // ---------------------------------------------------------------- 清單來源（設定頁的第一張卡）
 
 
-const prompt = () => agentPrompt({ sheetUrl: sync.sheetURL() ?? undefined, archiveTab: sync.tabTitle(ARCHIVE_TAB) });
+const prompt = () => agentPrompt({ sheetUrl: sync.sheetURL() ?? undefined, archiveTab: sync.tabTitle(ARCHIVE_TAB), times: agentTimes() });
 
 function sourceCard() {
   const m = current();
@@ -37,8 +37,9 @@ function sourceCard() {
       tabRow(ARCHIVE_TAB, '訂單紀錄', 'AI agent 每次撈完就接在最下面、不會清掉，網站看最後一段。AI agent 要能編輯這份試算表：幫它接 Google 試算表時用跟這裡同一個帳號，或把這份試算表共用（編輯權限）給它用的帳號。'),
       tabRow(PACK_LOG_TAB, '包貨紀錄', '訂單出貨後，網站把它「包好了」的時間接在這裡（台灣時間）。'),
     ].join('') : `<div class="settings-row"><div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 AI agent 寫的「' + esc(ARCHIVE_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div></div>`}
+    ${scheduleRow()}
     <div class="settings-row">
-      <div><b>給 AI agent 的指令</b><p class="form-hint">複製後貼到 AI agent 的排程任務（每天 9:00）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
+      <div><b>給 AI agent 的指令</b><p class="form-hint">複製後貼到 AI agent 的排程任務（每天 ${esc(agentTimes().join('、'))}）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="copy-prompt">${icon('copy')}複製指令</button>
     </div>
     ${guide('看指令內容', `<pre class="prompt-text">${esc(prompt())}</pre>`)}
@@ -54,6 +55,25 @@ function sourceCard() {
     </div>
   </section>`;
 }
+
+/**
+ * 「AI agent 什麼時候撈」：每天的時間（台灣時間），可以加、可以拿掉（至少留一個）。存在 settings agent.times（會同步）。
+ * 指令跟著寫；網站照這個提醒哪一次還沒進來。改了之後、還沒重新複製指令的話標出來（agent.copiedTimes 記上次複製時的）
+ */
+function scheduleRow() {
+  const times = agentTimes();
+  const copied = db.getSetting('agent.copiedTimes');
+  const changed = copied && copied !== times.join(',');
+  return `<div class="settings-row">
+    <div><b>AI agent 什麼時候撈</b><p class="form-hint">每天這些時間（台灣時間）。網站照這個提醒哪一次還沒進來（過了一小時還沒撈到）。</p>
+      <div class="filter-chips">${times.map((t) => `<span class="filter-chip">${esc(t)}${times.length > 1
+        ? ` <button type="button" class="chip-x" data-action="time-remove" data-time="${esc(t)}" aria-label="拿掉 ${esc(t)}">${icon('x')}</button>` : ''}</span>`).join('')}</div>
+      ${changed ? '<p class="form-hint"><span class="tag tag-warn">時間改了</span> 要重新「複製指令」貼給 AI agent，它才會照新的時間撈。</p>' : ''}</div>
+    <div class="header-actions"><input type="time" id="time-new" class="input-sm" value="15:00" aria-label="要加的時間">
+      <button type="button" class="btn btn-outline btn-sm" data-action="time-add">${icon('plus')}加</button></div>
+  </div>`;
+}
+const saveTimes = (times) => { db.setSetting('agent.times', times.join(',')); render(); };
 
 function mappingModal() {
   const headers = inbox.current()?.values?.[0] ?? [];
@@ -257,7 +277,17 @@ export const ACTIONS = {
   install: () => install(),
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
-  'copy-prompt': () => copyText(prompt(), '已複製給 AI agent 的指令'),
+  'copy-prompt': () => navigator.clipboard.writeText(prompt()).then(() => { // 真的複製成功才算「指令已經是新的時間」
+    db.setSetting('agent.copiedTimes', agentTimes().join(','));
+    toast('已複製給 AI agent 的指令');
+    render();
+  }, () => toast('無法複製：展開「看指令內容」手動選取', 'error')),
+  'time-add': () => {
+    const t = parseTimes($('#time-new')?.value);
+    if (!t.length) return toast('請選一個時間', 'error');
+    saveTimes(parseTimes([...agentTimes(), ...t].join(',')));
+  },
+  'time-remove': (el) => saveTimes(agentTimes().filter((t) => t !== el.dataset.time)),
   export: () => downloadFile(`${APP_ID}-backup-${db.today()}.json`, JSON.stringify(db.exportAll(), null, 1)),
   'clear-local': () => clearLocal(),
   'wipe-all': () => wipeAll(),

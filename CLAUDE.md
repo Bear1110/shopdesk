@@ -8,7 +8,7 @@
 ## 資料流
 
 ```
-AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，一天可以撈好幾次，用使用者授權的 Google 存取）
+AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的時間撈，settings agent.times，預設 09:00；用使用者授權的 Google 存取）
   └→ 撈蝦皮「待出貨」（訂單狀態：全部＝待處理＋已處理），接在試算表「訂單紀錄」分頁最下面（sheetId 901，ARCHIVE_TAB），從來不清
         └→ 網站同步時讀最後一段（sheets.readTail，TAIL_ROWS 列；js/cloud/sync.js → js/inbox.js，存在這台電腦）
               └→ js/orders.js 算出每個賣場最新一次撈到的（揀貨單、訂單）＋以前撈到過、現在不在的（past，訂單總覽）

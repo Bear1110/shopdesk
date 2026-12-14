@@ -536,8 +536,37 @@ export function parseDelimited(text) {
 }
 
 /** 給 AI agent 的指令（使用者複製貼到 AI agent 的排程任務裡）。只有格式說明，不含任何資料。 */
-export function agentPrompt({ sheetUrl = '<試算表網址>', archiveTab }) {
-  return `每天早上 9:00 幫我做這件事（一天想多撈幾次也可以，例如下午再一次，每次都照下面做）：
+/** 撈取時間的預設（設定頁「AI agent 什麼時候撈」沒設過的話） */
+export const DEFAULT_TIMES = ['09:00'];
+
+/** 文字（09:00、9:30、21:00…，逗號、空白、換行分開）→ 排好、去重的 'HH:MM'。認不得的丟掉 */
+export function parseTimes(text) {
+  const out = new Set();
+  for (const m of String(text ?? '').matchAll(/(\d{1,2})[:：](\d{2})/g)) {
+    const [h, mi] = [Number(m[1]), Number(m[2])];
+    if (h < 24 && mi < 60) out.add(`${pad(h)}:${pad(mi)}`);
+  }
+  return [...out].sort();
+}
+
+/** 排了撈取時間，那一次過了這麼久還沒進來才提醒（AI agent 跑一次要一點時間） */
+const LATE_MS = 60 * 60000;
+
+/**
+ * 照排的撈取時間，最近一次「應該已經進來」的是哪一次：now 往前 LATE_MS 以前、最晚的那個排定時間（台灣時間，可能是昨天的）。
+ * run（這個賣場最新一次撈取，'YYYY-MM-DD HH:MM'）比它早，就是那一次沒進來：回傳那一次 'YYYY-MM-DD HH:MM'；有進來或沒排時間回傳 ''
+ */
+export function missedRun(run, times, now = new Date()) {
+  if (!times.length) return '';
+  const due = now.getTime() - LATE_MS;
+  const today = localTime(new Date(due).toISOString().slice(0, 19).replace('T', ' ')).slice(0, 10);
+  const yesterday = localTime(new Date(due - 86400000).toISOString().slice(0, 19).replace('T', ' ')).slice(0, 10);
+  const slot = [yesterday, today].flatMap((d) => times.map((t) => `${d} ${t}`)).filter((x) => runTime(x) <= due).at(-1);
+  return slot && (!run || runTime(run) < runTime(slot) - RUN_GAP_MS) ? slot : '';
+}
+
+export function agentPrompt({ sheetUrl = '<試算表網址>', archiveTab, times = DEFAULT_TIMES }) {
+  return `每天 ${times.join('、')} 幫我做這件事${times.length > 1 ? '（每個時間各做一次，每次都照下面做）' : ''}：
 
 1. 到蝦皮賣家中心「我的銷售 → 待出貨」，「訂單狀態」選「全部」（待處理和已處理都要），撈出所有訂單（每一頁都要看完）。
    有好幾個賣場的話，每個賣場各做一次第 1～4 步。
