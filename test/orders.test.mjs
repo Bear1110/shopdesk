@@ -1,7 +1,7 @@
 // 待出貨清單的規則（js/orders.js）。資料全部是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normImage, mapHeaders, parseSheet, pickList, orderList, summary, shippedOrders, parseMark, localTime, parseDelimited, normDate, normQty, urgency,
+import { shopLabel, normImage, mapHeaders, parseSheet, pickList, orderList, summary, shippedOrders, parseMark, localTime, parseDelimited, normDate, normQty, urgency,
   itemKey, lineKey, pickMark, packMark, HEADER_ROW, agentPrompt } from '../js/orders.js';
 
 const H = HEADER_ROW; // 撈取時間 訂單編號 下單時間 最晚出貨日 買家帳號 物流方式 物流單號 商品名稱 規格 數量 …
@@ -355,4 +355,12 @@ test('排定的那次還沒進來：過了一小時、最新一次比它早才�
   assert.equal(missedRun('2026-12-14 14:45', times, at('2026-12-14 16:30')), ''); // 提早幾分鐘跑的也算那一次
   assert.equal(missedRun('2026-12-13 15:01', times, at('2026-12-14 08:00')), ''); // 今天 09:00 還沒到：看昨天 15:00，有進來
   assert.equal(missedRun('2026-12-13 09:00', times, at('2026-12-14 08:00')), '2026-12-13 15:00');
+});
+
+test('shopLabel：沒寫的叫「沒寫賣場」；長的蝦皮賣場名只留「｜」前面', () => {
+  assert.equal(shopLabel(''), '沒寫賣場');
+  assert.equal(shopLabel('cc.chang'), 'cc.chang');
+  assert.equal(shopLabel('英倫風情小舖 Royal Windsor｜英國進口生活選品｜日用品・清潔・香氛'), '英倫風情小舖 Royal Windsor');
+  assert.equal(shopLabel('A店 | 介紹'), 'A店');
+  assert.equal(shopLabel('｜只有介紹'), '｜只有介紹'); // 第一段是空的就寫全名
 });

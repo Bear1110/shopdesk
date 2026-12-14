@@ -183,7 +183,11 @@ export function keyLabel(key) {
 export const pickSub = (p) => [p.variant, p.sku || keyLabel(p.key)].filter(Boolean).join(' · ');
 
 /** 賣場名稱（舊資料沒有「賣場」欄的顯示成「沒寫賣場」） */
-export const shopLabel = (shop) => shop || '沒寫賣場';
+/**
+ * 畫面上的賣場名稱：沒寫的叫「沒寫賣場」；蝦皮賣場名常常是「店名｜介紹｜介紹」，只留第一段
+ * （「英倫風情小舖 Royal Windsor｜英國進口生活選品｜…」→「英倫風情小舖 Royal Windsor」）。篩選、比對還是用完整名稱
+ */
+export const shopLabel = (shop) => (shop ? shop.split(/[｜|]/)[0].trim() || shop : '沒寫賣場');
 
 /** 貨到付款：包裹上要收錢，訂單卡標出來 */
 export const isCOD = (payment) => /貨到付款|\bcod\b/i.test(payment ?? '');

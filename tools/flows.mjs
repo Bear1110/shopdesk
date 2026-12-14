@@ -94,13 +94,15 @@ const H = ['撈取時間', '賣場', '訂單編號', '買家帳號', '物流方�
 const row = (o) => H.map((h) => o[h] ?? '');
 const NOW_RUN = tw(1);
 const OLD_RUN = tw(5);
+const B_RUN = tw(2); // 乙店撈的時間跟甲店不一樣：標題只寫最新的
+const B_SHOP = '乙店 Royal Windsor｜英國進口生活選品｜日用品・清潔・香氛'; // 蝦皮賣場名常常很長：畫面只寫「｜」前面
 const SHEET = [H,
   row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today }),
   row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'G1', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1' }), // 之後沒撈到：不在清單上
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today }),
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A2', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1', 狀態: '已處理', 訂單連結: 'https://seller.shopee.tw/portal/sale/order/1' }),
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A3', 商品名稱: '手作木湯匙', 規格: '大', 數量: 1, 選項ID: '444' }), // 還沒對應：猜對應
-  row({ 撈取時間: NOW_RUN, 賣場: '乙店', 訂單編號: 'B1', 商品名稱: 'Fairy 洗碗精（乙店）', 規格: '檸檬', 數量: 1, 選項ID: '222' }),
+  row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B1', 商品名稱: 'Fairy 洗碗精（乙店）', 規格: '檸檬', 數量: 1, 選項ID: '222' }),
 ];
 const SEED = {
   inbox: [{ id: 1, json: JSON.stringify({ values: SHEET, hash: 'seed', readAt: new Date().toISOString() }) }],
@@ -136,9 +138,20 @@ await sleep(1500);
 // 揀貨單：兩個賣場的同一個商品合成一列、標各幾件
 await go('#pick');
 const fairy = await js(`[...document.querySelectorAll('.pick-row')].find((r) => r.textContent.includes('Fairy'))?.textContent.replace(/\\s+/g, ' ')`);
-await check('揀貨單：兩個賣場的同一個商品合成一列，標出各幾件（甲店 2、乙店 1）', fairy?.includes('甲店 2') && fairy?.includes('乙店 1'), fairy);
+await check('揀貨單：兩個賣場的同一個商品合成一列，標出各幾件（甲店 2、乙店 1）', fairy?.includes('甲店 2') && fairy?.includes('乙店 Royal Windsor 1'), fairy);
 await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));
 await check('揀貨單：最新一次沒撈到的訂單有提醒', await js(`document.querySelector('[data-action=show-gone]') != null`));
+
+// 換賣場分頁（還沒開始揀貨：標題寫撈取時間）
+const headerH = () => js(`document.querySelector('.card-header').getBoundingClientRect().height`);
+const meta = () => js(`document.querySelector('.card-meta').textContent`);
+const allH = await headerH(); const allMeta = await meta();
+await check('賣場小分頁：長的賣場名只寫「｜」前面', await js(`[...document.querySelectorAll('.chart-type-btn')].some((b) => b.textContent === '乙店 Royal Windsor')`));
+await js(`document.querySelector('#shop-tab').value = '甲店'; document.querySelector('#shop-tab').dispatchEvent(new Event('change'))`);
+await sleep(350);
+await check('賣場小分頁：換賣場時標題列不會變高變矮、時間不變', (await headerH()) === allH && (await meta()) === allMeta, `${allH}/${await headerH()} ${allMeta}/${await meta()}`);
+await js(`document.querySelector('#shop-tab').value = ''; document.querySelector('#shop-tab').dispatchEvent(new Event('change'))`);
+await sleep(350);
 
 // 開始揀貨、打勾
 await click('[data-action=start-batch]');

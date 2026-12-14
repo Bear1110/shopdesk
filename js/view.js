@@ -26,11 +26,13 @@ export const current = () => model({ shop: state.shop });
 
 export const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
-/** 「12/15 09:00 撈取」或「貼上的清單」 */
+/**
+ * 「12/15 09:00 撈取」或「貼上的清單」。好幾個賣場也只寫最新的那次（m.parsed 是全部賣場的）：
+ * 換賣場分頁時標題不會變長變短、版面跳來跳去；哪個賣場那次沒撈到由 staleNote 提醒
+ */
 export function sourceMeta(m) {
   if (!m.box) return '還沒有清單';
   if (m.box.pending) return `貼上的 ${m.box.pending} 列還沒寫進試算表`;
-  if (m.multiShop && new Set(m.parsed.shops.map((s) => s.fetchedAt)).size > 1) return `${m.parsed.shops.map((s) => `${shopLabel(s.shop)} ${s.fetchedAt}`).join(' · ')} 撈取`; // 各賣場時間一樣就只寫一次
   return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
@@ -81,13 +83,13 @@ const SHOP_COLORS = 5; // css 的 .shop-c0～c4；第 6 個賣場開始重複（
  * 好幾個賣場混在一起時一眼分得出來（照名稱雜湊的話兩個賣場可能撞同一色）。不在 names 裡的（很久沒撈的賣場的舊訂單）灰色
  */
 export const shopTag = (name, n, names = []) =>
-  `<span class="shop-tag shop-c${names.includes(name) ? names.indexOf(name) % SHOP_COLORS : 'x'}">${esc(shopLabel(name))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
+  `<span title="${esc(name)}" class="shop-tag shop-c${names.includes(name) ? names.indexOf(name) % SHOP_COLORS : 'x'}">${esc(shopLabel(name))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 
 /** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
 export function shopTabs(m) {
   if (m.shopNames.length < 2) return '';
   return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
-    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopLabel(n))}">${esc(n)}</option>`).join('')}</select>`;
 }
 export function bindShopTab() {
   const el = $('#shop-tab');
