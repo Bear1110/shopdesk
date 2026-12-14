@@ -46,3 +46,13 @@ export function add(productId, data) {
   if (usage().used + data.length > MAX_TOTAL_CHARS) throw new Error('照片的空間滿了（全部商品加起來約 50 張）：先刪掉一些用不到的照片');
   return db.insert('photos', { product_id: productId, data });
 }
+
+/** 刪一張照片：回傳刪掉的那列（給「復原」用） */
+export function remove(id) {
+  const ph = db.get('photos', id);
+  if (ph) db.remove('photos', id);
+  return ph;
+}
+
+/** 復原剛刪的照片（同一個 id，同步時當成沒刪過） */
+export const restore = (ph) => db.insert('photos', ph);

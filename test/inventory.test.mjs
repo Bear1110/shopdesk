@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as stock from '../js/stock.js';
 import * as logs from '../js/logs.js';
-import { expiryDate, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft } from '../js/inventory.js';
+import { expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue } from '../js/inventory.js';
 import { STOCK_LOG_TAB } from '../js/config.js';
 
 const T = '2026-12-15';
@@ -33,7 +33,7 @@ const LOTS = [
 test('庫存摘要：各批相加、先到期的排前面、最近到期日、成本', () => {
   const s = stockOf(stockByProduct(LOTS, T), 1);
   assert.equal(s.qty, 27);
-  assert.equal(s.value, 5 * 50 + 22 * 40);
+  assert.equal(stockValue({}, s).value, 5 * 50 + 22 * 40);
   assert.deepEqual(s.lots.map((l) => l.id), [13, 12, 11]);
   assert.equal(s.expiry, '2026-10-31');
   assert.equal(s.expiryStatus, 'expired');
@@ -44,16 +44,18 @@ test('庫存摘要：各批相加、先到期的排前面、最近到期日、�
 });
 
 test('篩選：各組同時成立；數量是「這組改選這個」會剩幾個；搜尋也看地點', () => {
-  const st = stockByProduct(LOTS, T);
-  const g = Object.fromEntries(filterGroups(P, st, { status: '在賣' }, T).map((x) => [x.key, x.options.map((o) => `${o.value}:${o.count}`)]));
+  const rows = productRows(P, stockByProduct(LOTS, T), T);
+  const g = Object.fromEntries(filterGroups(rows, { status: '在賣' }).map((x) => [x.key, x.options.map((o) => `${o.value}:${o.count}`)]));
   assert.deepEqual(g.status.sort(), ['不賣了:1', '在賣:1']); // 狀態組自己不受「在賣」限制
   assert.deepEqual(g.brand, ['Fairy:1']);
   assert.ok(g.alert.includes('有過期的:1'));
   assert.ok(g.condition.includes('過期:1'));
-  assert.ok(matchesFilters(P[0], stockOf(st, 1), { tag: '英國', location: 'A倉' }, T));
-  assert.ok(!matchesFilters(P[0], stockOf(st, 1), { brand: 'Finish' }, T));
-  assert.ok(matchesFilters(P[0], stockOf(st, 1), {}, T, 'fairy a倉'));
-  assert.ok(filterGroups(P, st, { brand: '不存在' }, T).find((x) => x.key === 'brand').options.some((o) => o.value === '不存在' && o.count === 0)); // 選中的還在
+  assert.ok(matchesFilters(rows[0], { tag: '英國', location: 'A倉' }));
+  assert.ok(!matchesFilters(rows[0], { brand: 'Finish' }));
+  assert.ok(matchesFilters(rows[0], {}, 'fairy a倉'));
+  assert.ok(!matchesFilters(rows[1], {}, 'fairy'));
+  assert.deepEqual(filterGroups(rows, {}, 'fairy').find((x) => x.key === 'status').options.map((o) => o.value), ['在賣']); // 搜尋也影響數量
+  assert.ok(filterGroups(rows, { brand: '不存在' }).find((x) => x.key === 'brand').options.some((o) => o.value === '不存在' && o.count === 0)); // 選中的還在
 });
 
 test('揀貨單的儲位：蝦皮商品鍵 → 正常狀況的地點', () => {
@@ -93,7 +95,7 @@ test('快賣完：庫存 ÷ 每月賣幾件', () => {
   assert.equal(daysLeft({ monthly_out: 30 }, { qty: 15 }), 15);
   assert.equal(daysLeft({ monthly_out: 0 }, { qty: 15 }), null);
   const st = stockByProduct([{ id: 1, product_id: 9, qty: 10, location: 'A', condition: '正常', moved_at: '2026-12-10 00:00:00' }], T);
-  assert.ok(matchesFilters({ id: 9, monthly_out: 60, shopee: 'x' }, stockOf(st, 9), { alert: '快賣完' }, T));
+  assert.ok(matchesFilters(productRows([{ id: 9, monthly_out: 60, shopee: 'x' }], st, T)[0], { alert: '快賣完' }));
 });
 
 test('排隊的紀錄很多時切成好幾筆，一筆一格放得下（試算表一格 5 萬字）', async () => {
@@ -113,7 +115,7 @@ test('庫存分段篩選照大小排；先到期排序不算已經過期的；�
   const { qtyBucket, SORTS, optionIds, withOptionIds } = await import('../js/inventory.js');
   assert.deepEqual([0, 5, 10, 120, 500].map(qtyBucket), ['沒庫存', '1–9', '10–49', '50–199', '200 以上']);
   const st = stockByProduct(LOTS, T);
-  const g = filterGroups(P, st, {}, T).find((x) => x.key === 'qty');
+  const g = filterGroups(productRows(P, st, T), {}).find((x) => x.key === 'qty');
   assert.deepEqual(g.options.map((o) => o.value), ['沒庫存', '10–49']); // 照大小、不照數量
   assert.equal(stockOf(st, 1).nextExpiry, '2027-01-31'); // 2026-10 那批過期了，不算
   const rows = [{ p: P[0], s: stockOf(st, 1) }, { p: { id: 3 }, s: { nextExpiry: '2026-12-31' } }];
@@ -149,4 +151,34 @@ test('照片：一個商品最多 10 張、全部有總量上限', async () => {
   for (let i = 0; i < 40; i++) photos.add(100 + i, big);
   assert.throws(() => photos.add(999, big), /空間滿了/);
   assert.ok(photos.usage().used <= photos.MAX_TOTAL_CHARS);
+});
+
+test('排序比先算好的值：名稱、壓的錢多（沒成本用售價）', async () => {
+  const { SORTS } = await import('../js/inventory.js');
+  const rows = productRows([{ id: 1, name: 'b', price_auction: 10 }, { id: 2, name: 'a', cost: 1 }], stockByProduct([{ id: 1, product_id: 1, qty: 5 }, { id: 2, product_id: 2, qty: 5 }], T), T);
+  assert.deepEqual([...rows].sort(SORTS.name.cmp).map((r) => r.p.id), [2, 1]);
+  assert.deepEqual([...rows].sort(SORTS.value.cmp).map((r) => r.p.id), [1, 2]);
+});
+
+test('資料層自己補預設、檢查規則：沒填狀況用清單第一個；蝦皮商品不能對到兩個商品；照片刪了可以復原', async () => {
+  const catalog = await import('../js/catalog.js');
+  const photos = await import('../js/photos.js');
+  db._reset({});
+  const a = catalog.saveProduct(null, { name: 'A', shopee: 'opt:1' });
+  const b = catalog.saveProduct(null, { name: 'B' });
+  assert.throws(() => catalog.linkShopee(b.id, 'opt:1'), /只能對到一個商品/);
+  assert.throws(() => catalog.saveProduct(b.id, { shopee: 'opt:2,opt:1' }), /只能對到一個商品/);
+  catalog.saveProduct(a.id, { shopee: 'opt:1,opt:3' }); // 自己的不算重複
+  catalog.unlinkShopee(a.id, 'opt:1');
+  catalog.linkShopee(b.id, 'opt:1');
+  assert.equal(db.get('catalog', b.id).shopee, 'opt:1');
+  const lot = stock.addLot(a, { qty: 2 });
+  assert.equal(lot.condition, '正常');
+  stock.editLot(a, lot, { condition: '' });
+  assert.equal(db.get('lots', lot.id).condition, '正常'); // 不能清成空白
+  assert.equal(catalog.importPlan([{ product: { name: 'C' }, lots: [{ qty: 3 }] }]).lots, 1);
+  assert.ok(db.all('lots').every((l) => l.condition === '正常'));
+  const ph = photos.add(a.id, 'data:x');
+  photos.restore(photos.remove(ph.id));
+  assert.equal(db.count('photos'), 1);
 });

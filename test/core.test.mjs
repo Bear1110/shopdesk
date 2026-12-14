@@ -63,3 +63,33 @@ test('欄位規則：showIf、hideIf 決定要不要出現，labelIf 換標題',
   assert.equal(fieldLabel(f, { kind: 'debt' }), '還欠多少');
   assert.equal(fieldLabel(f, { kind: 'car' }), '價值');
 });
+
+test('一張表一個 localStorage key：舊版的兩大包會搬過來；一張存不進去不拖累別張', () => {
+  const APP_ID = db.STORAGE_PREFIX;
+  const store = new Map();
+  let full = '';
+  const ls = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { if (full && k.includes(`.t.${full}.`)) throw new Error('QuotaExceededError'); store.set(k, String(v)); },
+    removeItem: (k) => store.delete(k),
+  };
+  globalThis.window = { localStorage: ls };
+  try {
+    store.set(`${APP_ID}.db.v1`, JSON.stringify({ catalog: [{ id: 1, name: 'A' }] }));
+    store.set(`${APP_ID}.cache.v1`, JSON.stringify({ inbox: [{ id: 1 }] }));
+    db.load();
+    assert.equal(db.count('catalog'), 1);
+    assert.ok(!store.has(`${APP_ID}.db.v1`) && !store.has(`${APP_ID}.cache.v1`)); // 舊的刪掉了
+    assert.ok(store.has(`${APP_ID}.t.catalog.v1`) && store.has(`${APP_ID}.t.inbox.v1`));
+    full = 'photos';
+    db.insert('photos', { product_id: 1, data: 'x' });
+    db.insert('catalog', { name: 'B' });
+    db.saveNow();
+    assert.equal(JSON.parse(store.get(`${APP_ID}.t.catalog.v1`)).length, 2); // 照片存不進去，商品照樣存
+    db.load();
+    assert.equal(db.count('catalog'), 2);
+  } finally {
+    delete globalThis.window;
+    db._reset({});
+  }
+});

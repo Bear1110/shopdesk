@@ -10,7 +10,7 @@ import { aliasSettings } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, pickList, orderList, quickFilters, applyFilter, summary, dueBy, splitAliases, parseDelimited, agentPrompt,
   pickMark, packMark, itemKey, lineKey, normDate, batchSplit, batchStats, ordersToPick } from './orders.js';
 import { $, modal, esc, fmt, matches, toast, info, icon, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader,
-  applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc } from './ui.js';
+  applyIcons, initSegmented, initTapTips, downloadFile, guide, printDoc, thumb, filterChip, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import * as productsPage from './products-page.js';
 import { stockByProduct, shopeeIndex } from './inventory.js';
@@ -37,11 +37,13 @@ function model() {
   const marks = new Set(db.all('marks').map((m) => m.key));
   const batch = batches.current(marks);
   let split = null;
+  let products = null;
   return {
     box, parsed, today, lines, marks, batch,
     // 揀貨單用（用到才算）：batch 這批的、next 下一批（沒有進行中的批次時就是全部還要揀的）、missing 這批但不在清單上的
     get split() { return (split ??= batchSplit(lines, marks, batch?.orders ?? new Set())); },
-    products: shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), photos.firsts()), // 揀貨單用：蝦皮商品鍵 → { location, note, image }
+    // 揀貨單用（用到才算）：蝦皮商品鍵 → { location, note, image }
+    get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), photos.firsts())); },
   };
 }
 
@@ -190,11 +192,6 @@ function endBatch() {
   });
 }
 
-/** 商品小圖（AI agent 寫的圖片網址）。沒有圖就放空格，讓每列對齊；title 是空框滑過時的說明 */
-const thumb = (url, title = '') => (url
-  ? `<img class="thumb" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-  : `<span class="thumb thumb-empty"${title ? ` title="${esc(title)}"` : ''}></span>`);
-
 /** active：可以打勾；false 是預覽（還沒開始揀貨、或下一批），只能看 */
 function pickRow(p, active = true) {
   const sub = [p.variant, p.sku && p.sku !== p.variant ? `貨號 ${p.sku}` : '', p.productNote].filter(Boolean).join(' · ');
@@ -256,7 +253,7 @@ const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單號', 'or
 
 function orderFilterChips(scoped) {
   return `<div class="filter-chips" role="group" aria-label="快速篩選">${quickFilters(scoped, state.orderFilter).map((f) =>
-    `<button type="button" class="filter-chip ${f.id === state.orderFilter ? 'active' : ''}" data-action="order-filter" data-filter="${esc(f.id)}" aria-pressed="${f.id === state.orderFilter}">${esc(f.label)} ${f.count}</button>`).join('')}</div>`;
+    filterChip({ action: 'order-filter', label: f.label, count: f.count, on: f.id === state.orderFilter, data: { filter: f.id } })).join('')}</div>`;
 }
 
 /** hasLines：清單上有沒有東西（空的時候說「全部包好了」還是「沒有訂單」） */
@@ -773,8 +770,6 @@ function render() {
   initSegmented(page);
 }
 
-const copy = (text, done) => navigator.clipboard.writeText(text).then(() => toast(done), () => toast('無法複製，請手動選取', 'error'));
-
 const ACTIONS = {
   'toggle-pick': (el) => togglePick(el.dataset.key),
   'toggle-pack': (el) => togglePack(el.dataset.order),
@@ -786,8 +781,8 @@ const ACTIONS = {
   ...productsPage.ACTIONS,
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
-  'copy-prompt': () => copy(prompt(), '已複製給 AI agent 的指令'),
-  copy: (el) => copy(el.dataset.text, `已複製 ${el.dataset.text}`),
+  'copy-prompt': () => copyText(prompt(), '已複製給 AI agent 的指令'),
+  copy: (el) => copyText(el.dataset.text, `已複製 ${el.dataset.text}`),
   export: () => downloadFile(`${APP_ID}-backup-${db.today()}.json`, JSON.stringify(db.exportAll(), null, 1)),
   'clear-local': () => clearLocal(),
   'wipe-all': () => wipeAll(),
@@ -814,7 +809,7 @@ document.addEventListener('click', (e) => {
 });
 // 商品圖片打不開（網址錯了、蝦皮下架）：換成空白框，不要顯示破圖。error 不會冒泡，要在捕捉階段聽
 document.addEventListener('error', (e) => {
-  if (e.target.matches?.('img.thumb')) e.target.outerHTML = thumb('', '圖片網址打不開');
+  if (e.target.matches?.('img.thumb')) e.target.outerHTML = thumb('', '圖片網址打不開', [...e.target.classList].filter((c) => c !== 'thumb').join(' '));
 }, true);
 // 點視窗外面（暗色區域）關閉
 document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-overlay[open]')) e.target.close(); });

@@ -7,6 +7,7 @@ import * as auth from './cloud/auth.js';
 import { STOCK_LOG_TAB } from './config.js';
 import { stockLogRow } from './inventory.js';
 import { localTime } from './orders.js';
+import { firstOf } from './lists.js';
 
 const now = () => localTime(db.nowSQL());
 
@@ -15,7 +16,11 @@ function log(product, lot, delta, after, reason, note) {
 }
 
 const LOT_FIELDS = ['location', 'expiry', 'received', 'cost', 'condition', 'note'];
+const LABELS = { location: '地點', expiry: '到期日', received: '進貨日', cost: '進價', condition: '狀況', note: '備註' };
 const pickLot = (v) => Object.fromEntries(LOT_FIELDS.filter((k) => k in v).map((k) => [k, v[k] ?? '']));
+// 狀況不能是空的：沒填就用清單的第一個（預設「正常」）
+const withCondition = (lot) => ('condition' in lot && !lot.condition ? { ...lot, condition: firstOf('condition') } : lot);
+const newLot = (v) => withCondition({ condition: '', ...pickLot(v) });
 const qtyOf = (n) => {
   const q = Number(n);
   if (!Number.isFinite(q) || q < 0) throw new Error('數量要是 0 以上的數字');
@@ -26,7 +31,7 @@ const qtyOf = (n) => {
 export function addLot(product, v, { reason = '進貨', note = '' } = {}) {
   const qty = qtyOf(v.qty);
   if (!qty) throw new Error('數量要大於 0');
-  const lot = db.insert('lots', { ...pickLot(v), product_id: product.id, qty, moved_at: db.nowSQL() });
+  const lot = db.insert('lots', { ...newLot(v), product_id: product.id, qty, moved_at: db.nowSQL() });
   log(product, lot, qty, qty, reason, note || v.note || '');
   return lot;
 }
@@ -44,15 +49,13 @@ export function setQty(product, lot, newQty, { reason, note = '' }) {
 
 /** 改這一批的資料（地點、到期日、狀況、進價、備註）：數量不變。換狀況或地點也記一列（變動 0） */
 export function editLot(product, lot, v, { note = '' } = {}) {
-  const patch = pickLot(v);
+  const patch = withCondition(pickLot(v));
   const changes = Object.entries(patch).filter(([k, val]) => String(lot[k] ?? '') !== String(val ?? ''))
     .map(([k, val]) => `${LABELS[k]}：${lot[k] || '（空）'} → ${val || '（空）'}`);
   if (!changes.length) return;
   db.update('lots', lot.id, patch);
   log(product, { ...lot, ...patch }, 0, lot.qty, '修改', [changes.join('；'), note].filter(Boolean).join('；'));
 }
-const LABELS = { location: '地點', expiry: '到期日', received: '進貨日', cost: '進價', condition: '狀況', note: '備註' };
-
 /**
  * 把一批的一部分移到別的地點：從這批扣、加到目的地同樣到期日／狀況／進價的那一批（沒有就新開一批）。記兩列
  */
@@ -76,16 +79,15 @@ export function moveQty(product, lot, n, toLocation, { note = '' } = {}) {
 
 /**
  * 整批匯入：items [{ product（已經存進 catalog 的列）, lots: [...], movedAt }]。每批記一列「匯入」，整批只排一次紀錄
- * defaultCondition：沒寫狀況的批用這個
  */
-export function importLots(items, { reason = '匯入', note = '', defaultCondition = '' } = {}) {
+export function importLots(items, { reason = '匯入', note = '' } = {}) {
   const rows = [];
   const who = auth.getEmail() ?? '';
   for (const { product, lots, movedAt } of items) {
     for (const v of lots) {
       const qty = qtyOf(v.qty);
       if (!qty) continue;
-      const lot = db.insert('lots', { ...pickLot(v), condition: v.condition || defaultCondition, product_id: product.id, qty, moved_at: movedAt || db.nowSQL() });
+      const lot = db.insert('lots', { ...newLot(v), product_id: product.id, qty, moved_at: movedAt || db.nowSQL() });
       rows.push(stockLogRow({ time: now(), product, lot, delta: qty, after: qty, reason, note: [note, v.note].filter(Boolean).join('；'), who }));
     }
   }

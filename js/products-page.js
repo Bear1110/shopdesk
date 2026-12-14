@@ -3,11 +3,13 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader } from './ui.js';
-import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, expiryStatus, stockByProduct, stockOf, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
+import * as catalog from './catalog.js';
+import { listOf, firstOf, saveList } from './lists.js';
+import { $, modal, esc, fmt, toast, icon, info, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
+import { LIST_DEFAULTS, parseList, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
-import { pickList, keyLabel } from './orders.js';
-import { planFromAI, planSummary, sameKey, IMPORT_PROMPT } from './stock-import.js';
+import { pickList, keyLabel, pickSub } from './orders.js';
+import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
@@ -16,14 +18,8 @@ export function setup(ctx) { app = ctx; }
 const PAGE_SIZE = 100;
 const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）
 
-// ---------------------------------------------------------------- 可以自己加的清單（settings list.<名稱>）
+// ---------------------------------------------------------------- 可以自己加的清單（讀寫在 js/lists.js）
 
-export function listOf(name) {
-  const saved = parseList(db.getSetting(`list.${name}`));
-  const base = saved.length ? saved : LIST_DEFAULTS[name] ?? [];
-  if (name !== 'location') return base;
-  return [...new Set([...base, ...db.all('lots').map((l) => l.location).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-}
 const opts = (list) => list.map((v) => [v, v]);
 
 const LIST_LABELS = { status: '商品狀態', condition: '批的狀況', reason: '異動原因', location: '常用地點' };
@@ -53,24 +49,17 @@ function editList(name) {
     subtitle: `一行一個。${LIST_HINTS[name]}`,
     values: { items: (saved.length ? saved : LIST_DEFAULTS[name]).join('\n') },
     fields: [{ name: 'items', label: '選項', type: 'textarea', rows: 8, wide: true }],
-    onSave(v) { db.setSetting(`list.${name}`, parseList(v.items).join('\n')); },
+    onSave(v) { saveList(name, v.items); },
     afterSave: app.render,
   });
 }
 
 // ---------------------------------------------------------------- 資料
 
-function data() {
-  const m = app.model();
-  const products = db.all('catalog');
-  const stockMap = stockByProduct(db.all('lots'), m.today);
-  return { m, products, stockMap, today: m.today };
-}
-
 /** 待出貨清單上、還沒對到任何商品的蝦皮商品 */
-function unmapped(m, products) {
+function unmapped(products = db.all('catalog')) {
   const linked = new Set(products.flatMap(shopeeOf));
-  return pickList(m.lines).filter((p) => !linked.has(p.key));
+  return pickList(app.model().lines).filter((p) => !linked.has(p.key));
 }
 
 const money = (n) => (n ? `$${fmt(n, 0)}` : '');
@@ -82,42 +71,48 @@ function filterChips(groups) {
     const limit = 8;
     const opened = state.more[g.key];
     const shown = opened ? g.options : g.options.slice(0, limit);
-    return `<div class="pf-group"><span class="pf-label">${g.label}</span><div class="filter-chips">${shown.map((o) => {
-      const on = state.filters[g.key] === o.value;
-      return `<button type="button" class="filter-chip ${on ? 'active' : ''}" data-action="pf" data-group="${g.key}" data-value="${esc(o.value)}" aria-pressed="${on}">${esc(o.label)} ${o.count}</button>`;
-    }).join('')}${g.options.length > limit ? `<button type="button" class="filter-chip pf-more" data-action="pf-more" data-group="${g.key}">${opened ? '收起' : `更多 ${g.options.length - limit}`}</button>` : ''}</div></div>`;
+    return `<div class="pf-group"><span class="pf-label">${g.label}</span><div class="filter-chips">${shown.map((o) =>
+      filterChip({ action: 'pf', label: o.label, count: o.count, on: state.filters[g.key] === o.value, data: { group: g.key, value: o.value } })).join('')}${g.options.length > limit
+      ? `<button type="button" class="filter-chip pf-more" data-action="pf-more" data-group="${g.key}">${opened ? '收起' : `更多 ${g.options.length - limit}`}</button>` : ''}</div></div>`;
   }).join('')}</div>`;
 }
 
-function productRow(p, s, today, photo) {
+/** 地點 數量 · 地點 數量（一次走完各批） */
+function locationTotals(lots) {
+  const byPlace = new Map();
+  for (const l of lots) byPlace.set(lotPlace(l), (byPlace.get(lotPlace(l)) ?? 0) + l.qty);
+  return [...byPlace].map(([loc, n]) => `${esc(loc)} ${fmt(n, 0)}`).join(' · ');
+}
+
+/** defaults：清單第一個（狀態、狀況），跟它不一樣的才標出來 */
+function productRow({ p, s }, photo, defaults) {
   const exp = s.expiryStatus === 'expired' ? '<span class="tag tag-bad">有過期的</span>' : s.expiryStatus === 'soon' ? `<span class="tag tag-warn">${esc(s.expiry.slice(0, 7))} 到期</span>` : '';
   const next = state.sort === 'expiry' && s.nextExpiry && s.expiryStatus !== 'soon' ? `<span class="tag tag-plain">${esc(s.nextExpiry.slice(0, 7))} 到期</span>` : ''; // 先到期排序：每個都看得到下一個到期日
-  const bad = [...s.conditions].filter((c) => c !== listOf('condition')[0]);
-  const locs = [...new Map(s.lots.map((l) => [l.location || '（沒寫地點）', 0])).keys()]
-    .map((loc) => `${esc(loc)} ${fmt(s.lots.filter((l) => (l.location || '（沒寫地點）') === loc).reduce((n, l) => n + l.qty, 0), 0)}`);
+  const bad = [...s.conditions].filter((c) => c !== defaults.condition);
   const img = photo || p.image;
   return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}">
-    ${img ? `<img class="thumb product-thumb" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+    ${img ? thumb(img, '', 'product-thumb') : ''}
     <span class="product-main">
       <span class="text-muted">${esc(p.brand)}</span>
       <b>${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}
-      <span class="product-tags">${p.status && p.status !== listOf('status')[0] ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
+      <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
-    <span class="product-locs text-muted">${locs.join(' · ') || '沒有庫存'}</span>
+    <span class="product-locs text-muted">${locationTotals(s.lots) || '沒有庫存'}</span>
     <span class="product-qty"><b>${fmt(s.qty, 0)}</b><small>${money(p.price_auction) || '&nbsp;'}</small></span>
   </a>`;
 }
 
+const visible = (all) => all.filter((r) => matchesFilters(r, state.filters, state.q)).sort(SORTS[state.sort].cmp);
+
 export function renderProducts(page) {
-  state.filters ??= { status: listOf('status')[0] ?? '' };
-  const { m, products, stockMap, today } = data();
-  const rows = products.map((p) => ({ p, s: stockOf(stockMap, p.id) }))
-    .filter(({ p, s }) => matchesFilters(p, s, state.filters, today, state.q))
-    .sort(SORTS[state.sort].cmp);
+  state.filters ??= { status: firstOf('status') };
+  const products = db.all('catalog');
+  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today()); // 每個商品算一次，搜尋時重用
+  const rows = visible(all);
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
-  const worth = rows.reduce((t, r) => { const v = stockValue(r.p, r.s); return { value: t.value + v.value, estimated: t.estimated + v.estimated }; }, { value: 0, estimated: 0 });
-  const groups = filterGroups(products, stockMap, state.filters, today, state.q);
-  const missing = unmapped(m, products);
+  const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
+  const groups = filterGroups(all, state.filters, state.q);
+  const missing = unmapped(products);
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
@@ -131,33 +126,34 @@ export function renderProducts(page) {
       <p class="form-hint card-hint">庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。</p>
       ${products.length ? filterChips(groups) : ''}
       <input class="search-input" id="pf-search" type="search" placeholder="搜尋品牌、名稱、規格、條碼、地點…" value="${esc(state.q)}">
-      <div class="product-list" id="pf-list">${listHTML(rows, products.length, today)}</div>
+      <div class="product-list" id="pf-list">${listHTML(rows, products.length)}</div>
     </section>
     ${missing.length ? `<section class="card">
       <div class="card-header"><h3>${icon('inbox')}蝦皮上有、還沒建立的商品<small class="card-meta">${missing.length} 個</small></h3></div>
       <p class="form-hint card-hint">待出貨清單上這些商品還沒對到你的商品：揀貨單不知道它們放哪。建立新商品，或到既有商品裡「加上蝦皮商品」。</p>
       <div class="product-list">${missing.map((p) => `<div class="product-row">
-        <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc([p.variant, p.sku || keyLabel(p.key)].filter(Boolean).join(' · '))}</span></span>
+        <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc(pickSub(p))}</span></span>
         <span></span>
         <button type="button" class="btn btn-outline btn-sm" data-action="product-from-shopee" data-key="${esc(p.key)}">${icon('plus')}建立</button>
       </div>`).join('')}</div>
     </section>` : ''}`;
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
-  $('#pf-search').oninput = (e) => {
+  let timer = null;
+  $('#pf-search').oninput = (e) => { // 打字時只重畫列表（篩選數量等停下來、下次重畫再更新）
     state.q = e.target.value;
     state.limit = PAGE_SIZE;
-    const d = data();
-    const r = d.products.map((p) => ({ p, s: stockOf(d.stockMap, p.id) })).filter(({ p, s }) => matchesFilters(p, s, state.filters, d.today, state.q)).sort(SORTS[state.sort].cmp);
-    $('#pf-list').innerHTML = listHTML(r, d.products.length, d.today);
+    clearTimeout(timer);
+    timer = setTimeout(() => { $('#pf-list').innerHTML = listHTML(visible(all), products.length); }, 120);
   };
 }
 
 /** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */
-function listHTML(rows, total, today) {
+function listHTML(rows, total) {
   if (rows.length) {
     const more = rows.length - state.limit;
     const first = photos.firsts();
-    return rows.slice(0, state.limit).map(({ p, s }) => productRow(p, s, today, first[p.id])).join('')
+    const defaults = { status: firstOf('status'), condition: firstOf('condition') };
+    return rows.slice(0, state.limit).map((r) => productRow(r, first[r.p.id], defaults)).join('')
       + (more > 0 ? `<button type="button" class="btn btn-outline pf-more-rows" data-action="pf-rows">再顯示 ${Math.min(more, PAGE_SIZE)} 個（還有 ${more} 個）</button>` : '');
   }
   return `<div class="empty-state">${total ? '沒有符合的商品。換個篩選看看。' : '還沒有商品。按「新增商品」，或從下面「蝦皮上有、還沒建立的商品」建立。'}</div>`;
@@ -168,10 +164,10 @@ function listHTML(rows, total, today) {
 export function renderProduct(page, id) {
   const p = db.get('catalog', id);
   if (!p) { page.innerHTML = `<section class="card"><div class="empty-state">找不到這個商品。<a href="#products">回商品列表</a></div></section>`; return; }
-  const { m, today } = data();
+  const today = db.today();
   const s = stockOf(stockByProduct(db.where('lots', (l) => l.product_id === p.id), today), p.id);
   const shopee = shopeeOf(p);
-  const names = Object.fromEntries(pickList(m.lines).map((x) => [x.key, `${x.product}${x.variant ? ` · ${x.variant}` : ''}`]));
+  const names = Object.fromEntries(pickList(app.model().lines).map((x) => [x.key, `${x.product}${x.variant ? ` · ${x.variant}` : ''}`]));
   const dl = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
   page.innerHTML = `
     <p class="back-link"><a href="#products">${icon('chevron-left')}商品</a></p>
@@ -199,7 +195,7 @@ export function renderProduct(page, id) {
         <div class="header-actions"><button type="button" class="btn btn-primary btn-sm" data-action="add-lot" data-id="${p.id}">${icon('plus')}進貨</button></div>
       </div>
       <p class="form-hint card-hint">先到期的排前面，先賣。改數量要選原因，會記到試算表「庫存異動」。</p>
-      ${s.lots.length ? `<div class="lot-list">${s.lots.map((l) => lotRow(l, today)).join('')}</div>` : '<div class="empty-state">沒有庫存。按「進貨」加一批。</div>'}
+      ${s.lots.length ? `<div class="lot-list">${s.lots.map((l) => lotRow(l, today, firstOf('condition'))).join('')}</div>` : '<div class="empty-state">沒有庫存。按「進貨」加一批。</div>'}
     </section>`;
   const file = $('#photo-file');
   if (file) file.onchange = () => addPhotos(file);
@@ -239,13 +235,13 @@ async function addPhotos(input) {
   app.render();
 }
 
-function lotRow(l, today) {
+function lotRow(l, today, normal) {
   const st = expiryStatus(l.expiry, today);
   const exp = l.expiry ? `<span class="tag ${st === 'expired' ? 'tag-bad' : st === 'soon' ? 'tag-warn' : 'tag-plain'}">${esc(l.expiry)} 到期</span>` : '';
-  const cond = l.condition && l.condition !== listOf('condition')[0] ? `<span class="tag tag-warn">${esc(l.condition)}</span>` : '';
+  const cond = l.condition && l.condition !== normal ? `<span class="tag tag-warn">${esc(l.condition)}</span>` : '';
   return `<div class="lot-row">
     <span class="lot-qty"><b>${fmt(l.qty, 0)}</b><small>件</small></span>
-    <span class="lot-main"><b>${esc(l.location || '（沒寫地點）')}</b> ${exp}${cond}
+    <span class="lot-main"><b>${esc(lotPlace(l))}</b> ${exp}${cond}
       <span class="text-muted">${[l.received && `${l.received} 進貨`, l.cost && `進價 ${money(l.cost)}`, l.note].filter(Boolean).map(esc).join(' · ')}</span></span>
     <span class="lot-actions">
       <button type="button" class="btn btn-outline btn-sm" data-action="lot-qty" data-id="${l.id}">調整數量</button>
@@ -258,7 +254,7 @@ function lotRow(l, today) {
 // ---------------------------------------------------------------- 視窗
 
 function productModal(id = null, preset = {}) {
-  const p = id ? db.get('catalog', id) : { status: listOf('status')[0], ...preset };
+  const p = id ? db.get('catalog', id) : { status: firstOf('status'), ...preset };
   p.option_ids = optionIds(p).join(', ');
   const all = db.all('catalog');
   formModal({
@@ -280,11 +276,8 @@ function productModal(id = null, preset = {}) {
     ],
     onSave({ option_ids: ids, ...v }) {
       const shopee = withOptionIds(id ? p : { shopee: preset.shopee ?? '' }, ids);
-      const mine = new Set(shopee.split(',').filter((k) => k.startsWith('opt:')));
-      const clash = all.find((o) => o.id !== id && shopeeOf(o).some((k) => mine.has(k)));
-      if (clash) throw new Error(`有選項ID 已經對到「${productLabel(clash)}」了：一個選項只能對到一個商品`);
-      if (id) db.update('catalog', id, { ...v, shopee });
-      else { const row = db.insert('catalog', { ...v, image: preset.image ?? '', shopee }); location.hash = `#product=${row.id}`; }
+      const row = catalog.saveProduct(id, { ...v, shopee, ...(id ? {} : { image: preset.image ?? '' }) });
+      if (!id) location.hash = `#product=${row.id}`;
     },
     onDelete: id ? () => { deleteProduct(p); return false; } : undefined,
     afterSave: app.render,
@@ -316,10 +309,10 @@ function addLotModal(productId) {
   formModal({
     title: '進貨',
     subtitle: productLabel(p),
-    values: { condition: listOf('condition')[0], received: db.today(), cost: p.cost || '' },
+    values: { condition: firstOf('condition'), received: db.today(), cost: p.cost || '' },
     fields: lotFields(p, [{ name: 'qty', label: '數量', type: 'number', step: 'any', required: true }]),
     submitLabel: '加進庫存',
-    onSave(v) { stock.addLot(p, { ...v, condition: v.condition || listOf('condition')[0] }); },
+    onSave(v) { stock.addLot(p, v); },
     afterSave: app.render,
   });
 }
@@ -330,7 +323,7 @@ function lotQtyModal(id) {
   const [l, p] = lotAndProduct(id);
   formModal({
     title: '調整數量',
-    subtitle: `${productLabel(p)} · ${l.location || '（沒寫地點）'}${l.expiry ? ` · ${l.expiry} 到期` : ''}，現在 ${fmt(l.qty, 0)} 件`,
+    subtitle: `${productLabel(p)} · ${lotPlace(l)}${l.expiry ? ` · ${l.expiry} 到期` : ''}，現在 ${fmt(l.qty, 0)} 件`,
     values: { qty: l.qty, reason: '盤點調整' },
     fields: [
       { name: 'qty', label: '實際數量', type: 'number', step: 'any', required: true, hint: '填改完之後剩幾件（例如盤點數到的數量）。填 0 這一批就刪掉。' },
@@ -346,7 +339,7 @@ function lotMoveModal(id) {
   const [l, p] = lotAndProduct(id);
   formModal({
     title: '移地點',
-    subtitle: `${productLabel(p)} · 從 ${l.location || '（沒寫地點）'}（${fmt(l.qty, 0)} 件）`,
+    subtitle: `${productLabel(p)} · 從 ${lotPlace(l)}（${fmt(l.qty, 0)} 件）`,
     values: { qty: l.qty },
     fields: [
       { name: 'qty', label: '移幾件', type: 'number', step: 'any', required: true },
@@ -366,26 +359,25 @@ function lotEditModal(id) {
     subtitle: `${productLabel(p)} · ${fmt(l.qty, 0)} 件（數量用「調整數量」改）`,
     values: l,
     fields: lotFields(p),
-    onSave(v) { stock.editLot(p, l, { ...v, condition: v.condition || listOf('condition')[0] }); },
+    onSave(v) { stock.editLot(p, l, v); },
     afterSave: app.render,
   });
 }
 
 function linkShopeeModal(id) {
   const p = db.get('catalog', id);
-  const { m, products } = data();
-  const items = unmapped(m, products);
+  const items = unmapped();
   openModal(`<div class="modal">
     ${modalHeader('加上蝦皮商品')}
     <p class="form-hint modal-subtitle">待出貨清單上還沒對到商品的蝦皮商品。點一個，就對到「${esc(productLabel(p))}」。</p>
-    <div class="sheet-list">${items.map((x) => `<button type="button" class="sheet-choice" data-key="${esc(x.key)}"><b>${esc(x.product)}</b><span class="text-muted">${esc([x.variant, x.sku || keyLabel(x.key)].filter(Boolean).join(' · '))}</span></button>`).join('')
+    <div class="sheet-list">${items.map((x) => `<button type="button" class="sheet-choice" data-key="${esc(x.key)}"><b>${esc(x.product)}</b><span class="text-muted">${esc(pickSub(x))}</span></button>`).join('')
       || '<p class="form-hint">待出貨清單上的蝦皮商品都已經對到商品了。</p>'}</div>
     <div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn-outline" data-action="close-modal">關閉</button></div>
   </div>`);
   modal.querySelector('.sheet-list').onclick = (e) => {
     const b = e.target.closest('[data-key]');
     if (!b) return;
-    db.update('catalog', id, { shopee: [...shopeeOf(p), b.dataset.key].join(',') });
+    try { catalog.linkShopee(id, b.dataset.key); } catch (err) { toast(err.message, 'error'); return; }
     closeModal();
     toast('已對到這個商品');
     app.render();
@@ -398,7 +390,7 @@ function productFromShopee(key) {
   productModal(null, { name: x.product, spec: x.variant, image: x.image, shopee: key });
 }
 
-// ---------------------------------------------------------------- 匯入（舊盤點表、AI）
+// ---------------------------------------------------------------- AI 匯入
 
 function importModal() {
   openModal(`<div class="modal modal-wide">
@@ -433,26 +425,11 @@ function importModal() {
   };
   $('#imp-commit').onclick = () => {
     if (!plan) return;
-    const n = commitImport(plan);
+    const n = catalog.importPlan(plan);
     closeModal();
     toast(`匯入 ${n.fresh} 個新商品、${n.lots} 批庫存${n.update ? `，更新 ${n.update} 個` : ''}`);
     app.render();
   };
-}
-
-/** 寫進資料庫：新的商品建立＋庫存批（記「匯入」異動）；匯入前就已經有的（品牌＋名稱＋規格一樣）只更新價格、狀態 */
-function commitImport(plan) {
-  const byKey = new Map(db.all('catalog').map((p) => [sameKey(p), p]));
-  const items = [];
-  let update = 0;
-  for (const x of plan) {
-    const old = byKey.get(sameKey(x.product));
-    const fields = Object.fromEntries(Object.entries(x.product).filter(([, v]) => v != null && v !== ''));
-    if (old) { db.update('catalog', old.id, { price_auction: fields.price_auction ?? old.price_auction, price_mall: fields.price_mall ?? old.price_mall, status: fields.status ?? old.status }); update++; continue; }
-    items.push({ product: db.insert('catalog', fields), lots: x.lots }); // 同一份裡重複的不合併：可能是不同的東西，庫存不能丟
-  }
-  const lots = stock.importLots(items, { reason: '匯入', defaultCondition: listOf('condition')[0] });
-  return { fresh: items.length, update, lots };
 }
 
 // ---------------------------------------------------------------- 事件
@@ -465,11 +442,7 @@ export const ACTIONS = {
   'edit-product': (el) => productModal(Number(el.dataset.id)),
   'product-from-shopee': (el) => productFromShopee(el.dataset.key),
   'link-shopee': (el) => linkShopeeModal(Number(el.dataset.id)),
-  'unlink-shopee': (el) => {
-    const p = db.get('catalog', Number(el.dataset.id));
-    db.update('catalog', p.id, { shopee: shopeeOf(p).filter((k) => k !== el.dataset.key).join(',') });
-    app.render();
-  },
+  'unlink-shopee': (el) => { catalog.unlinkShopee(Number(el.dataset.id), el.dataset.key); app.render(); },
   'add-lot': (el) => addLotModal(Number(el.dataset.id)),
   'lot-qty': (el) => lotQtyModal(Number(el.dataset.id)),
   'lot-move': (el) => lotMoveModal(Number(el.dataset.id)),
@@ -477,13 +450,12 @@ export const ACTIONS = {
   'edit-list': (el) => editList(el.dataset.list),
   'import-products': () => importModal(),
   'photo-delete': (el) => {
-    const ph = db.get('photos', Number(el.dataset.id));
+    const ph = photos.remove(Number(el.dataset.id));
     if (!ph) return;
-    db.remove('photos', ph.id);
     app.render();
-    toast('已刪除照片', 'info', { action: { label: '復原', run: () => { db.insert('photos', ph); app.render(); } }, timeout: 6000 });
+    toast('已刪除照片', 'info', { action: { label: '復原', run: () => { photos.restore(ph); app.render(); } }, timeout: 6000 });
   },
   'imp-open-ai': (el) => { openAI(el, IMPORT_PROMPT).then(() => toast(`已複製提示詞，到 ${el.dataset.site} 貼上`, 'info')).catch(() => {}); },
-  'imp-copy-prompt': () => navigator.clipboard.writeText(IMPORT_PROMPT).then(() => toast('已複製提示詞'), () => toast('無法複製，請手動選取', 'error')),
+  'imp-copy-prompt': () => copyText(IMPORT_PROMPT, '已複製提示詞'),
 };
 

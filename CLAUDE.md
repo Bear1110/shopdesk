@@ -44,19 +44,21 @@ AI agent（任何第三方排程 agent，例如 Muse；每天 9:00，用使用�
 
 名稱改 `js/config.js` 的 `APP_NAME`（安裝成 App 的名字另外在 `manifest.webmanifest`）；主題色改 `css/style.css` 的 `--accent` 一行。底色是奶油色亮色系（`:root`），主題色的深淺用 `color-mix` 跟著算。
 
-## 商品與庫存（js/inventory.js 規則、js/stock.js 改庫存、js/products-page.js 畫面）
+## 商品與庫存（js/inventory.js 規則、js/stock.js 改庫存、js/catalog.js 改商品、js/lists.js 自訂清單、js/products-page.js 畫面）
 
 - 不做會計帳本：`catalog`（商品）＋`lots`（庫存批：地點、數量、到期日、進貨日、進價、狀況、備註），現在的數量就存在批上。
 - **改庫存一律走 `stock.js`**（addLot／setQty／moveQty／editLot／removeProduct）：每次都要原因，排一列「庫存異動」（`STOCK_LOG_TAB` 904）。
-  畫面不要直接 `db.update('lots')`。數量變 0 的批會刪掉；`moved_at` 是最後一次減少的時間（算「多久沒動」）。
+  畫面不要直接 `db.update('lots')`。數量變 0 的批會刪掉；`moved_at` 是最後一次減少的時間（算「多久沒動」）。沒填狀況 stock.js 自己補清單第一個。
+- **改商品走 `catalog.js`**（saveProduct／linkShopee／unlinkShopee／importPlan）：「一個蝦皮商品只能對到一個商品」在這裡檢查，哪個畫面寫都一樣。照片走 `photos.js`（add／remove／restore）。
 - 要寫進紀錄分頁的列都走 `js/logs.js`：存在 `pending_log` 表（會同步，哪台裝置都能送），同步時寫上去、成功才刪。揀貨紀錄也走這裡。
-- 狀況、異動原因、商品狀態、地點、標籤都是可以自己加的清單（settings `list.<名稱>`，預設在 `inventory.LIST_DEFAULTS`）：不要把選項寫死在畫面裡。
+- 狀況、異動原因、商品狀態、地點、標籤都是可以自己加的清單（settings `list.<名稱>`，預設在 `inventory.LIST_DEFAULTS`，讀寫用 `lists.js` 的 listOf／firstOf／saveList）：不要把選項寫死在畫面裡。
 - 篩選（`FILTER_GROUPS`）：每組選一個、組跟組是「而且」；數字是「這組改選這個」會剩幾個。要加新的篩選就加一組。
+  商品頁每次重畫先 `productRows` 算好每個商品的篩選值、搜尋字、名稱、壓的錢，篩選、計數、排序、搜尋都用這份，不要在比較函式裡重算。
 - 蝦皮商品鍵（`orders.itemKey`）記在商品的 `shopee`（逗號分隔）。揀貨單的儲位：對到的商品、正常狀況、最早到期那批的地點（`shopeeIndex`）。
-- 匯入只剩 AI 匯入（`js/stock-import.js` 的 `IMPORT_PROMPT`／`planFromAI`，純函式有測試）；寫進資料庫走 `stock.importLots`（整批只排一次「匯入」異動）。
+- 匯入只剩 AI 匯入（`js/stock-import.js` 的 `IMPORT_PROMPT`／`planFromAI`，純函式有測試）；寫進資料庫走 `catalog.importPlan` → `stock.importLots`（整批只排一次「匯入」異動）。
   舊盤點表 CSV 的專用轉換用過一次就拿掉了（`HISTORY_TAB` 905 分頁留著）；整份搬家用設定頁的匯出／匯入 JSON。
   `catalog.monthly_out`（推估每月賣幾件）是當時匯入算的，算「快賣完」（`daysLeft`）。
-- 商品照片（`js/photos.js`）：`photos` 表（sheetId 8）一張一列，canvas 壓成 JPEG、一張 ≤ 38000 字（試算表一格 5 萬字），一個商品最多 10 張，全部加起來上限約 1.5MB（`MAX_TOTAL_CHARS`）：所有同步的資料一起存在瀏覽器（約 5MB），照片塞滿的話打勾、庫存都會存不進去。
+- 商品照片（`js/photos.js`）：`photos` 表（sheetId 8）一張一列，canvas 壓成 JPEG、一張 ≤ 38000 字（試算表一格 5 萬字），一個商品最多 10 張，全部加起來上限約 1.5MB（`MAX_TOTAL_CHARS`）：瀏覽器全部約 5MB，照片表雖然自己一個 key（存不進去不會拖累別張），塞滿了別張表一樣沒空間。
   揀貨單、商品列表用第一張；沒有的話用蝦皮的商品圖（`catalog.image`，從蝦皮商品建立時帶的）。
 - 商品表單的「蝦皮選項ID」：存成 `shopee` 裡的 `opt:<ID>`（`optionIds`／`withOptionIds`），其他鍵（貨號、名稱｜規格）保留。
 - 「壓的錢多」（`stockValue`）：進價 0 跟沒填分不出來（real 欄位空白存成 0），都當沒填。每批用這批進價 → 商品預設成本 → 售價估，`estimated` 是用售價估的部分，畫面要標出來。

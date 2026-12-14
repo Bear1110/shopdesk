@@ -6,6 +6,9 @@
 // - 每次改數量都有原因，另外記一列到試算表「庫存異動」（js/stock.js）；現在的數字不靠紀錄去算
 // 狀況、原因、商品狀態、地點都是使用者可以自己加的清單（settings list.*，見 LIST_DEFAULTS）
 
+/** 中文排序（建一次重複用） */
+export const collator = new Intl.Collator('zh-Hant');
+
 /** 可以自己加的清單和預設值（settings 的 list.<名稱>，一行一個） */
 export const LIST_DEFAULTS = {
   status: ['在賣', '暫停', '不賣了'],
@@ -26,6 +29,9 @@ export const shopeeOf = (p) => parseList(p.shopee);
 
 /** 商品顯示名稱：品牌 名稱 規格 */
 export const productLabel = (p) => [p.brand, p.name, p.spec].filter(Boolean).join(' ');
+
+/** 批的地點（沒寫的顯示成「（沒寫地點）」） */
+export const lotPlace = (l) => l.location || '（沒寫地點）';
 
 /**
  * 到期日 → 比較用的 'YYYY-MM-DD'（只寫到月份的當成那個月最後一天）。認得 2027-03、2027/3、2027-03-15、2027年3月。
@@ -50,16 +56,15 @@ export function expiryStatus(expiry, today, warnDays = 90) {
 }
 
 /**
- * 每個商品的庫存摘要：{ 商品id: { qty, value, lots: [排好的批], locations: Set, conditions: Set, expiry: 最近的到期日（含已過期）,
+ * 每個商品的庫存摘要：{ 商品id: { qty, lots: [排好的批], locations: Set, conditions: Set, expiry: 最近的到期日（含已過期）,
  *   nextExpiry: 還沒過期的裡面最早的, expiryStatus, movedAt } }。
- * lots 照到期日（早的在前、沒寫的最後）、再照地點排：先到期的先賣。value＝進價×數量（沒填進價的不算）
+ * lots 照到期日（早的在前、沒寫的最後）、再照地點排：先到期的先賣。壓了多少錢見 stockValue
  */
 export function stockByProduct(lots, today = '') {
   const out = new Map();
   for (const l of lots) {
-    const s = out.get(l.product_id) ?? { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', nextExpiry: '', movedAt: '' };
+    const s = out.get(l.product_id) ?? { qty: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', nextExpiry: '', movedAt: '' };
     s.qty += l.qty;
-    s.value += (l.cost || 0) * l.qty;
     s.lots.push(l);
     if (l.location) s.locations.add(l.location);
     if (l.condition) s.conditions.add(l.condition);
@@ -70,13 +75,13 @@ export function stockByProduct(lots, today = '') {
     out.set(l.product_id, s);
   }
   for (const s of out.values()) {
-    s.lots.sort((a, b) => (expiryDate(a.expiry) || '9999').localeCompare(expiryDate(b.expiry) || '9999') || String(a.location).localeCompare(String(b.location), 'zh-Hant'));
+    s.lots.sort((a, b) => (expiryDate(a.expiry) || '9999').localeCompare(expiryDate(b.expiry) || '9999') || collator.compare(String(a.location), String(b.location)));
     s.expiryStatus = expiryStatus(s.expiry, today);
   }
   return out;
 }
 
-const EMPTY = { qty: 0, value: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', nextExpiry: '', expiryStatus: '', movedAt: '' };
+const EMPTY = { qty: 0, lots: [], locations: new Set(), conditions: new Set(), expiry: '', nextExpiry: '', expiryStatus: '', movedAt: '' };
 export const stockOf = (stock, id) => stock.get(id) ?? EMPTY;
 
 /** 多久沒動算「呆滯」：最後一次數量減少（或建立）超過這麼多天、而且還有庫存 */
@@ -115,29 +120,47 @@ export const FILTER_GROUPS = [
   { key: 'tag', label: '標籤', values: (p) => tagsOf(p) },
 ];
 
-/** 這個商品符不符合目前的篩選（filters：{ 組: 值 }）和搜尋字 */
-export function matchesFilters(p, s, filters, today, query = '') {
-  for (const g of FILTER_GROUPS) {
-    const want = filters[g.key];
-    if (want && !g.values(p, s, today).includes(want)) return false;
-  }
-  if (!query) return true;
-  const hay = [p.brand, p.name, p.spec, p.barcode, p.tags, p.note, ...s.locations].join(' ').toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+/**
+ * 商品列表用的列：每個商品的篩選值、搜尋字、名稱、壓了多少錢先算好一次，篩選、分組計數、排序都直接用
+ * → [{ p, s, facets: { 組: [值] }, hay, label, worth }]
+ */
+export function productRows(products, stock, today) {
+  return products.map((p) => {
+    const s = stockOf(stock, p.id);
+    return {
+      p, s,
+      facets: Object.fromEntries(FILTER_GROUPS.map((g) => [g.key, g.values(p, s, today)])),
+      hay: [p.brand, p.name, p.spec, p.barcode, p.tags, p.note, ...s.locations].join(' ').toLowerCase(),
+      label: productLabel(p),
+      worth: stockValue(p, s),
+    };
+  });
 }
 
-export function filterGroups(products, stock, filters, today, query = '') {
+const words = (query) => String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+
+/** 這一列符不符合目前的篩選（filters：{ 組: 值 }）和搜尋字 */
+export function matchesFilters(row, filters, query = '') {
+  for (const g of FILTER_GROUPS) {
+    const want = filters[g.key];
+    if (want && !row.facets[g.key].includes(want)) return false;
+  }
+  return words(query).every((w) => row.hay.includes(w));
+}
+
+/** 各組的選項和數量（rows：productRows） */
+export function filterGroups(rows, filters, query = '') {
+  const hits = rows.filter((r) => words(query).every((w) => r.hay.includes(w)));
   return FILTER_GROUPS.map((g) => {
     const others = { ...filters, [g.key]: '' };
     const counts = new Map();
-    for (const p of products) {
-      const s = stockOf(stock, p.id);
-      if (!matchesFilters(p, s, others, today, query)) continue;
-      for (const v of new Set(g.values(p, s, today))) counts.set(v, (counts.get(v) ?? 0) + 1);
+    for (const r of hits) {
+      if (!matchesFilters(r, others)) continue;
+      for (const v of new Set(r.facets[g.key])) counts.set(v, (counts.get(v) ?? 0) + 1);
     }
     const order = g.key === 'qty' ? (v) => QTY_BUCKETS.findIndex(([name]) => name === v) : null; // 庫存分段照大小排
     const options = [...counts].map(([value, count]) => ({ value, label: value, count }))
-      .sort((a, b) => (order ? order(a.value) - order(b.value) : b.count - a.count || a.value.localeCompare(b.value, 'zh-Hant')));
+      .sort((a, b) => (order ? order(a.value) - order(b.value) : b.count - a.count || collator.compare(a.value, b.value)));
     if (filters[g.key] && !counts.has(filters[g.key])) options.unshift({ value: filters[g.key], label: filters[g.key], count: 0 });
     return { key: g.key, label: g.label, options };
   }).filter((g) => g.options.length);
@@ -159,13 +182,13 @@ export function stockValue(p, s) {
   return { value, estimated };
 }
 
-/** 排序方式 */
+/** 排序方式（比的是 productRows 的列） */
 export const SORTS = {
-  name: { label: '名稱', cmp: (a, b) => productLabel(a.p).localeCompare(productLabel(b.p), 'zh-Hant') },
+  name: { label: '名稱', cmp: (a, b) => collator.compare(a.label, b.label) },
   qty: { label: '庫存多', cmp: (a, b) => b.s.qty - a.s.qty },
   // 已經過期的不算（要看過期的用「提醒 → 有過期的」篩選）
   expiry: { label: '先到期', cmp: (a, b) => (a.s.nextExpiry || '9999').localeCompare(b.s.nextExpiry || '9999') },
-  value: { label: '壓的錢多', cmp: (a, b) => stockValue(b.p, b.s).value - stockValue(a.p, a.s).value }, // 成本×數量（沒成本用售價估）：哪些商品壓了最多錢
+  value: { label: '壓的錢多', cmp: (a, b) => b.worth.value - a.worth.value }, // 成本×數量（沒成本用售價估）：哪些商品壓了最多錢
 };
 
 /**

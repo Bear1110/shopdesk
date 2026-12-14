@@ -1,6 +1,7 @@
 // 本機資料表（記憶體 + localStorage），可選擇同步到使用者自己的 Google 試算表。
 //
-// 每張表在記憶體裡是一個陣列，每次修改後存進 localStorage。synced 的表各對應試算表的一個分頁
+// 每張表在記憶體裡是一個陣列，每次修改後存進 localStorage（一張表一個 key：只重寫改到的表，
+// 一張表太大存不進去也不會拖累別張）。synced 的表各對應試算表的一個分頁
 // （見 js/cloud/sync.js）；其他是本機快取。每次修改 synced 的列都記進 pending，
 // 同步時把這台裝置的修改套到試算表目前的內容上（以列為單位，最後寫入者勝）。
 //
@@ -8,9 +9,12 @@
 
 import { APP_ID } from './config.js';
 
-const STORAGE_KEY = `${APP_ID}.db.v1`;
+/** localStorage key 的開頭（測試用） */
+export const STORAGE_PREFIX = APP_ID;
+const tableKey = (name) => `${APP_ID}.t.${name}.v1`;
 const PENDING_KEY = `${APP_ID}.pending.v1`;
-const CACHE_KEY = `${APP_ID}.cache.v1`;
+// 舊版把全部表存成兩大包（synced 一包、快取一包）：讀得到就搬過來
+const OLD_KEYS = { data: `${APP_ID}.db.v1`, cache: `${APP_ID}.cache.v1` };
 
 // 欄位型別：int、real、text、nint（選填的關聯 id：不是正整數就是 null）。
 // key：跨裝置辨識一列用的欄位（預設 'id'）。sheetId：同步到試算表時的分頁編號，
@@ -151,11 +155,15 @@ export function load() {
   const ls = storage();
   if (!ls) return;
   try {
-    const data = JSON.parse(ls.getItem(STORAGE_KEY) || '{}');
-    const cache = JSON.parse(ls.getItem(CACHE_KEY) || '{}');
+    const old = { data: JSON.parse(ls.getItem(OLD_KEYS.data) || 'null'), cache: JSON.parse(ls.getItem(OLD_KEYS.cache) || 'null') };
     for (const name of Object.keys(SCHEMA)) {
-      const src = SCHEMA[name].synced ? data[name] : cache[name];
+      const src = JSON.parse(ls.getItem(tableKey(name)) || 'null') ?? (SCHEMA[name].synced ? old.data : old.cache)?.[name];
       if (Array.isArray(src)) tables[name] = src;
+    }
+    if (old.data || old.cache) { // 搬到一表一個 key：先刪舊的（兩份同時在會超過容量），資料在記憶體裡、馬上寫回
+      for (const k of Object.values(OLD_KEYS)) ls.removeItem(k);
+      scheduleSave(...Object.keys(SCHEMA));
+      saveNow();
     }
     const p = JSON.parse(ls.getItem(PENDING_KEY) || '{}');
     for (const [name, v] of Object.entries(p)) {
@@ -167,8 +175,9 @@ export function load() {
   }
 }
 
-// Only the blobs that changed are rewritten.
-const dirty = new Set(); // 'data' | 'cache' | 'pending'
+// Only the tables that changed are rewritten.
+const dirty = new Set(); // 表名 | 'pending'
+const everything = () => [...Object.keys(SCHEMA), 'pending'];
 let saveTimer = null;
 function scheduleSave(...what) {
   for (const w of what) dirty.add(w);
@@ -185,8 +194,16 @@ function tablesWhere(synced) {
 export function saveNow() {
   const ls = storage();
   if (!ls) return;
+  for (const name of dirty) {
+    if (!SCHEMA[name]) continue;
+    try {
+      ls.setItem(tableKey(name), JSON.stringify(tables[name]));
+    } catch (e) {
+      // 快取可以重建，存不進去就丟掉；synced 的表存不進去只能報錯（試算表上還有）
+      if (!SCHEMA[name].synced) { try { ls.removeItem(tableKey(name)); } catch { /* ignore */ } } else console.error('db save failed', name, e);
+    }
+  }
   try {
-    if (dirty.has('data')) ls.setItem(STORAGE_KEY, JSON.stringify(tablesWhere(true)));
     if (dirty.has('pending')) {
       const p = {};
       for (const [name, v] of Object.entries(pending)) {
@@ -197,20 +214,15 @@ export function saveNow() {
   } catch (e) {
     console.error('db save failed', e);
   }
-  if (dirty.has('cache')) {
-    try {
-      ls.setItem(CACHE_KEY, JSON.stringify(tablesWhere(false)));
-    } catch {
-      // Caches are rebuildable; drop them rather than fail.
-      try { ls.removeItem(CACHE_KEY); } catch { /* ignore */ }
-    }
-  }
   dirty.clear();
 }
 
 /** Approximate bytes this device's records take in localStorage (UTF-16). */
 export function storedBytes() {
-  try { return (storage()?.getItem(STORAGE_KEY)?.length ?? 0) * 2; } catch { return 0; }
+  try {
+    const ls = storage();
+    return Object.keys(SCHEMA).filter((n) => SCHEMA[n].synced).reduce((n, name) => n + (ls?.getItem(tableKey(name))?.length ?? 0) * 2, 0);
+  } catch { return 0; }
 }
 
 // Listeners hear about each changed table once per task, not once per row.
@@ -228,8 +240,8 @@ function notify(table) {
 
 function markChanged(table, key, deleted) {
   // Local caches are nobody's business but this device's.
-  if (!SCHEMA[table].synced) { scheduleSave('cache'); return; }
-  scheduleSave('data', 'pending');
+  if (!SCHEMA[table].synced) { scheduleSave(table); return; }
+  scheduleSave(table, 'pending');
   const p = (pending[table] ||= { up: new Set(), del: new Set() });
   if (deleted) { p.up.delete(key); p.del.add(key); } else { p.del.delete(key); p.up.add(key); }
   notify(table);
@@ -362,7 +374,7 @@ export async function transaction(fn) {
   } catch (e) {
     tables = snapT;
     pending = snapP;
-    scheduleSave('data', 'cache', 'pending');
+    scheduleSave(...everything());
     throw e;
   }
 }
@@ -451,7 +463,7 @@ export function mergeTable(table, remote, taken) {
   const same = (a, b) => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b));
   const remoteDirty = toWrite.length !== remote.length || toWrite.some((r) => !same(r, remoteByKey.get(key(r))));
   const localChanged = tables[table].length !== before.length || tables[table].some((r) => !same(r, localByKey.get(key(r))));
-  if (localChanged) scheduleSave('data');
+  if (localChanged) scheduleSave(table);
   return { toWrite, remoteDirty, localChanged };
 }
 
@@ -459,7 +471,7 @@ export function mergeTable(table, remote, taken) {
 export function clearLocal() {
   tables = emptyTables();
   pending = {};
-  scheduleSave('data', 'cache', 'pending');
+  scheduleSave(...everything());
   saveNow();
 }
 

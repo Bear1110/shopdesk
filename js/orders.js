@@ -142,6 +142,9 @@ export function keyLabel(key) {
 }
 
 /** 貨到付款：包裹上要收錢，訂單卡標出來 */
+/** 蝦皮商品（pickList 的一列）的小字：規格 · 貨號（沒有貨號就用鍵） */
+export const pickSub = (p) => [p.variant, p.sku || keyLabel(p.key)].filter(Boolean).join(' · ');
+
 export const isCOD = (payment) => /貨到付款|\bcod\b/i.test(payment ?? '');
 
 /** 訂單裡的某個商品（揀貨打勾的單位） */

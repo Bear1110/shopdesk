@@ -92,6 +92,15 @@ export const info = (text) => `<span class="info" title="${esc(text)}">ⓘ</span
 /** 比較長的教學：收起來，點開才看 */
 export const guide = (summary, html) => `<details class="guide"><summary>${esc(summary)}</summary><div>${html}</div></details>`;
 
+/** 小圖。沒有圖就放空格，讓每列對齊；title 是空框滑過時的說明，cls 是額外的 class（打不開時換成空框也保留） */
+export const thumb = (url, title = '', cls = '') => (url
+  ? `<img class="thumb ${cls}" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+  : `<span class="thumb thumb-empty ${cls}"${title ? ` title="${esc(title)}"` : ''}></span>`);
+
+/** 篩選膠囊：data 是其他 data-* 屬性 */
+export const filterChip = ({ action, label, count, on = false, data = {}, cls = '' }) =>
+  `<button type="button" class="filter-chip ${on ? 'active' : ''} ${cls}" data-action="${action}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')} aria-pressed="${on}">${esc(label)}${count == null ? '' : ` ${count}`}</button>`;
+
 // ---------------------------------------------------------------- 訊息、視窗
 
 /** 開著的視窗在瀏覽器最上層（top layer），z-index 蓋不過；popover 重開一次就會在它上面 */
@@ -451,3 +460,6 @@ export function downloadFile(filename, content, type = 'application/json') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+/** 複製到剪貼簿，成功顯示 done */
+export const copyText = (text, done) => navigator.clipboard.writeText(text).then(() => toast(done), () => toast('無法複製，請手動選取', 'error'));
