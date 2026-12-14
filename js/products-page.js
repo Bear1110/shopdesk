@@ -8,16 +8,16 @@ import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
-import { pickList, keyLabel, pickSub, productSales, soldByProduct } from './orders.js';
+import { pickList, keyLabel, pickSub, salesByProduct } from './orders.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 
-let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }) };
+let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }), allShops: () => ({ orders: [] }) }; // allShops：不管上面選哪個賣場（銷量要全部賣場加起來）
 export function setup(ctx) { app = ctx; }
 
 const PAGE_SIZE = 100;
-const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE, filtersOpen: matchMedia('(min-width: 900px)').matches, scrollY: 0 }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）
+const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE, filtersOpen: matchMedia('(min-width: 900px)').matches }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）
 
 // ---------------------------------------------------------------- 可以自己加的清單（讀寫在 js/lists.js）
 
@@ -112,7 +112,7 @@ function productRow({ p, s }, photo, defaults) {
   const next = state.sort === 'expiry' && s.nextExpiry && s.expiryStatus !== 'soon' ? `<span class="tag tag-plain">${esc(s.nextExpiry.slice(0, 7))} 到期</span>` : ''; // 先到期排序：每個都看得到下一個到期日
   const bad = [...s.conditions].filter((c) => c !== defaults.condition);
   const img = photo || p.image;
-  return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}" data-action="open-product">
+  return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}">
     ${img ? thumb(img, '', 'product-thumb') : ''}
     <span class="product-main">
       <b>${p.brand ? `<span class="product-brand">${esc(p.brand)}</span> ` : ''}${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
@@ -131,7 +131,7 @@ export function renderProducts(page) {
   clearTimeout(searchTimer);
   state.filters ??= { status: firstOf('status') };
   const products = db.all('catalog');
-  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), soldByProduct(app.model().orders, { today: db.today() })); // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
+  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), new Map([...salesByProduct(app.allShops().orders, { today: db.today() })].map(([id, x]) => [id, x.recent]))); // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
   const rows = visible(all);
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
   const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
@@ -172,7 +172,6 @@ export function renderProducts(page) {
   }
   const filters = $('#pf-filters');
   if (filters) filters.ontoggle = () => { state.filtersOpen = filters.open; };
-  if (state.scrollY && !focusKey) { scrollTo(0, state.scrollY); state.scrollY = 0; } // 從商品詳細按「‹ 商品」回來：回到剛剛看的位置
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
   $('#pf-search').oninput = (e) => { // 打字時只重畫列表（篩選數量等停下來、下次重畫再更新）
     state.q = e.target.value;
@@ -243,16 +242,17 @@ export function renderProduct(page, id) {
 }
 
 /**
- * 最近賣了多少（訂單紀錄算的，js/orders.js 的 productSales）＋照這個速度還能賣幾天。
+ * 最近賣了多少（訂單紀錄算的，js/orders.js 的 salesByProduct）＋照這個速度還能賣幾天。
  * 舊的「推估銷量」（匯入盤點表時算的 monthly_out）還有的話一起列，對照用
  */
 function salesCard(p, s) {
   const today = db.today();
-  const x = productSales(app.model().orders, p.id, { today, days: 30 });
+  const x = salesByProduct(app.allShops().orders, { today }).get(p.id) ?? { recent: 0, recentOrders: 0, total: 0, totalOrders: 0, since: '' };
   const left = x.recent ? daysLeft(p, { ...s, sold30: x.recent }) : null; // 跟列表的「快賣完」同一個算法
-  const old = p.monthly_out ? `<p class="form-hint">以前盤點表推估：每月約 ${fmt(p.monthly_out, 0)} 件${x.recent ? '（最近有訂單，上面照訂單算）' : daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天` : ''}。</p>` : '';
+  const oldLeft = daysLeft(p, s);
+  const old = p.monthly_out ? `<p class="form-hint">以前盤點表推估：每月約 ${fmt(p.monthly_out, 0)} 件${x.recent ? '（最近有訂單，上面照訂單算）' : oldLeft != null ? `，大約還能賣 ${oldLeft} 天` : ''}。</p>` : '';
   if (!x.total && !old) return '';
-  return `<div class="sales-box">
+  return `<div class="price-box sales-box">
     <div class="price-big">
       <div><span>近 30 天賣了</span><b>${fmt(x.recent, 0)} 件</b></div>
       <div><span>訂單</span><b>${x.recentOrders} 筆</b></div>
@@ -533,7 +533,6 @@ function importModal() {
 // ---------------------------------------------------------------- 事件
 
 export const ACTIONS = {
-  'open-product': (el) => { state.scrollY = scrollY; location.hash = el.getAttribute('href'); }, // 記住列表捲到哪，回來時捲回去
   'goto-missing': () => $('#pf-missing')?.scrollIntoView({ behavior: 'smooth' }),
   'goto-unmapped': (el) => { focusKey = el.dataset.key; if (location.hash === '#products') app.render(); else location.hash = '#products'; },
   pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },

@@ -403,15 +403,15 @@ test('pickGroups：照地點分段（照原本順序），沒地點的分「沒�
   assert.deepEqual([row(1).lowStock, row(3).lowStock, row(0).lowStock], [true, false, false]); // 0 件的在「沒有庫存」那段，不另外標
 });
 
-test('productSales：最近 30 天賣了幾件（取消的不算；日期用下單時間，沒有用撈取時間）', async () => {
-  const { productSales } = await import('../js/orders.js');
+test('salesByProduct：最近 30 天賣了幾件（取消的不算；日期用下單時間，沒有用撈取時間）', async () => {
+  const { salesByProduct } = await import('../js/orders.js');
   const o = (order_no, state, items) => ({ order_no, state, items });
   const orders = [
     o('A', 'open', [{ productId: 1, qty: 2, ordered_at: '2026-12-10 10:00' }, { productId: 2, qty: 5 }]),
     o('B', 'shipped', [{ productId: 1, qty: 1, fetched_at: '2026-10-01 09:00' }]), // 30 天以前
     o('C', 'cancelled', [{ productId: 1, qty: 9, ordered_at: '2026-12-12' }]),
   ];
-  assert.deepEqual(productSales(orders, 1, { today: '2026-12-15' }), { recent: 2, recentOrders: 1, total: 3, totalOrders: 2, since: '2026-10-01' });
-  const { soldByProduct } = await import('../js/orders.js');
-  assert.deepEqual([...soldByProduct(orders, { today: '2026-12-15' })], [[1, 2]]); // 商品 2 沒有日期：不算最近
+  const sales = salesByProduct(orders, { today: '2026-12-15' });
+  assert.deepEqual(sales.get(1), { recent: 2, recentOrders: 1, total: 3, totalOrders: 2, since: '2026-10-01' });
+  assert.deepEqual(sales.get(2), { recent: 5, recentOrders: 1, total: 5, totalOrders: 1, since: '2026-12-10' }); // 同一筆訂單的日期
 });

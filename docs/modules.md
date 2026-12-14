@@ -23,7 +23,7 @@
 
 | 檔案 | 做什麼 |
 | --- | --- |
-| `app.js` | 骨架：路由（`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
+| `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
 | `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序）、各賣場撈取時間（`shopRuns`）、「不在清單上了」的提醒 |
 | `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
 | `orders-page.js` | 訂單：總覽（還沒包／不在清單上／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、不在清單上的確認（已寄出／取消了／全部當作已寄出） |
@@ -73,6 +73,7 @@
 | 訂單卡長怎樣、訂單頁的按鈕 | `orders-page.js` |
 | 包好時怎麼扣庫存 | `packing.js`（流程）、`stock.js` 的 `ship`、`inventory.js` 的 `goodLots`（扣哪批） |
 | 商品頁的篩選、排序 | `inventory.js` 的 `FILTER_GROUPS`、`SORTS` |
+| 銷量、快賣完 | `orders.js` 的 `salesByProduct`、`inventory.js` 的 `daysLeft` |
 | 猜對應的規則 | `match.js`（改完拿 `REALDATA/` 跑一次） |
 | 同步時多做一件事 | `cloud/sync.js` 的 `syncOnce`（在拿待同步的修改之前做，才會跟這一輪一起寫回去） |
 | 新的一頁 | 新增 `xxx-page.js`：export 畫面函式和 `ACTIONS`，資料從 `view.current()` 拿；在 `app.js` 的 `PAGES`、`ACTIONS` 加上去，`index.html` 加分頁 |

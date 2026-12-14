@@ -114,7 +114,7 @@ export const QTY_BUCKETS = [['沒庫存', 0, 0], ['1–9', 1, 9], ['10–49', 10
 export const qtyBucket = (q) => (QTY_BUCKETS.find(([, lo, hi]) => q >= lo && q <= hi) ?? QTY_BUCKETS[0])[0];
 
 /**
- * 推估還能賣幾天：庫存 ÷ 每月賣幾件。每月賣幾件用 s.sold30（最近 30 天訂單紀錄裡賣的，orders.soldByProduct），
+ * 推估還能賣幾天：庫存 ÷ 每月賣幾件。每月賣幾件用 s.sold30（最近 30 天訂單紀錄裡賣的，orders.salesByProduct 的 recent），
  * 沒有的話用 monthly_out（以前匯入盤點表時推估的）。都沒有回傳 null
  */
 export function daysLeft(p, s) {
@@ -132,7 +132,7 @@ export const FILTER_GROUPS = [
   { key: 'status', label: '狀態', values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
   { key: 'alert', label: '提醒', values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期',
-    isStale(s, today) && `${STALE_DAYS} 天沒動`, daysLeft(p, s) != null && s.qty > 0 && daysLeft(p, s) <= LOW_DAYS && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',
+    isStale(s, today) && `${STALE_DAYS} 天沒動`, s.qty > 0 && (daysLeft(p, s) ?? Infinity) <= LOW_DAYS && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',
   ].filter(Boolean) },
   { key: 'qty', label: '庫存', values: (p, s) => [qtyBucket(s.qty)] },
   { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },
@@ -145,7 +145,7 @@ export const FILTER_GROUPS = [
  * 商品列表用的列：每個商品的篩選值、搜尋字、名稱、壓了多少錢先算好一次，篩選、分組計數、排序都直接用
  * → [{ p, s, facets: { 組: [值] }, hay, label, worth }]
  */
-/** sold：商品 id → 最近 30 天賣了幾件（orders.soldByProduct），算「快賣完」 */
+/** sold：商品 id → 最近 30 天賣了幾件（orders.salesByProduct 的 recent），算「快賣完」 */
 export function productRows(products, stock, today, sold = new Map()) {
   return products.map((p) => {
     const s = { ...stockOf(stock, p.id), sold30: sold.get(p.id) ?? 0 };

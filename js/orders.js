@@ -476,40 +476,31 @@ export function applyFilter(orders, id) {
   return f ? orders.filter(f.test) : orders;
 }
 
-/** 數字摘要：幾筆訂單、幾種商品、幾件、揀好幾種、包好幾筆 */
-/**
- * 一個商品最近賣了多少：從訂單總覽（allOrders，要給 products，商品才有 productId）算，取消的不算。
- * 日期用下單時間，沒有的話用撈取時間（清單上的是最新一次撈到的那天，只是大概）。回傳 { recent: 最近 days 天的件數, recentOrders, total: 讀到的訂單裡全部的件數,
- * totalOrders, since: 讀到的最早一天（訂單紀錄只讀最後一段，約兩個月）}
- */
-export function productSales(orders, productId, { today, days = 30 } = {}) {
-  const from = daysAgo(today, days);
-  const out = { recent: 0, recentOrders: 0, total: 0, totalOrders: 0, since: '' };
-  for (const o of orders) {
-    if (o.state === 'cancelled') continue;
-    const items = o.items.filter((i) => i.productId === productId);
-    if (!items.length) continue;
-    const units = unitsOf(items);
-    const day = saleDay(items);
-    out.total += units;
-    out.totalOrders++;
-    if (day && (!out.since || day < out.since)) out.since = day;
-    if (day >= from) { out.recent += units; out.recentOrders++; }
-  }
-  return out;
-}
-
+/** today 往前 days 天的日期（'YYYY-MM-DD'） */
 const daysAgo = (today, days) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
-/** 這筆訂單（這幾個商品）是哪天賣的：下單時間，沒有的話撈取時間 */
-const saleDay = (items) => items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
 
-/** 每個商品最近 days 天賣了幾件：Map 商品 id → 件數（商品列表的「快賣完」；取消的不算，跟 productSales 一樣） */
-export function soldByProduct(orders, { today, days = 30 } = {}) {
+/**
+ * 每個商品賣了多少：Map 商品 id → { recent: 最近 days 天的件數, recentOrders, total: 讀到的訂單裡全部的件數, totalOrders, since: 讀到的最早一天 }。
+ * 從訂單總覽（allOrders，要給 products，商品才有 productId）算，取消的不算。一筆訂單照它的下單時間算哪天賣的，
+ * 沒有下單時間用撈取時間（清單上的是最新一次撈到的那天，只是大概）。訂單紀錄只讀最後一段（約兩個月），total 只到那裡。
+ * 商品列表的「快賣完」和商品詳細都用這個，兩邊才會一樣
+ */
+export function salesByProduct(orders, { today, days = 30 } = {}) {
   const from = daysAgo(today, days);
   const out = new Map();
   for (const o of orders) {
     if (o.state === 'cancelled') continue;
-    for (const i of o.items) if (i.productId && saleDay([i]) >= from) out.set(i.productId, (out.get(i.productId) ?? 0) + i.qty);
+    const day = o.items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
+    const byProduct = new Map();
+    for (const i of o.items) if (i.productId) byProduct.set(i.productId, (byProduct.get(i.productId) ?? 0) + i.qty);
+    for (const [id, units] of byProduct) {
+      const x = out.get(id) ?? { recent: 0, recentOrders: 0, total: 0, totalOrders: 0, since: '' };
+      x.total += units;
+      x.totalOrders++;
+      if (day && (!x.since || day < x.since)) x.since = day;
+      if (day >= from) { x.recent += units; x.recentOrders++; }
+      out.set(id, x);
+    }
   }
   return out;
 }
@@ -537,6 +528,7 @@ export function pickGroups(picks) {
   ].filter((g) => g.items.length).map((g) => ({ ...g, units: unitsOf(g.items) }));
 }
 
+/** 數字摘要：幾筆訂單、幾種商品、幾件、揀好幾種、包好幾筆 */
 export function summary(picks, orders) {
   return {
     orders: orders.length,
@@ -565,7 +557,6 @@ const VOID_DAYS = 30;
 export function shippedOrders(marks, lines, today, graceDays = 3, lastSeen = {}) {
   if (!lines.length || !isDate(today)) return { log: [], remove: [] };
   const live = new Set(lines.map((l) => l.order_no));
-  const cutoff = (days) => new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10);
   const byOrder = new Map();
   for (const m of marks) {
     const { kind, order } = parseMark(m.key);
@@ -577,7 +568,7 @@ export function shippedOrders(marks, lines, today, graceDays = 3, lastSeen = {})
     if (String(m.at) > g.last) g.last = String(m.at);
     byOrder.set(order, g);
   }
-  const done = [...byOrder].filter(([, g]) => g.last.slice(0, 10) < cutoff(g.void ? VOID_DAYS : graceDays));
+  const done = [...byOrder].filter(([, g]) => g.last.slice(0, 10) < daysAgo(today, g.void ? VOID_DAYS : graceDays));
   return {
     log: done.filter(([, g]) => g.pack).map(([order_no, g]) => ({ order_no, at: g.pack })),
     remove: done.flatMap(([, g]) => g.keys),

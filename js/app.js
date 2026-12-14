@@ -12,6 +12,7 @@ import { page, state, current, setRender } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as productsPage from './products-page.js';
+import { model } from './model.js';
 import * as settingsPage from './settings-page.js';
 import * as syncUi from './sync-ui.js';
 
@@ -49,6 +50,17 @@ const PAGES = {
 };
 const TAB_OF = { product: 'products' }; // 子頁面亮哪個分頁
 
+// 換頁時每一頁記住捲到哪：從商品詳細按「‹ 商品」回到列表，回到剛剛看的位置；進新的一頁從最上面開始。
+// 只在換頁（hashchange）時動，同步重畫不動捲動位置
+const scrolls = new Map();
+let shownHash = location.hash;
+function navigate() {
+  scrolls.set(shownHash, scrollY);
+  shownHash = location.hash;
+  render();
+  scrollTo(0, scrolls.get(shownHash) ?? 0);
+}
+
 function render() {
   const [t, arg] = location.hash.slice(1).split('=');
   state.tab = PAGES[t] ? t : 'pick';
@@ -83,11 +95,11 @@ document.addEventListener('error', (e) => {
 }, true);
 // 點視窗外面（暗色區域）關閉
 document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-overlay[open]')) e.target.close(); });
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', navigate);
 window.appRefresh = () => { if (!modal.open) render(); }; // 同步讀到新清單、別台裝置的勾選後重畫
 
 setRender(render);
-productsPage.setup({ render, model: current });
+productsPage.setup({ render, model: current, allShops: () => model() });
 applyName();
 applyIcons();
 initTapTips();
