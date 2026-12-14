@@ -30,7 +30,7 @@ export const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', {
 export function sourceMeta(m) {
   if (!m.box) return '還沒有清單';
   if (m.box.pending) return `貼上的 ${m.box.pending} 列還沒寫進試算表`;
-  if (m.multiShop) return `${m.parsed.shops.map((s) => `${shopLabel(s.shop)} ${s.fetchedAt}`).join(' · ')} 撈取`;
+  if (m.multiShop && new Set(m.parsed.shops.map((s) => s.fetchedAt)).size > 1) return `${m.parsed.shops.map((s) => `${shopLabel(s.shop)} ${s.fetchedAt}`).join(' · ')} 撈取`; // 各賣場時間一樣就只寫一次
   return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
 }
 

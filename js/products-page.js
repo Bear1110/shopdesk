@@ -106,7 +106,7 @@ function productRow({ p, s }, photo, defaults) {
       <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
     <span class="product-locs text-muted">${locationTotals(s.lots) || '沒有庫存'}</span>
-    <span class="product-qty"><b>${fmt(s.qty, 0)}</b><small>${money(p.price_auction) || '&nbsp;'}</small></span>
+    <span class="product-qty"><b>${fmt(s.qty, 0)}</b>${p.price_auction ? `<small>${money(p.price_auction)}</small>` : ''}</span>
   </a>`;
 }
 
@@ -184,6 +184,12 @@ export function renderProduct(page, id) {
   const covered = new Set(onList.flatMap((x) => x.keys));
   const chips = [...onList, ...shopee.filter((k) => !covered.has(k)).map((k) => ({ label: keyLabel(k) || k.replace('｜', ' · '), keys: [k] }))];
   const dl = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
+  const info = [ // 有填的才列，全部空白就不畫（不然標題下面空一大塊）
+    dl('拍賣價', money(p.price_auction)), dl('商城價（開發票）', money(p.price_mall)), dl('預設成本', money(p.cost)),
+    dl('推估銷量', p.monthly_out ? `每月約 ${fmt(p.monthly_out, 0)} 件${daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天${daysLeft(p, s) <= LOW_DAYS ? ' <span class="tag tag-warn">快賣完</span>' : ''}` : ''}` : ''),
+    dl('條碼', esc(p.barcode)), dl('標籤', tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join(' ')),
+    dl('備註', esc(p.note).replace(/\n/g, '<br>')),
+  ].join('');
   page.innerHTML = `
     <p class="back-link"><a href="#products">${icon('chevron-left')}商品</a></p>
     <section class="card">
@@ -191,12 +197,7 @@ export function renderProduct(page, id) {
         <h3>${esc(productLabel(p))}<small class="card-meta">${esc(p.status || '')}</small></h3>
         <div class="header-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-product" data-id="${p.id}">${icon('pencil')}編輯</button></div>
       </div>
-      <dl class="info-grid">
-        ${dl('拍賣價', money(p.price_auction))}${dl('商城價（開發票）', money(p.price_mall))}${dl('預設成本', money(p.cost))}
-        ${dl('推估銷量', p.monthly_out ? `每月約 ${fmt(p.monthly_out, 0)} 件${daysLeft(p, s) != null ? `，大約還能賣 ${daysLeft(p, s)} 天${daysLeft(p, s) <= LOW_DAYS ? ' <span class="tag tag-warn">快賣完</span>' : ''}` : ''}` : '')}
-        ${dl('條碼', esc(p.barcode))}${dl('標籤', tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join(' '))}
-        ${dl('備註', esc(p.note).replace(/\n/g, '<br>'))}
-      </dl>
+      ${info ? `<dl class="info-grid">${info}</dl>` : ''}
       <div class="settings-row">
         <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
           <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join('\n'))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
