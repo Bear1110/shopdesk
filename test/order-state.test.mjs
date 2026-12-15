@@ -40,7 +40,7 @@ test('訂單總覽：清單上的、不見了要確認的、確認寄出／包�
   assert.deepEqual(all.slice(0, 2).map((o) => o.order_no), ['OPEN', 'GONE']); // 清單上的、要確認的排前面
 });
 
-test('出貨了的訂單：離開清單多久用最後一次撈到的時間算（包好很久、物流才收走的，勾選不會一離開就被清掉）；取消的留 30 天', () => {
+test('出貨了的訂單：離開清單多久用最後一次撈到的時間算（包好很久、物流才收走的，勾選不會一離開就被清掉）；取消的留 voidDays 天', () => {
   const marks = [{ key: packMark('X'), at: '2026-12-01 01:00:00' }, { key: 'void:Y', at: '2026-12-10 01:00:00' }];
   assert.deepEqual(shippedOrders(marks, seen(['OTHER'], { X: '2026-12-14 21:00' }), '2026-12-15').remove, []); // 昨天還在清單上
   assert.deepEqual(shippedOrders(marks, seen(['OTHER'], { X: '2026-12-14 21:00' }), '2026-12-20').remove, [packMark('X')]);
@@ -81,4 +81,5 @@ test('清理：勾選的時間（UTC）換成台灣時間再跟離開清單的�
 test('門檻的先後：要確認的期間結束前不清勾選（清理照日期比，最短 forgetDays - 1 天）', () => {
   assert.ok((LIFE.forgetDays - 1) * 24 >= LIFE.goneHours);
   assert.ok(LIFE.voidDays >= LIFE.forgetDays);
+  assert.ok(LIFE.voidDays >= 60); // 訂單紀錄每次讀約兩個月：讀得到的取消訂單都要還看得出是取消的
 });
