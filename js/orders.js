@@ -455,8 +455,8 @@ export function resolveFilter(id) {
 }
 
 /**
- * 篩選膠囊：[{ id, label, count }]。固定的在前，動態的照筆數多到少排在後面（只有一種值的不列：跟「全部」一樣）。
- * 沒有符合的不列；「全部」和目前選的例外（選的那個變 0 筆、甚至值已經不在清單上，也要看得到才能取消）。
+ * 篩選膠囊：[{ id, label, count }]。固定的在前，動態的照筆數多到少排在後面（只有一種值的不列：跟不篩選一樣）。
+ * 不列「全部」（訂單頁的範圍已經有「全部」，膠囊再點一次就取消）。沒有符合的不列；目前選的例外（選的那個變 0 筆、甚至值已經不在清單上，也要看得到才能取消）。
  */
 export function quickFilters(orders, active = 'all') {
   const counted = (f) => ({ id: f.id, label: f.label, count: orders.filter(f.test).length });
@@ -467,7 +467,7 @@ export function quickFilters(orders, active = 'all') {
   const list = [...ORDER_FILTERS.map(counted), ...dynamic];
   const missing = !list.some((f) => f.id === active) && resolveFilter(active);
   if (missing) list.push(counted(missing));
-  return list.filter((f) => f.id === 'all' || f.id === active || f.count > 0);
+  return list.filter((f) => f.id !== 'all' && (f.id === active || f.count > 0));
 }
 
 /** 套用篩選；認不得的 id 當成全部 */
@@ -642,6 +642,9 @@ export function missedRun(run, times, now = new Date()) {
   const slot = [yesterday, today].flatMap((d) => times.map((t) => `${d} ${t}`)).filter((x) => runTime(x) <= due).at(-1);
   return slot && (!run || runTime(run) < runTime(slot) - RUN_GAP_MS) ? slot : '';
 }
+
+/** 給 AI agent 的指令的版本：指令的步驟改了就加一（只改時間、網址不用），網站會提醒還沒重新複製的人（history.promptOutdated） */
+export const AGENT_PROMPT_VERSION = 2;
 
 export function agentPrompt({ sheetUrl = '<試算表網址>', archiveTab, times = DEFAULT_TIMES }) {
   return `每天 ${times.join('、')} 幫我做這件事${times.length > 1 ? '（每個時間各做一次，每次都照下面做）' : ''}：

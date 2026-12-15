@@ -6,7 +6,7 @@ import * as sync from './cloud/sync.js';
 import * as inbox from './inbox.js';
 import * as productsPage from './products-page.js';
 import { APP_ID, CLIENT_ID, ARCHIVE_TAB, PACK_LOG_TAB } from './config.js';
-import { aliasSettings, agentTimes } from './history.js';
+import { aliasSettings, agentTimes, promptOutdated, markPromptCopied } from './history.js';
 import { FIELDS, mapHeaders, parseSheet, splitAliases, parseDelimited, agentPrompt, parseTimes } from './orders.js';
 import { $, modal, esc, fmt, toast, info, icon, formModal, confirmTyped, openModal, closeModal, modalHeader, downloadFile, guide } from './ui.js';
 import { installCard, install } from './install.js';
@@ -39,7 +39,7 @@ function sourceCard() {
     ].join('') : `<div class="settings-row"><div><b>還沒連上試算表</b><p class="form-hint">${CLIENT_ID ? '在下面用 Google 登入，網站會建立一份試算表，裡面有給 AI agent 寫的「' + esc(ARCHIVE_TAB.title) + '」分頁。' : '沒有設定 Google 同步，只能用「貼上清單」。'}</p></div></div>`}
     ${scheduleRow()}
     <div class="settings-row">
-      <div><b>給 AI agent 的指令</b><p class="form-hint">複製後貼到 AI agent 的排程任務（每天 ${esc(agentTimes().join('、'))}）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
+      <div><b>給 AI agent 的指令</b>${promptOutdated() ? '<p class="form-hint"><span class="tag tag-warn">指令更新了</span> 重新「複製指令」，貼給 AI agent 換掉它排程裡的舊指令。</p>' : ''}<p class="form-hint">複製後貼到 AI agent 的排程任務（每天 ${esc(agentTimes().join('、'))}）。${tab ? '試算表網址已經填好了。' : '登入後再複製，才會帶試算表網址。'}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="copy-prompt">${icon('copy')}複製指令</button>
     </div>
     ${guide('看指令內容', `<pre class="prompt-text">${esc(prompt())}</pre>`)}
@@ -305,7 +305,7 @@ export const ACTIONS = {
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
   'copy-prompt': () => (navigator.clipboard?.writeText(prompt()) ?? Promise.reject()).then(() => { // 真的複製成功才算「指令已經是新的時間」
-    db.setSetting('agent.copiedTimes', agentTimes().join(','));
+    markPromptCopied();
     toast('已複製給 AI agent 的指令');
     render();
   }, () => toast('無法複製：展開「看指令內容」手動選取', 'error')),

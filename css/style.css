@@ -843,15 +843,9 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-table .o-items { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
 .order-table .order-alert { font-size: 0.8rem; }
 @media (max-width: 599px) {
-  /* 手機的訂單清單：不左右滑，每列拆成「訂單｜期限」「商品」「物流｜按鈕」 */
-  .order-table, .order-table tbody { display: block; }
-  .order-table thead { display: none; }
-  .order-table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px 4px 10px 8px; border-bottom: 1px solid var(--border-color); border-left: 3px solid var(--urgency, transparent); }
-  .order-table td, .order-table td:first-child { display: block; padding: 0; border: none; white-space: normal; min-width: 0; }
-  .order-table .o-date { text-align: right; color: var(--text-secondary); }
-  .order-table .o-items { grid-column: 1 / -1; }
-  .order-table .o-units { display: none; }
-  .order-table .o-act { align-self: end; }
+  /* 訂單的快速篩選：一列左右滑，不要折成兩三列把訂單擠到下面（留細捲軸：看得出右邊還有） */
+  .filter-chips.chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; margin-right: -12px; padding-right: 12px; }
+  .filter-chips.chips-scroll .filter-chip { flex: none; }
 }
 
 /* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */

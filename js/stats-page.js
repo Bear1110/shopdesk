@@ -81,7 +81,7 @@ export function renderStats() {
         ${tile('訂單', `${fmt(s.orders, 0)} <small>筆</small>`, vs('orders'))}
         ${tile('件數', `${fmt(s.units, 0)} <small>件</small>`, vs('units'))}
         ${tile('營業額', s.priced ? money(s.revenue) : '—', `${s.priced ? vs('revenue') : ''}${note(s.priced < s.orders ? `${s.orders - s.priced} 筆沒價格，沒算` : '')}`)}
-        ${tile('平均一筆', s.priced ? money(avg) : '—', note(s.cancelled ? `取消 ${s.cancelled} 筆（不算）` : ''))}
+        ${tile('平均一筆', s.priced ? money(avg) : '—', note([s.priced < s.orders ? `只算有價格的 ${s.priced} 筆` : '', s.cancelled ? `取消 ${s.cancelled} 筆（不算）` : ''].filter(Boolean).join('；')))}
       </div>
       <h4 class="stat-h">每天幾筆訂單</h4>
       ${bars(s.days.map((d) => ({ label: short(d.day), title: dayTitle(d), segs: segsOf(d) })), { ticks: tick })}

@@ -5,17 +5,23 @@ import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
-import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
-import { $, esc, icon, toast, formModal, thumb, printDoc, guide } from './ui.js';
-import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG } from './view.js';
+import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
+import { $, esc, icon, toast, formModal, thumb, printDoc, guide, filterChip } from './ui.js';
+import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, promptNote, GONE_TAG } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
-function scopeLines(m) {
-  return state.pickScope === 'due' ? shownLines(m).filter((l) => dueBy(l, m.today)) : shownLines(m);
+const dueLines = (m) => shownLines(m).filter((l) => dueBy(l, m.today));
+const scopeLines = (m) => (state.pickDue ? dueLines(m) : shownLines(m));
+const DUE_LABEL = resolveFilter('due').label; // 跟訂單頁的「今天要出」膠囊同一個名字
+/** 「今天要出」膠囊：跟訂單頁的快速篩選同一種（再點一次取消）。沒有今天要出的、也沒選著就不放 */
+function dueChip(m) {
+  const n = new Set(dueLines(m).map((l) => l.order_no)).size;
+  return n || state.pickDue ? `<div class="filter-chips" role="group" aria-label="快速篩選">${filterChip({ action: 'pick-due', label: DUE_LABEL, count: n, on: state.pickDue })}</div>` : '';
 }
+
 function emptyPick(m) {
-  if (state.pickScope === 'due' && shownLines(m).length) return '今天沒有到期的訂單。切到「全部」看全部。';
+  if (state.pickDue && shownLines(m).length) return `今天沒有到期的訂單。再點一次「${DUE_LABEL}」看全部。`;
   return m.batch ? '這批的訂單都包好了，或在蝦皮的待出貨裡沒看到了。按「結束這批」。' : '沒有要揀的：都揀好或包好了 🎉';
 }
 
@@ -62,7 +68,6 @@ export function renderPick() {
         <h3>${icon('box')}揀貨單<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
-          <select id="pick-scope" data-segmented aria-label="範圍"><option value="all" ${state.pickScope === 'all' ? 'selected' : ''}>全部</option><option value="due" ${state.pickScope === 'due' ? 'selected' : ''}>今天要出</option></select>
           <button type="button" class="btn btn-outline btn-sm" data-action="print-pick" ${picks.length ? '' : 'disabled'}>${icon('printer')}列印</button>
           ${refreshBtn('btn-outline')}
         </div>
@@ -71,11 +76,12 @@ export function renderPick() {
       ${staleNote(m)}
       ${problem ? '' : guide('怎麼用', hint)}
       ${problem ? '' : goneNote(m)}
+      ${promptNote()}
       ${active && m.split.missing.length ? `<p class="form-hint card-hint">${GONE_TAG} 這批有 ${m.split.missing.length} 筆訂單這次在蝦皮的待出貨裡沒看到（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}
-      ${problem || `
+      ${problem || `${dueChip(m)}
       <p class="pick-summary"><span><b>${s.items - s.pickedItems}</b> 種還沒揀</span><span>共 <b>${s.units}</b> 件（${s.items} 種）</span><span><b>${s.orders}</b> 筆訂單</span></p>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
-      ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickScope === 'due' ? '今天要出的 ' : ''}${ordersToPick(lines, m.marks).size} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
+      ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${ordersToPick(lines, m.marks).size} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
       ${picks.length ? pickSections(picks, active, opts) : `<div class="empty-state">${emptyPick(m)}</div>`}
       ${active ? `<button type="button" class="btn btn-primary batch-cta batch-cta-sticky" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
@@ -84,8 +90,6 @@ export function renderPick() {
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`;
   const doneBox = $('#pick-done');
   if (doneBox) doneBox.ontoggle = () => { doneOpen = doneBox.open; };
-  const scope = $('#pick-scope');
-  if (scope) scope.onchange = () => { state.pickScope = scope.value; render(); };
   bindShopTab();
 }
 
@@ -111,7 +115,7 @@ function nextBatchSection(next, orders, m) {
 /** 開始揀貨：這一刻還要揀的訂單就是這一批（選了「今天要出」就只有到期的） */
 function startBatch() {
   const m = current();
-  const due = state.pickScope === 'due';
+  const due = state.pickDue;
   const r = batches.start(m.lines, m.marks, { due, today: m.today }); // 選了賣場：這批只有那個賣場的
   if (r) toast(`開始揀貨：${r.no}，${due ? '今天要出的 ' : ''}${r.count} 筆訂單`);
   render();
@@ -182,7 +186,7 @@ function printPick() {
   const picks = pickGroups(pickList(scopeLines(m), { products: m.products, marks: m.marks })).flatMap((g) => g.items); // 跟畫面一樣的順序（地點分段，沒地點的在最後）
   const shops = (p) => (m.multiShop && p.shops.length ? `<br>${p.shops.map(([s, n]) => `${esc(shopLabel(s))} ${n}`).join('　')}` : '');
   const rows = picks.map((p) => `<tr><td class="print-box">☐</td><td>${esc(p.location)}</td><td><b>${esc(p.name || p.product)}</b>${p.name ? `<br>蝦皮：${esc(p.product)}` : ''}${p.variant ? `<br>${esc(p.variant)}` : ''}${shops(p)}</td><td>${esc(p.sku)}</td><td class="num">${p.qty}</td><td class="num">${p.orders}</td></tr>`).join('');
-  printDoc(`<div class="print-sheet"><h2>揀貨單 ${esc(m.batch?.no ?? m.today)}${state.pickScope === 'due' ? '（今天要出）' : ''}</h2>
+  printDoc(`<div class="print-sheet"><h2>揀貨單 ${esc(m.batch?.no ?? m.today)}${state.pickDue ? `（${DUE_LABEL}）` : ''}</h2>
     <p>${esc(sourceMeta(m))} · ${picks.length} 種 · ${unitsOf(picks)} 件</p>
     <table><thead><tr><th></th><th>儲位</th><th>商品</th><th>貨號</th><th class="num">數量</th><th class="num">訂單</th></tr></thead><tbody>${rows}</tbody></table></div>`,
   `揀貨單-${m.today}`);
@@ -195,4 +199,5 @@ export const ACTIONS = {
   'print-pick': () => printPick(),
   'start-batch': () => startBatch(),
   'end-batch': () => endBatch(),
+  'pick-due': () => { state.pickDue = !state.pickDue; render(); }, // 再點一次取消
 };

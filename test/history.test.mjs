@@ -43,3 +43,15 @@ test('撈取時間：沒排過是 09:00；提醒照上次複製給 AI agent 的�
   db.setSetting('agent.copiedTimes', '09:00');
   assert.deepEqual(remindTimes(), ['09:00']); // 15:00 還沒貼給 AI agent
 });
+
+test('指令更新了：複製過、但記的版本不是現在的才提醒；沒複製過（還沒設定 AI agent）不提醒', async () => {
+  const { promptOutdated, markPromptCopied } = await import('../js/history.js');
+  db._reset({});
+  assert.equal(promptOutdated(), false); // 從來沒複製過
+  db.setSetting('agent.copiedTimes', '09:00');
+  assert.equal(promptOutdated(), true); // 有版本號之前複製的：算舊版
+  markPromptCopied();
+  assert.equal(promptOutdated(), false);
+  db.setSetting('agent.copiedPrompt', '1');
+  assert.equal(promptOutdated(), true); // 指令的步驟改過（版本加一）
+});

@@ -166,7 +166,7 @@ test('訂單快速篩選：筆數、沒有的不列（選中的例外）、物�
     o({ order_no: '3', units: 3, carrier: '蝦皮店到店', note: '快一點' }),
   ];
   const chips = Object.fromEntries(quickFilters(orders).map((f) => [f.id, f.count]));
-  assert.deepEqual(chips, { all: 3, due: 2, late: 1, cod: 1, multi: 1, note: 1, 'carrier:蝦皮店到店': 2, 'carrier:7-ELEVEN': 1 });
+  assert.deepEqual(chips, { due: 2, late: 1, cod: 1, multi: 1, note: 1, 'carrier:蝦皮店到店': 2, 'carrier:7-ELEVEN': 1 });
   assert.deepEqual(quickFilters(orders).slice(-2).map((f) => f.id), ['carrier:蝦皮店到店', 'carrier:7-ELEVEN']);
   assert.ok(!quickFilters([orders[2]]).some((f) => f.id === 'late')); // 沒有就不列
   assert.equal(quickFilters([orders[2]], 'late').find((f) => f.id === 'late').count, 0); // 選中的變 0 還在
@@ -200,7 +200,7 @@ test('商品鍵給人看的文字、篩選 id 解析', async () => {
   assert.equal(resolveFilter('不存在'), null);
 });
 
-test('給 AI agent 的指令：兩個分頁都寫，訂單紀錄只能往下加', () => {
+test('給 AI agent 的指令：兩個分頁都寫，訂單紀錄只能往下加', async () => {
   const p = agentPrompt({ sheetUrl: 'https://example.com/s', archiveTab: '訂單紀錄' });
   assert.match(p, /接在「訂單紀錄」的最下面/);
   assert.match(p, /不要清掉、不要改、不要刪/);
@@ -211,6 +211,11 @@ test('給 AI agent 的指令：兩個分頁都寫，訂單紀錄只能往下加'
   assert.match(p, /建議明天內出貨/);
   assert.match(p, /整批都不要寫/);
   assert.match(p, /看不到筆數就跳過核對/); // 不然看不到筆數的賣場會永遠不寫
+  // 指令的步驟改了：AGENT_PROMPT_VERSION 要加一（history.promptOutdated 照這個提醒重新複製給 AI agent），再把這裡換成新的版本和指紋
+  const { AGENT_PROMPT_VERSION } = await import('../js/orders.js');
+  const { createHash } = await import('node:crypto');
+  const fingerprint = createHash('sha1').update(p).digest('hex').slice(0, 12);
+  assert.deepEqual([AGENT_PROMPT_VERSION, fingerprint], [2, '00caef67b1f6'], '指令改了：AGENT_PROMPT_VERSION 加一，再更新這裡的版本和指紋');
 });
 
 test('揀貨只看還沒包的訂單', async () => {

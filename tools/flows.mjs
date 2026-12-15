@@ -150,6 +150,11 @@ await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮�
 await go('#pick');
 await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));
 await check('揀貨單：最新一次沒撈到的訂單有提醒', await js(`document.querySelector('[data-action=show-gone]') != null`));
+const hasSpoon = () => js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙'))`);
+await click('[data-action=pick-due]');
+await check('揀貨單「今天要出」膠囊：點了只剩今天要出的（湯匙不是）', !(await hasSpoon()) && await js(`document.querySelector('[data-action=pick-due]').classList.contains('active')`));
+await click('[data-action=pick-due]');
+await check('揀貨單「今天要出」再點一次：看全部', await hasSpoon());
 
 // 換賣場分頁（還沒開始揀貨：標題寫撈取時間）
 const headerH = () => js(`document.querySelector('.card-header').getBoundingClientRect().height`);
@@ -198,6 +203,7 @@ await check('改價格：存了以後「價格紀錄」有一筆 $299 → $349',
 
 // 包好了扣庫存、復原
 await go('#orders');
+await check('訂單頁：篩選膠囊沒有「全部」（範圍已經有）、要確認的提醒點得到「去確認」', await js(`!document.querySelector('.filter-chip[data-filter=all]') && !!document.querySelector('#order-list') && !!document.querySelector('[data-action=show-gone]')`));
 await check('訂單卡：貨到付款、買家備註放大（有底色的一塊）、多件寫共幾件', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A1')); return !!c && c.querySelector('.alert-cod')?.textContent.includes('要收 $598') && [...c.querySelectorAll('.order-alert')].some((a) => a.textContent.includes('不要放發票')) && c.querySelector('.order-count')?.textContent.includes('共 2 件'); })()`));
 await check('訂單頁：對到的商品大字寫自己的名稱、小字寫蝦皮的', await js(`[...document.querySelectorAll('.item-label')].some((e) => e.textContent.includes('Woody 軟木杯墊') && e.textContent.includes('蝦皮：軟木杯墊'))`));
 await click('[data-action=toggle-pack][data-order="A1"]');
@@ -272,6 +278,7 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   for (const hash of ['#pick', '#orders', '#products', '#product=1', '#stats', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
+    if (prefix === '手機' && hash === '#orders') await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));
     await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);
   }
 }

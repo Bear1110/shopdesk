@@ -5,14 +5,14 @@ import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
 import { shopLabel, missedRun } from './orders.js';
-import { remindTimes } from './history.js';
+import { remindTimes, promptOutdated } from './history.js';
 import { model } from './model.js';
 
 export const page = $('#page');
 // 訂單的顯示方式（卡片／清單）、選的賣場每台裝置自己記（local）：手機跟電腦習慣可能不一樣
 // shop：好幾個賣場時，頁面上面的小分頁選哪個（'' 全部）；orderItem：訂單頁只看含某個揀貨單商品的（#orders=<揀貨單的 key>）
 export const state = {
-  tab: 'pick', pickScope: 'all', orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card',
+  tab: 'pick', pickDue: false, orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card',
   q: { orders: '' }, shop: local.get('shop', ''), orderItem: '',
 };
 
@@ -122,9 +122,13 @@ export const GONE_TAG = '<span class="tag tag-warn">蝦皮：沒看到了</span>
 /** 最新一次沒撈到、還沒確認的訂單有幾筆（訂單頁的「要確認」） */
 export const goneCount = (m) => m.orders.filter((o) => o.state === 'gone').length;
 
-/** 最新一次沒撈到、還沒確認的訂單：提醒確認（寄出了？取消了？）。tail 是句子後面要怎麼做（預設連到訂單頁） */
-export function goneNote(m, tail = '<a href="#orders" data-action="show-gone">到訂單確認</a>') {
+/** 最新一次沒撈到、還沒確認的訂單：提醒確認（寄出了？取消了？），點「去確認」跳到訂單頁的「要確認」。標籤跟訂單卡上的一樣 */
+export function goneNote(m) {
   const n = goneCount(m);
-  return n ? `<p class="form-hint card-hint"><span class="tag tag-warn">${GONE_LABEL}</span> ${n} 筆訂單這次在蝦皮的待出貨裡沒看到了，通常是寄出了，少數是被取消或漏撈。${tail}</p>` : '';
+  return n ? `<p class="form-hint card-hint">${GONE_TAG} ${n} 筆訂單這次在蝦皮的待出貨裡沒看到了，要確認寄出了還是取消了。<a href="#orders" data-action="show-gone">去確認 ›</a></p>` : '';
 }
+
+/** 給 AI agent 的指令有新版、還沒重新複製（history.promptOutdated）：提醒到設定頁複製 */
+export const promptNote = () => (promptOutdated()
+  ? '<p class="form-hint card-hint"><span class="tag tag-warn">指令更新了</span> 給 AI agent 的指令有新版本，它的排程還在用舊的。<a href="#settings">到設定重新複製 ›</a></p>' : '');
 

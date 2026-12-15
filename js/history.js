@@ -8,7 +8,7 @@
 
 import * as db from './db.js';
 import { PACK_LOG_TAB } from './config.js';
-import { FIELDS, splitAliases, parseSheet, shippedOrders, localTime, parseTimes, DEFAULT_TIMES } from './orders.js';
+import { FIELDS, splitAliases, parseSheet, shippedOrders, localTime, parseTimes, DEFAULT_TIMES, AGENT_PROMPT_VERSION } from './orders.js';
 import { forget } from './packing.js';
 
 /** 使用者在「欄位對應」加的標題寫法：{ 欄位 key: [寫法] } */
@@ -19,6 +19,16 @@ export const agentTimes = () => { const t = parseTimes(db.getSetting('agent.time
  * 剛加一個時間、還沒重新貼指令給 AI agent 時，不會先誤報
  */
 export const remindTimes = () => { const t = parseTimes(db.getSetting('agent.copiedTimes')); return t.length ? t : agentTimes(); };
+/**
+ * AI agent 手上的指令是舊版：複製過指令（agent.copiedTimes 有值），但記的版本（agent.copiedPrompt）不是現在的 AGENT_PROMPT_VERSION。
+ * 從來沒複製過的不算（還沒設定 AI agent）；有這個欄位之前複製的算舊版
+ */
+export const promptOutdated = () => !!db.getSetting('agent.copiedTimes') && db.getSetting('agent.copiedPrompt') !== String(AGENT_PROMPT_VERSION);
+/** 複製指令成功：記下時間和版本（提醒照這個看） */
+export function markPromptCopied() {
+  db.setSetting('agent.copiedTimes', agentTimes().join(','));
+  db.setSetting('agent.copiedPrompt', String(AGENT_PROMPT_VERSION));
+}
 
 export const aliasSettings = () => Object.fromEntries(FIELDS.map((f) => [f.key, splitAliases(db.getSetting(`alias.${f.key}`))]));
 
