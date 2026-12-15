@@ -1027,7 +1027,8 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-note { font-size: 0.75rem; color: var(--text-muted); }
 .stat-h { margin: 14px 0 6px; font-size: 0.95rem; color: var(--text-heading); }
 .stat-h small { font-weight: 500; color: var(--text-secondary); }
-.stat-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+/* minmax(0, …)：欄寬不被裡面的長商品名稱、表格撐開（撐開的話整頁變寬，手機瀏覽器會縮小、下面的分頁列跑掉） */
+.stat-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
 /* 長條圖：CSS 畫的，滑過看數字（title）。最上面寫最大值當刻度 */
 .chart { position: relative; padding-top: 16px; }
 .chart-max { position: absolute; top: 0; left: 0; font-size: 0.7rem; color: var(--text-muted); }
@@ -1044,13 +1045,15 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 4px; }
 .stat-table th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 0.8rem; padding: 4px 6px; border-bottom: 1px solid var(--border-color); }
 .stat-table td { padding: 6px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+.stat-table td { white-space: normal; overflow-wrap: anywhere; } /* 蝦皮的商品名稱很長：折行（表格預設不折） */
 .stat-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .stat-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border-color); font-size: 0.88rem; }
+.stat-list li a { min-width: 0; overflow-wrap: anywhere; }
 .stat-list li span { color: var(--text-secondary); white-space: nowrap; }
 @media (max-width: 599px) {
-  .stat-tiles { grid-template-columns: 1fr 1fr; }
-  .stat-cols { grid-template-columns: 1fr; }
+  .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-cols { grid-template-columns: minmax(0, 1fr); }
   /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
   .stat-table .shop-tag { max-width: 9em; }
   .bars { height: 110px; }

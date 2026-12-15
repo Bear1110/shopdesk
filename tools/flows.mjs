@@ -102,6 +102,7 @@ const SHEET = [H,
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today, 買家備註: '不要放發票', 付款方式: '貨到付款', 買家實付: '598' }),
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A2', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1', 狀態: '已處理', 訂單連結: 'https://seller.shopee.tw/portal/sale/order/1' }),
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A3', 商品名稱: '手作木湯匙', 規格: '大', 數量: 1, 選項ID: '444' }), // 還沒對應：猜對應
+  row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B2', 商品名稱: '【現貨】派克 PARKER Jotter 原子筆 經典系列 送禮自用（Jotter款: 藍色筆水 ; 規格: M）', 規格: 'Jotter款: 藍色筆水 ; 規格: M', 數量: 1, 選項ID: '555' }), // 蝦皮常見的長名稱、還沒對應
   row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B1', 商品名稱: 'Fairy 洗碗精（乙店）', 規格: '檸檬', 數量: 1, 選項ID: '222' }),
 ];
 const SEED = {
@@ -143,7 +144,7 @@ await check('揀貨單：對到的商品大字寫自己的商品名稱、小字�
 await click('.pick-go');
 await check('揀貨單：對到的商品點名稱旁的 › 跳到那個商品', (await js('location.hash')).startsWith('#product='));
 await go('#pick');
-await click('[data-action=goto-unmapped]');
+await js(`[...document.querySelectorAll('[data-action=goto-unmapped]')].find((e) => e.closest('.pick-row').textContent.includes('手作木湯匙')).click()`);
 await sleep(400);
 await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品', (await js('location.hash')) === '#products' && await js(`!!document.querySelector('[data-shopee].flash')?.textContent.includes('手作木湯匙')`));
 await go('#pick');
@@ -243,7 +244,7 @@ await click('dialog[open] [data-action=close-modal]');
 
 // 統計
 await go('#stats');
-await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`document.querySelector('.stat-tile b')?.textContent.trim().startsWith('5') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
+await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`document.querySelector('.stat-tile b')?.textContent.trim().startsWith('6') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
 await check('統計：營業額只算有價格的（A1 買家實付 598）、熱賣商品連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-table a[href^="#product="]')`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
 
