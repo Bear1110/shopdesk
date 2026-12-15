@@ -19,7 +19,17 @@
     form-action 'self';
   ">
   <title>賣場小幫手</title>
-  <link rel="icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192">
+  <!-- 分享連結時的預覽（LINE、Messenger、Slack…）：網址要寫完整的。圖的原稿 icons/og.svg（1200×630） -->
+  <meta property="og:title" content="賣場小幫手">
+  <meta property="og:description" content="揀貨・包貨・庫存・統計：蝦皮出貨的小幫手">
+  <meta property="og:image" content="https://bear1110.github.io/shopdesk/icons/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:url" content="https://bear1110.github.io/shopdesk/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
   <!-- 加到主畫面。crossorigin=use-credentials：網站在 Cloudflare Access 後面時，讀 manifest 也要帶登入狀態 -->
   <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
   <link rel="apple-touch-icon" href="icons/icon-192.png">

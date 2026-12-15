@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe9d2"/><stop offset="1" stop-color="#f6d7b4"/></linearGradient>
+    <linearGradient id="st" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf4d"/><stop offset="1" stop-color="#f5a623"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <ellipse cx="330" cy="505" rx="150" ry="18" fill="#d9743a" opacity="0.12"/>
+  <g transform="translate(74 50) scale(1.05)"><g transform="translate(244 260)">
+    <path d="M0,-150 L42,-58 L142,-46 L68,22 L88,122 L0,72 L-88,122 L-68,22 L-142,-46 L-42,-58 Z"
+      fill="url(#st)" stroke="url(#st)" stroke-width="46" stroke-linejoin="round"/>
+    <path d="M-30,-118 Q-48,-80 -70,-60" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+    <!-- 臉 -->
+    <ellipse cx="-38" cy="-6" rx="12" ry="16" fill="#4a2c17"/>
+    <ellipse cx="38" cy="-6" rx="12" ry="16" fill="#4a2c17"/>
+    <circle cx="-34" cy="-12" r="4.5" fill="#fff"/>
+    <circle cx="42" cy="-12" r="4.5" fill="#fff"/>
+    <ellipse cx="-66" cy="26" rx="17" ry="10" fill="#ff8a7a" opacity="0.75"/>
+    <ellipse cx="66" cy="26" rx="17" ry="10" fill="#ff8a7a" opacity="0.75"/>
+    <path d="M-16,20 Q0,36 16,20" fill="none" stroke="#4a2c17" stroke-width="7" stroke-linecap="round"/>
+  </g></g>
+  <path d="M520,120 l9,20 20,9 -20,9 -9,20 -9,-20 -20,-9 20,-9z" fill="#fff" opacity="0.9"/>
+  <circle cx="1080" cy="520" r="8" fill="#fff" opacity="0.8"/>
+  <text x="600" y="300" font-family="PingFang TC, Noto Sans TC, sans-serif" font-weight="700" font-size="96" fill="#4a2c17">賣場小幫手</text>
+  <text x="604" y="380" font-family="PingFang TC, Noto Sans TC, sans-serif" font-weight="500" font-size="40" fill="#8a5a36">揀貨・包貨・庫存・統計</text>
+</svg>
