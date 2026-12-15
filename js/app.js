@@ -61,7 +61,7 @@ function navigate() {
   scrolls.set(shownHash, scrollY);
   shownHash = location.hash;
   render();
-  scrollTo(0, scrolls.get(shownHash) ?? 0);
+  scrollTo({ top: scrolls.get(shownHash) ?? 0, behavior: 'instant' }); // 不要平滑捲動：捲的過程會被當成往下滑，分頁列又縮起來
   expandTabbar(); // 換頁後分頁列一定展開，看得到現在在哪頁
 }
 
