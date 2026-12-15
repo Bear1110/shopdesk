@@ -12,7 +12,7 @@ import { page, state, current, setRender } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as productsPage from './products-page.js';
-import { initTabbar, expandTabbar } from './tabbar.js';
+import { initTabbar } from './tabbar.js';
 import * as statsPage from './stats-page.js';
 import { model } from './model.js';
 import * as settingsPage from './settings-page.js';
@@ -61,8 +61,7 @@ function navigate() {
   scrolls.set(shownHash, scrollY);
   shownHash = location.hash;
   render();
-  scrollTo({ top: scrolls.get(shownHash) ?? 0, behavior: 'instant' }); // 不要平滑捲動：捲的過程會被當成往下滑，分頁列又縮起來
-  expandTabbar(); // 換頁後分頁列一定展開，看得到現在在哪頁
+  scrollTo({ top: scrolls.get(shownHash) ?? 0, behavior: 'instant' }); // 不要平滑捲動：捲的過程會被當成往下滑，分頁列又縮起來（js/tabbar.js）
 }
 
 function render() {
@@ -107,7 +106,7 @@ productsPage.setup({ render, model: current, allShops: () => model() });
 applyName();
 applyIcons();
 initTapTips();
-initTabbar();
+initTabbar(); // 在上面的 hashchange 之後：換頁時先捲好再展開分頁列
 db.load();
 render();
 sync.onStatus(onSyncStatus);
