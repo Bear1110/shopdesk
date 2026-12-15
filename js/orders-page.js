@@ -7,8 +7,8 @@ import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
 import { pickList, shopeeSub, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
 import { productLabel } from './inventory.js';
-import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, openModal, modalHeader } from './ui.js';
-import { page, state, render, current, staleNote, shopRuns, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG } from './view.js';
+import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
+import { page, state, render, current, fetchLine, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -141,7 +141,10 @@ export function renderOrders(item) {
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('clipboard')}訂單<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
+        <h3>${icon('clipboard')}訂單${problem ? '' : info(`一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → 你在這裡按「包好了」 → 從蝦皮的待出貨消失（寄出了）。
+揀貨和「還沒包」只看你有沒有按「包好了」；標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。
+「全部」還有之前在蝦皮出現過的（最近約兩個月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
+包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
           ${isMobile() ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
@@ -150,9 +153,7 @@ export function renderOrders(item) {
           ${count('todo') && !problem ? `<button type="button" class="btn btn-primary btn-sm" data-action="pack-start" title="一次一筆：勾完商品按包好了，自動跳下一筆">${icon('box')}開始包</button>` : ''}
         </div>
       </div>
-      ${shopRuns(m)}
-      ${staleNote(m)}
-      ${problem ? '' : guide('怎麼用', `一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → <b>你在這裡按「包好了」</b> → 從蝦皮的待出貨消失（寄出了）。揀貨和「還沒包」只看你有沒有按「包好了」，標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。<br>「還沒包」是蝦皮待出貨裡、你還沒按包好的；「全部」還有之前在蝦皮出現過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}
+      ${fetchLine(m)}
       ${scope !== 'gone' && !problem ? goneNote(m) : ''}
       ${scope === 'gone' && gone ? `<p class="form-hint card-hint">一筆一筆確認後按「寄出了」（對到商品的會扣庫存）或「取消了」。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。</p>
         ${bulkSentRow(gone)}` : ''}

@@ -6,8 +6,8 @@ import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
-import { $, esc, icon, toast, formModal, thumb, printDoc, guide, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, promptNote, GONE_TAG } from './view.js';
+import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -65,18 +65,15 @@ export function renderPick() {
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('box')}揀貨單<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
+        <h3>${icon('box')}揀貨單${problem ? '' : info(hint)}<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
           <button type="button" class="btn btn-outline btn-sm" data-action="print-pick" ${picks.length ? '' : 'disabled'}>${icon('printer')}列印</button>
           ${refreshBtn('btn-outline')}
         </div>
       </div>
-      ${shopRuns(m)}
-      ${staleNote(m)}
-      ${problem ? '' : guide('怎麼用', hint)}
+      ${fetchLine(m)}
       ${problem ? '' : goneNote(m)}
-      ${promptNote()}
       ${active && m.split.missing.length ? `<p class="form-hint card-hint">${GONE_TAG} 這批有 ${m.split.missing.length} 筆訂單這次在蝦皮的待出貨裡沒看到（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}
       ${problem || `${dueChip(m)}
       <p class="pick-summary"><span><b>${s.items - s.pickedItems}</b> 種還沒揀</span><span>共 <b>${s.units}</b> 件（${s.items} 種）</span><span><b>${s.orders}</b> 筆訂單</span></p>

@@ -5,7 +5,7 @@ import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
 import { shopLabel, missedRun } from './orders.js';
-import { remindTimes, promptOutdated } from './history.js';
+import { remindTimes } from './history.js';
 import { model } from './model.js';
 
 export const page = $('#page');
@@ -28,7 +28,7 @@ export const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', {
 
 /**
  * 「12/15 09:00 撈取」或「貼上的清單」。好幾個賣場也只寫最新的那次（m.parsed 是全部賣場的）：
- * 換賣場分頁時標題不會變長變短、版面跳來跳去；哪個賣場那次沒撈到由 staleNote 提醒
+ * 換賣場分頁時標題不會變長變短、版面跳來跳去；哪個賣場那次沒撈到由 fetchLine 標出來
  */
 export function sourceMeta(m) {
   if (!m.box) return '還沒有清單';
@@ -39,32 +39,24 @@ export function sourceMeta(m) {
 /** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」 */
 const runLabel = (run, today) => `${run.slice(0, 10) === today ? '今天' : run.slice(5, 10).replace('-', '/')} ${run.slice(11)}`;
 
-/**
- * 好幾個賣場時，各賣場最新一次是什麼時候撈的：「各賣場撈取 ● 甲店 今天 15:00　● 乙店 今天 09:00」。
- * 不管選哪個賣場都一樣（換分頁版面不跳），選著的那個加粗；那次之後該撈卻還沒進來的標黃色（細節在 staleNote）
- */
-export function shopRuns(m) {
-  const shops = m.parsed?.shops ?? [];
-  if (shops.length < 2) return '';
-  const times = remindTimes();
-  return `<p class="shop-runs"><span class="text-muted">各賣場撈取</span>${shops.map((s) => {
-    const late = missedRun(s.run, times);
-    return `<span class="${s.shop === m.shop ? 'on' : ''} ${late ? 'late' : ''}"${late ? ' title="照排程該撈的那次還沒進來"' : ''}>${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}</span>`;
-  }).join('')}</p>`;
-}
+const LATE_TIP = 'AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程（或它這次的回報：筆數對不上時會整批不寫）。';
 
 /**
- * 照 AI agent 的撈取時間（history.remindTimes），最近該進來的那一次還沒進來（過了一小時）：提醒（AI agent 可能沒跑）。
- * 例：排 09:00、15:00，16:30 時最新的還是 09:00 那次 →「今天 15:00 那次還沒進來」
+ * 撈取時間一行，連同「還沒進來」：照 AI agent 的撈取時間（history.remindTimes），最近該進來的那一次過了一小時還沒進來，
+ * 就在那個賣場後面標黃色「⚠ 今天 15:00 那次還沒進來」（點一下看怎麼辦）。例：排 09:00、15:00，16:30 時最新的還是 09:00 那次。
+ * 好幾個賣場：「各賣場撈取 ● 甲店 今天 15:00　● 乙店 今天 09:00 ⚠ …」，不管選哪個賣場都一樣（換分頁版面不跳），選著的那個加粗。
+ * 一個賣場：撈取時間已經在標題（sourceMeta），只有還沒進來時才出現這行
  */
-export function staleNote(m) {
+export function fetchLine(m) {
+  const shops = m.parsed?.shops ?? [];
   const times = remindTimes();
-  const late = (m.parsed?.shops ?? []).filter(m.inShop).map((s) => ({ s, missed: missedRun(s.run, times) })).filter((x) => x.missed);
-  if (!late.length) return '';
-  const when = (run) => runLabel(run, m.today);
-  const which = m.multiShop ? late.map((x) => `「${shopLabel(x.s.shop)}」${when(x.missed)}`).join('、') : when(late[0].missed);
-  const last = m.multiShop ? '' : `（最新的是 ${when(late[0].s.run)} 撈的）`;
-  return `<p class="form-hint card-hint"><span class="tag tag-warn">還沒進來</span> ${esc(which)} 那次還沒撈到${esc(last)}。AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程。</p>`;
+  const lateMark = (s) => { const missed = missedRun(s.run, times); return missed ? ` <span class="late" title="${esc(LATE_TIP)}">⚠ ${esc(runLabel(missed, m.today))} 那次還沒進來</span>` : ''; };
+  if (shops.length < 2) {
+    const mark = shops[0] ? lateMark(shops[0]) : '';
+    return mark ? `<p class="shop-runs">${mark}</p>` : '';
+  }
+  return `<p class="shop-runs"><span class="text-muted">各賣場撈取</span>${shops.map((s) =>
+    `<span class="${s.shop === m.shop ? 'on' : ''}">${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}${lateMark(s)}</span>`).join('')}</p>`;
 }
 
 /** 沒有清單、欄位對不上時的說明。沒問題回傳 '' */
@@ -127,8 +119,4 @@ export function goneNote(m) {
   const n = goneCount(m);
   return n ? `<p class="form-hint card-hint">${GONE_TAG} ${n} 筆訂單這次在蝦皮的待出貨裡沒看到了，要確認寄出了還是取消了。<a href="#orders" data-action="show-gone">去確認 ›</a></p>` : '';
 }
-
-/** 給 AI agent 的指令有新版、還沒重新複製（history.promptOutdated）：提醒到設定頁複製 */
-export const promptNote = () => (promptOutdated()
-  ? '<p class="form-hint card-hint"><span class="tag tag-warn">指令更新了</span> 給 AI agent 的指令有新版本，它的排程還在用舊的。<a href="#settings">到設定重新複製 ›</a></p>' : '');
 

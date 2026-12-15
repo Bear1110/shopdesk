@@ -41,7 +41,7 @@ export function model({ shop: wanted = '' } = {}) {
   let orders = null;
   let products = null;
   return {
-    box, parsed, today, allLines, lines, past, marks, batch, shopNames, shop, inShop,
+    box, parsed, today, allLines, lines, past, marks, batch, shopNames, shop,
     multiShop: !shop && (parsed?.shops.length ?? 0) > 1, // 看全部而且有好幾個賣場：訂單、揀貨單標出賣場
     get split() {
       if (!split) {

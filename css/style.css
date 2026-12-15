@@ -918,7 +918,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 #shop-tab + .seg-select button { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 訂單裡對到自己商品的：下面一行小字寫蝦皮的名稱 */
 .item-shopee { display: block; font-size: 0.8rem; }
-/* 各賣場撈取時間（view.shopRuns）：標題下面一排，選著的加粗、還沒進來的黃色 */
+/* 撈取那行（view.fetchLine）：好幾個賣場時列各賣場撈取時間、選著的加粗；還沒進來的黃色（只有一個賣場時只放這個） */
 .shop-runs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: -4px 0 10px; font-size: 0.82rem; color: var(--text-secondary); }
 .shop-runs .shop-tag { font-size: inherit; color: var(--text-secondary); max-width: 14em; }
 .shop-runs .on, .shop-runs .on .shop-tag { color: var(--text-primary); font-weight: 600; }

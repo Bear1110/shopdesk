@@ -4,6 +4,7 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { $, modal, esc, toast, openModal, closeModal, modalHeader } from './ui.js';
 import { render } from './view.js';
+import { promptOutdated } from './history.js';
 
 let updateReady = false; // 網站有新版本
 export function markUpdateReady() { updateReady = true; drawBanner(); }
@@ -149,7 +150,9 @@ export async function chooseSheet() {
 // ---------------------------------------------------------------- 提醒條
 
 /**
- * 頁面最上面的提醒條，一次只放一則：有新版本 > Google 登入過期 > 還沒登入 Google（有資料卻只存在這台電腦）。
+ * 頁面最上面的提醒條，一次只放一則：有新版本 > Google 登入過期 > 還沒登入 Google（有資料卻只存在這台電腦）> 給 AI agent 的指令更新了。
+ * 指令更新了：設定一次就好的事，放這裡不佔揀貨／訂單頁的版面；到設定頁按「複製指令」就消失（history.promptOutdated）。
+ * 排最後，被前面的蓋住也沒關係：設定頁「複製指令」那列一定會寫；人在設定頁時這條就不放，免得同一件事講兩次（換頁時 app.navigate 重畫）。
  * 「用 Google 登入」要在點擊事件裡同步開彈窗，所以按鈕走 data-action="sign-in"。
  */
 export function drawBanner() {
@@ -160,6 +163,7 @@ export function drawBanner() {
   else if (st === 'choose') html = `<span>${esc(CHOOSE_TEXT[sync.state.chooseReason] ?? CHOOSE_TEXT.none)}</span><button type="button" class="btn btn-sm btn-primary" data-action="choose-sheet">選擇資料表</button>`;
   else if (st === 'expired') html = '<span>Google 登入過期了，最近的修改還沒同步到試算表。</span><button type="button" class="btn btn-sm btn-primary" data-action="sign-in">重新登入</button>';
   else if (st === 'signed-out' && db.dataCount()) html = '<span>資料目前只存在這台電腦的瀏覽器，清除瀏覽器資料就會不見。</span><button type="button" class="btn btn-sm btn-primary" data-action="sign-in">用 Google 登入同步</button>';
+  else if (promptOutdated() && !location.hash.startsWith('#settings')) html = '<span>給 AI agent 的指令更新了，它的排程還在用舊的：到設定頁「複製指令」，貼給它換掉。</span><a class="btn btn-sm btn-primary" href="#settings">到設定</a>';
   if (el.innerHTML === html) return;
   el.innerHTML = html;
   el.hidden = !html;

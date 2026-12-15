@@ -52,7 +52,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 - 同一個商品：`opt:<選項ID>` 優先，再來 `sku:<選項貨號或商品貨號>`，都沒有用 `名稱｜規格`（`itemKey`）。`products` 表用這個當 key 記儲位；之後的商品集合也對這個鍵。
 - 讀分頁用 UNFORMATTED_VALUE＋日期 FORMATTED_STRING：12 位數的 ID 不會被顯示格式弄壞；代價是只靠顯示格式補出來的前導 0（貨號 00123）會不見（選項ID 優先，影響小）。
 - 2026-12-14 商品鍵從 `sku:`／`名稱｜規格` 改成 `opt:<選項ID>` 優先：當時還沒人有資料，沒做轉換。之後再改鍵要把 products、marks 一起轉。
-- **改了給 AI agent 的指令的步驟（`orders.agentPrompt`），`AGENT_PROMPT_VERSION` 要加一**：AI agent 排程裡的是當初貼的那份，不會自己更新。版本不同時揀貨頁和設定頁會提醒「指令更新了」（`history.promptOutdated`，複製時 `markPromptCopied` 記版本）。只改時間、網址不用加。忘了加的話 `test/orders.test.mjs` 的指令指紋會擋（改版本時一起換指紋）。
+- **改了給 AI agent 的指令的步驟（`orders.agentPrompt`），`AGENT_PROMPT_VERSION` 要加一**：AI agent 排程裡的是當初貼的那份，不會自己更新。版本不同時最上面的提醒條和設定頁會提醒「指令更新了」（`history.promptOutdated`，複製時 `markPromptCopied` 記版本）。只改時間、網址不用加。忘了加的話 `test/orders.test.mjs` 的指令指紋會擋（改版本時一起換指紋）。
 - AI agent 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
 - 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。
 - **揀貨批次**（`js/batch.js`）：按「開始揀貨」時，還要揀的訂單（還沒包、還有商品沒揀：`ordersToPick`）各記一筆 marks `batch:<訂單>`，

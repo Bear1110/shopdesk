@@ -168,6 +168,7 @@ await js(`document.querySelector('#shop-tab').value = ''; document.querySelector
 await sleep(350);
 
 await check('各賣場撈取時間：好幾個賣場時列在標題下面，換分頁也一樣', await js(`document.querySelectorAll('.shop-runs .shop-tag').length`) === 2);
+await check('揀貨單：「怎麼用」收成標題旁的 ⓘ，不佔一行', await js(`!!document.querySelector('.card-header h3 .info') && !document.querySelector('#page details.guide')`));
 
 // 開始揀貨、打勾
 await click('[data-action=start-batch]');
@@ -322,6 +323,12 @@ for (const hash of ['#pick', '#orders', '#products', '#product=1', '#stats', '#s
   await check(`窄手機＋特大字 ${hash}：沒有被撐寬`, !(await js('document.documentElement.scrollWidth > 360')), await js(`[...document.querySelectorAll('#page *')].filter((e) => e.getBoundingClientRect().right > 360.5).slice(0, 3).map((e) => e.tagName + '.' + e.className).join(' ')`));
 }
 await js(`document.documentElement.dataset.font = 'm'`);
+// AI agent 那次沒進來：撈取那行標「還沒進來」（乙店 2 小時前撈、排在 1.2 小時前那次沒進來）
+// 「指令更新了」的提醒條排在「只在這台電腦」後面，這裡沒登入 Google 看不到，交給 history 的單元測試
+await size(1280, 900);
+await js(`localStorage.setItem('shopdesk.t.settings.v1', ${JSON.stringify(JSON.stringify([{ id: 1, key: 'agent.times', value: tw(1.2).slice(11) }, { id: 2, key: 'agent.copiedTimes', value: tw(1.2).slice(11) }]))}); location.reload()`);
+await sleep(1500); await go('#pick');
+await check('揀貨單：AI agent 那次沒進來，撈取那行標「還沒進來」', await js(`!!document.querySelector('#page .shop-runs .late')?.textContent.includes('還沒進來')`));
 await check('整個過程沒有錯誤', !errors.length, errors.join(' / '));
 
 const failed = results.filter((r) => !r.ok).length;

@@ -61,6 +61,7 @@ function navigate() {
   scrolls.set(shownHash, scrollY);
   shownHash = location.hash;
   render();
+  syncUi.drawBanner(); // 「指令更新了」在設定頁不放
   scrollTo({ top: scrolls.get(shownHash) ?? 0, behavior: 'instant' }); // 不要平滑捲動：捲的過程會被當成往下滑，分頁列又縮起來（js/tabbar.js）
 }
 
