@@ -45,7 +45,10 @@
   --transition: 0.2s ease;
 
   --nav-height: 60px;
-  --tabbar-h: 56px;
+  --tabbar-h: 60px;
+  --tabbar-gap: 10px; /* 手機底部分頁膠囊離邊緣多遠 */
+  --tabbar-dot: 48px; /* 縮起來的小圓 */
+  --tabbar-space: calc(var(--tabbar-h) + var(--tabbar-gap) + env(safe-area-inset-bottom)); /* 內容底下要讓出多少 */
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans TC', sans-serif;
   color-scheme: light;
 }
@@ -571,53 +574,59 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   }
   .nav-brand { margin-right: auto; }
 
+  /* 底部分頁列：浮在內容上的毛玻璃膠囊。往下滑縮成一顆小圓（只剩現在這頁的圖示），往上滑、點它、換頁、回到最上面再展開（js/tabbar.js） */
   .nav-tabs {
+    --pill-w: calc(100vw - 2 * var(--tabbar-gap) - env(safe-area-inset-left) - env(safe-area-inset-right));
     position: fixed;
-    left: 0; right: 0; bottom: 0;
-    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    background: var(--bg-secondary);
-    border-top: 1px solid var(--border-color);
-    gap: 0;
+    left: calc(50% - var(--pill-w) / 2);
+    bottom: calc(var(--tabbar-gap) + env(safe-area-inset-bottom));
+    width: var(--pill-w);
+    height: var(--tabbar-h);
+    padding: 4px;
+    gap: 2px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-secondary) 72%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+    border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+    box-shadow: var(--shadow-lg);
     z-index: 1000;
-    overflow-y: hidden;
+    overflow: hidden;
+    transition: width 0.32s cubic-bezier(.3, .7, .2, 1), left 0.32s cubic-bezier(.3, .7, .2, 1), height 0.32s cubic-bezier(.3, .7, .2, 1);
   }
-  .tab-btn { flex: 1 0 auto;
+  .tab-btn {
+    flex: 1 1 0;
+    min-width: 0;
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
-    min-width: 3.25rem;
-    height: var(--tabbar-h);
-    padding: 0 0.35rem;
-    font-size: 0.72rem;
-    border-radius: 0;
-    border-top: 2px solid transparent;
-    background: none; }
-  @media (hover: hover) {
-    .tab-btn:hover {
-      flex: 1 0 auto;
-      flex-direction: column;
-      justify-content: center;
-      gap: 3px;
-      min-width: 3.25rem;
-      height: var(--tabbar-h);
-      padding: 0 0.35rem;
-      font-size: 0.72rem;
-      border-radius: 0;
-      border-top: 2px solid transparent;
-      background: none;
-    }
+    gap: 2px;
+    height: 100%;
+    padding: 0;
+    font-size: 0.68rem;
+    border-radius: 999px;
+    background: none;
+    overflow: hidden;
+    transition: flex-grow 0.32s cubic-bezier(.3, .7, .2, 1), opacity 0.2s, background-color 0.2s, color 0.2s;
   }
-  .tab-btn.active { background: var(--accent-subtle); border-top-color: var(--accent); }
-  .tab-btn .tab-icon { width: 20px; height: 20px; }
+  .tab-btn.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .tab-btn .tab-icon { width: 22px; height: 22px; }
+  .tab-label { transition: opacity 0.2s; }
+
+  .tabbar-collapsed .nav-tabs { --pill-w: var(--tabbar-dot); height: var(--tabbar-dot); padding: 0; cursor: pointer; }
+  .tabbar-collapsed .tab-btn:not(.active) { flex-grow: 0; opacity: 0; pointer-events: none; }
+  .tabbar-collapsed .tab-label { opacity: 0; position: absolute; }
+  .tabbar-collapsed .tab-btn.active { background: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .nav-tabs, .tab-btn, .tab-label { transition: none; }
+  }
 
   #app-content {
     margin-top: calc(var(--nav-height) + env(safe-area-inset-top));
-    padding: 0.75rem 0.75rem calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1.25rem);
+    padding: 0.75rem 0.75rem calc(var(--tabbar-space) + 1.25rem);
   }
 
   #toast-container {
-    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 0.75rem + var(--toast-lift, 0px));
+    bottom: calc(var(--tabbar-space) + 0.75rem + var(--toast-lift, 0px));
     left: 0.75rem;
     right: 0.75rem;
   }
@@ -878,7 +887,7 @@ details.guide .pick-list { margin-top: 8px; }
 /* 揀貨中的「結束這批」：滑到哪裡都固定在畫面底部（手機在底部分頁列上面），滑到清單最下面時回到原位 */
 .batch-cta-sticky { position: sticky; bottom: 16px; z-index: 5; box-shadow: var(--shadow-lg); }
 @media (max-width: 599px) {
-  .batch-cta-sticky { bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom, 0px)); }
+  .batch-cta-sticky { bottom: calc(var(--tabbar-space) + 10px); }
 }
 /* 固定的「結束這批」不要蓋住最後幾列：清單下面留出按鈕的高度；提示也往上讓開 */
 body:has(.batch-cta-sticky) { --toast-lift: 64px; }

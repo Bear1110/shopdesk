@@ -12,6 +12,7 @@ import { page, state, current, setRender } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as productsPage from './products-page.js';
+import { initTabbar, expandTabbar } from './tabbar.js';
 import * as statsPage from './stats-page.js';
 import { model } from './model.js';
 import * as settingsPage from './settings-page.js';
@@ -61,6 +62,7 @@ function navigate() {
   shownHash = location.hash;
   render();
   scrollTo(0, scrolls.get(shownHash) ?? 0);
+  expandTabbar(); // 換頁後分頁列一定展開，看得到現在在哪頁
 }
 
 function render() {
@@ -105,6 +107,7 @@ productsPage.setup({ render, model: current, allShops: () => model() });
 applyName();
 applyIcons();
 initTapTips();
+initTabbar();
 db.load();
 render();
 sync.onStatus(onSyncStatus);

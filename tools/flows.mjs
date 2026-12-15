@@ -275,6 +275,24 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);
   }
 }
+// 手機底部分頁列：往下滑縮成小圓、點小圓展開（不換頁）、往上滑也展開
+await size(390, 844);
+await go('#stats');
+await js(`document.querySelector('#page').insertAdjacentHTML('beforeend', '<div id="tall" style="height:2000px"></div>')`); // 頁面夠長才滑得動
+const collapsed = () => js(`document.documentElement.classList.contains('tabbar-collapsed')`);
+const pillW = () => js(`Math.round(document.querySelector('.nav-tabs').getBoundingClientRect().width)`);
+await check('分頁列：一開始展開', !(await collapsed()) && (await pillW()) > 300, `寬 ${await pillW()}`);
+await js('scrollTo(0, 400)'); await sleep(500);
+await check('分頁列：往下滑縮成小圓', (await collapsed()) && (await pillW()) < 60, `寬 ${await pillW()}`);
+await shot('手機-分頁列縮起來');
+await js(`document.querySelector('.nav-tabs .tab-btn.active').click()`); await sleep(500);
+await check('分頁列：點小圓展開、沒有換頁', !(await collapsed()) && (await js('location.hash')) === '#stats');
+await js('scrollTo(0, 900)'); await sleep(300);
+await check('分頁列：展開後再往下滑又縮起來', await collapsed());
+await js('scrollTo(0, 600)'); await sleep(500);
+await check('分頁列：往上滑展開', !(await collapsed()));
+await shot('手機-分頁列展開');
+await js(`document.querySelector('#tall').remove(); scrollTo(0, 0)`);
 // 窄手機（360）＋特大字：每一頁都不能被撐寬（整頁變寬時，手機瀏覽器會縮小畫面、下面的分頁列跑掉）
 await size(360, 800);
 await js(`document.documentElement.dataset.font = 'xl'`);
