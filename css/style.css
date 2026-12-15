@@ -1051,5 +1051,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 @media (max-width: 599px) {
   .stat-tiles { grid-template-columns: 1fr 1fr; }
   .stat-cols { grid-template-columns: 1fr; }
+  /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
+  .stat-table .shop-tag { max-width: 9em; }
   .bars { height: 110px; }
 }

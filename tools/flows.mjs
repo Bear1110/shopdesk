@@ -274,6 +274,14 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);
   }
 }
+// 窄手機（360）＋特大字：每一頁都不能被撐寬（整頁變寬時，手機瀏覽器會縮小畫面、下面的分頁列跑掉）
+await size(360, 800);
+await js(`document.documentElement.dataset.font = 'xl'`);
+for (const hash of ['#pick', '#orders', '#products', '#product=1', '#stats', '#settings']) {
+  await go(hash);
+  await check(`窄手機＋特大字 ${hash}：沒有被撐寬`, !(await js('document.documentElement.scrollWidth > 360')), await js(`[...document.querySelectorAll('#page *')].filter((e) => e.getBoundingClientRect().right > 360.5).slice(0, 3).map((e) => e.tagName + '.' + e.className).join(' ')`));
+}
+await js(`document.documentElement.dataset.font = 'm'`);
 await check('整個過程沒有錯誤', !errors.length, errors.join(' / '));
 
 const failed = results.filter((r) => !r.ok).length;

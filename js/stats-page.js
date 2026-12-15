@@ -102,17 +102,17 @@ export function renderStats() {
 
 /** 各賣場：筆數、件數、營業額、佔幾成 */
 function shopTable(s, m) {
-  return `<table class="stat-table"><thead><tr><th>賣場</th><th class="num">訂單</th><th class="num">件數</th><th class="num">營業額</th><th class="num">佔</th></tr></thead><tbody>
+  return `<div class="table-wrap"><table class="stat-table"><thead><tr><th>賣場</th><th class="num">訂單</th><th class="num">件數</th><th class="num">營業額</th><th class="num">佔</th></tr></thead><tbody>
     ${s.shops.map((x) => `<tr><td>${shopTag(x.shop, null, m.shopNames)}</td><td class="num">${fmt(x.orders, 0)}</td><td class="num">${fmt(x.units, 0)}</td><td class="num">${x.revenue ? money(x.revenue) : '—'}</td><td class="num">${fmt((x.orders / s.orders) * 100, 0)}%</td></tr>`).join('')}
-  </tbody></table>`;
+  </tbody></table></div>`;
 }
 
 /** 賣最多的商品（件數）：對到商品的連到商品頁 */
 function topTable(s) {
   if (!s.top.length) return '<p class="form-hint">沒有。</p>';
-  return `<table class="stat-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">訂單</th></tr></thead><tbody>
+  return `<div class="table-wrap"><table class="stat-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">訂單</th></tr></thead><tbody>
     ${s.top.map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${t.productId ? `<a href="#product=${t.productId}">${esc(t.name)}</a>` : `${esc(t.name)} <span class="tag tag-plain" title="還沒對到商品">蝦皮</span>`}</td><td class="num"><b>${fmt(t.units, 0)}</b></td><td class="num">${fmt(t.orders, 0)}</td></tr>`).join('')}
-  </tbody></table>`;
+  </tbody></table></div>`;
 }
 
 /**
