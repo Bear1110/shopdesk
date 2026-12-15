@@ -1,5 +1,5 @@
 // 各頁共用的：畫面狀態（state）、這次畫面的資料（current，js/model.js）、重畫（render，app.js 設定）、
-// 清單來源的說明（撈取時間、排定的那次還沒進來、沒有清單）、賣場小分頁、「不在清單上了」的提醒。
+// 清單來源的說明（撈取時間、排定的那次還沒進來、沒有清單）、賣場小分頁、「要確認」的提醒。
 
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
@@ -115,12 +115,16 @@ export function bindShopTab() {
   if (el) el.onchange = () => { state.shop = el.value; local.set('shop', el.value); render(); };
 }
 
-/** 最新一次沒撈到、還沒確認的訂單有幾筆（訂單頁的「不在清單上」） */
+/** 最新一次沒撈到、還沒確認的訂單（state 'gone'）：訂單頁範圍的名稱、訂單和揀貨單上的標籤。用詞規則見 CLAUDE.md（蝦皮那邊的加「蝦皮：」，可能是漏撈，不說死） */
+export const GONE_LABEL = '要確認';
+export const GONE_TAG = '<span class="tag tag-warn">蝦皮：沒看到了</span>';
+
+/** 最新一次沒撈到、還沒確認的訂單有幾筆（訂單頁的「要確認」） */
 export const goneCount = (m) => m.orders.filter((o) => o.state === 'gone').length;
 
-/** 最新一次沒撈到、還沒確認的訂單：提醒到訂單頁確認（寄出了？取消了？） */
-export function goneNote(m) {
+/** 最新一次沒撈到、還沒確認的訂單：提醒確認（寄出了？取消了？）。tail 是句子後面要怎麼做（預設連到訂單頁） */
+export function goneNote(m, tail = '<a href="#orders" data-action="show-gone">到訂單確認</a>') {
   const n = goneCount(m);
-  return n ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${n} 筆訂單這次沒撈到，可能寄出了或取消了。<a href="#orders" data-action="show-gone">到訂單確認</a></p>` : '';
+  return n ? `<p class="form-hint card-hint"><span class="tag tag-warn">${GONE_LABEL}</span> ${n} 筆訂單這次在蝦皮的待出貨裡沒看到了，通常是寄出了，少數是被取消或漏撈。${tail}</p>` : '';
 }
 

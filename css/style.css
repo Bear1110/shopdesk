@@ -838,8 +838,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 /* 訂單清單（表格）：期限顏色畫在第一欄左邊，跟卡片一樣 */
 .order-table td { vertical-align: top; }
 .order-table td:first-child { border-left: 3px solid var(--urgency, transparent); }
-.order-table .order-head { margin: 2px 0; }
-.order-table .order-head:empty { display: none; }
+.order-head:empty { display: none; }
+.order-table .order-head, .order-table .order-shop { margin: 2px 0; }
 .order-table .o-items { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
 .order-table .order-alert { font-size: 0.8rem; }
 @media (max-width: 599px) {

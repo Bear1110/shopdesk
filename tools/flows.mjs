@@ -207,14 +207,14 @@ await check('包好了：扣庫存（10 → 8）、提示扣了什麼', (await l
 await js(`[...document.querySelectorAll('#toast-container button')].find((b) => b.textContent.includes('復原'))?.click()`);
 await sleep(350);
 await check('包好了的「復原」：庫存加回去（8 → 10）', (await lot()) === 10, `qty=${await lot()}`);
-await check('訂單卡：已處理標「已安排出貨」、有訂單連結就有「在蝦皮開啟」', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A2')); return !!c && c.textContent.includes('已安排出貨') && !!c.querySelector('a[target=_blank]'); })()`));
+await check('訂單卡：已處理標「蝦皮：已安排出貨」、有訂單連結就有「在蝦皮開啟」', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A2')); return !!c && c.textContent.includes('蝦皮：已安排出貨') && !!c.querySelector('a[target=_blank]'); })()`));
 
-// 不在清單上：確認已寄出（訂單頁的範圍選「不在清單上」）
+// 要確認：按「寄出了」（訂單頁的範圍選「要確認」）
 await js(`document.querySelector('#order-scope').value = 'gone'; document.querySelector('#order-scope').dispatchEvent(new Event('change'))`);
 await sleep(350);
-await check('不在清單上：最新一次沒撈到的 G1 在這裡', await js(`[...document.querySelectorAll('.order-card')].some((c) => c.textContent.includes('G1'))`));
+await check('要確認：最新一次沒撈到的 G1 在這裡、標「蝦皮：沒看到了」', await js(`[...document.querySelectorAll('.order-card')].some((c) => c.textContent.includes('G1') && c.textContent.includes('蝦皮：沒看到了'))`));
 await click('[data-action=gone-shipped][data-order="G1"]');
-await check('不在清單上「已寄出」：記成包好、扣庫存（杯墊 5 → 4）', (await table('marks')).some((m) => m.key === 'pack:G1') && (await table('lots')).find((l) => l.id === 12)?.qty === 4);
+await check('要確認「寄出了」：記成包好、扣庫存（杯墊 5 → 4）', (await table('marks')).some((m) => m.key === 'pack:G1') && (await table('lots')).find((l) => l.id === 12)?.qty === 4);
 
 // 猜對應
 await go('#products');

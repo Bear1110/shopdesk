@@ -32,7 +32,7 @@ function sourceCard() {
   const mapped = headers.length ? mapHeaders(headers, aliasSettings()) : null;
   return `<section class="card">
     <div class="card-header"><h3>${icon('inbox')}蝦皮訂單${info('AI agent 每次撈完蝦皮的待出貨，就把訂單接在試算表「訂單紀錄」分頁的最下面（從來不清）；網站同步時讀最後一段，自己算出每個賣場最新一次撈到哪些。')}<small class="card-meta">${esc(sourceMeta(m))}</small></h3></div>
-    <p class="form-hint card-hint">AI agent 撈蝦皮待出貨 → 接在試算表的「訂單紀錄」最下面 → 這裡整理成揀貨單和訂單。最新一次沒撈到的訂單不會直接不見，會請你確認寄出了還是取消了。</p>
+    <p class="form-hint card-hint">AI agent 撈蝦皮待出貨 → 接在試算表的「訂單紀錄」最下面 → 這裡整理成揀貨單和訂單。蝦皮待出貨裡沒看到了的訂單不會直接消失，會放在訂單頁的「要確認」，請你確認寄出了還是取消了。</p>
     ${tab ? [
       tabRow(ARCHIVE_TAB, '訂單紀錄', 'AI agent 每次撈完就接在最下面、不會清掉，網站看最後一段。AI agent 要能編輯這份試算表：幫它接 Google 試算表時用跟這裡同一個帳號，或把這份試算表共用（編輯權限）給它用的帳號。'),
       tabRow(PACK_LOG_TAB, '包貨紀錄', '訂單出貨後，網站把它「包好了」的時間接在這裡（台灣時間）。'),
@@ -128,7 +128,7 @@ function pasteModal() {
     ${modalHeader('貼上清單')}
     <p class="form-hint modal-subtitle">從試算表或 Excel 選取整個表格（含第一列標題）複製，貼在下面。CSV 也可以。</p>
     <p class="form-hint">先存在這台電腦，下次同步時接在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」的最下面（不會蓋掉任何東西），之後其他裝置也看得到。
-      貼上的就當作這個賣場最新的一次撈取：這個賣場不在這份清單裡的訂單，會變成「不在清單上了」請你確認。</p>
+      貼上的就當作這個賣場最新的一次撈取：這個賣場不在這份清單裡的訂單，會放進訂單頁的「要確認」。</p>
     ${shops.length ? `<label class="form-group"><span>賣場</span><select id="paste-shop" data-segmented>${shops.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>` : ''}
     <textarea id="paste-text" class="mono" rows="9" placeholder="${esc(FIELDS.map((f) => f.label).join('\t'))}"></textarea>
     <p class="form-hint" id="paste-preview"></p>

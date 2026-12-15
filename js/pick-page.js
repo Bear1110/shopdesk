@@ -7,7 +7,7 @@ import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick } from './orders.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, guide } from './ui.js';
-import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote } from './view.js';
+import { page, state, render, current, sourceMeta, staleNote, shopRuns, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -16,7 +16,7 @@ function scopeLines(m) {
 }
 function emptyPick(m) {
   if (state.pickScope === 'due' && shownLines(m).length) return '今天沒有到期的訂單。切到「全部」看全部。';
-  return m.batch ? '這批的訂單都包好或不在清單上了。按「結束這批」。' : '沒有要揀的：都揀好或包好了 🎉';
+  return m.batch ? '這批的訂單都包好了，或在蝦皮的待出貨裡沒看到了。按「結束這批」。' : '沒有要揀的：都揀好或包好了 🎉';
 }
 
 
@@ -71,7 +71,7 @@ export function renderPick() {
       ${staleNote(m)}
       ${problem ? '' : guide('怎麼用', hint)}
       ${problem ? '' : goneNote(m)}
-      ${active && m.split.missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上</span> 這批有 ${m.split.missing.length} 筆訂單已經不在待出貨清單上（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}
+      ${active && m.split.missing.length ? `<p class="form-hint card-hint">${GONE_TAG} 這批有 ${m.split.missing.length} 筆訂單這次在蝦皮的待出貨裡沒看到（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}
       ${problem || `
       <p class="pick-summary"><span><b>${s.items - s.pickedItems}</b> 種還沒揀</span><span>共 <b>${s.units}</b> 件（${s.items} 種）</span><span><b>${s.orders}</b> 筆訂單</span></p>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>

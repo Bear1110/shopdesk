@@ -210,6 +210,7 @@ test('給 AI agent 的指令：兩個分頁都寫，訂單紀錄只能往下加'
   assert.match(p, /核對筆數/);
   assert.match(p, /建議明天內出貨/);
   assert.match(p, /整批都不要寫/);
+  assert.match(p, /看不到筆數就跳過核對/); // 不然看不到筆數的賣場會永遠不寫
 });
 
 test('揀貨只看還沒包的訂單', async () => {
@@ -308,7 +309,7 @@ test('同一天撈好幾次：每次分開看（下午有、晚上沒有的就�
   assert.equal(p.shops[0].run, '2026-12-14 21:24');
 });
 
-test('訂單總覽：清單上的、不見了要確認的、確認寄出／包好的、取消的、很久以前的當作已寄出', async () => {
+test('訂單總覽：清單上的、不見了要確認的、確認寄出／包好的、取消的、很久以前的當作寄出了', async () => {
   const { allOrders, voidMark } = await import('../js/orders.js');
   const line = (order_no) => ({ order_no, product: '杯子', variant: '', qty: 1, ship_by: '' });
   const parsed = {
@@ -333,7 +334,7 @@ test('出貨了的訂單：離開清單多久用最後一次撈到的時間算�
   assert.deepEqual(shippedOrders(marks, lines, '2026-12-20', 3, { X: '2026-12-14 21:00' }).remove, [packMark('X')]);
 });
 
-test('「全部當作已寄出」：不在清單上的變成已寄出（sent 勾選，不是包好、不扣庫存）', async () => {
+test('「全部當作寄出了」：要確認的變成寄出了（sent 勾選，不是包好、不扣庫存）', async () => {
   const { allOrders, sentMark } = await import('../js/orders.js');
   const line = (order_no) => ({ order_no, product: '杯子', variant: '', qty: 1, ship_by: '' });
   const parsed = { lines: [], past: [{ order_no: 'G', last: '2026-12-14 15:00', lines: [line('G')] }] };

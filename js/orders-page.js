@@ -1,5 +1,5 @@
 // 訂單（#orders）：清單上的訂單＋以前撈到過的（訂單總覽，js/orders.js 的 allOrders）、包好了（js/packing.js 扣庫存）、
-// 不在清單上的訂單確認寄出了還是取消了。
+// 「要確認」的訂單（最新一次沒撈到）確認寄出了還是取消了。
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
@@ -8,14 +8,14 @@ import { ARCHIVE_TAB } from './config.js';
 import { pickList, shopeeSub, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
 import { productLabel } from './inventory.js';
 import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, openModal, modalHeader } from './ui.js';
-import { page, state, render, current, staleNote, shopRuns, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount } from './view.js';
+import { page, state, render, current, staleNote, shopRuns, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
 
 const SCOPES = {
   todo: { label: '還沒包', test: (o) => o.state === 'open' && !o.packed },
-  gone: { label: '不在清單上', test: (o) => o.state === 'gone' },
+  gone: { label: GONE_LABEL, test: (o) => o.state === 'gone' },
   all: { label: '全部', test: () => true },
 };
 
@@ -36,17 +36,19 @@ const searched = (orders) => orders.filter((o) =>
   matches(state.q.orders, o.order_no, o.shop, o.buyer, o.note, o.carrier, o.tracking, ...o.items.map((i) => `${i.name ?? ''} ${i.product} ${i.variant}`)));
 
 const STATE_TAG = {
-  gone: '<span class="tag tag-warn">不在清單上了</span>', shipped: '<span class="tag">已寄出</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
+  gone: GONE_TAG, shipped: '<span class="tag">寄出了</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
 };
-const orderTags = (o, showShop) => `${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}`;
+/** 賣場自己一行（好幾個賣場才有）：放在訂單編號和標籤中間，名稱長短不會讓標籤有的換行、有的沒有 */
+const shopLine = (o, showShop) => (showShop && o.shop ? `<div class="order-shop">${shopTag(o.shop, null, showShop)}</div>` : '');
+const orderTags = (o) => `<div class="order-head">${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">蝦皮：已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}</div>`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
-/** 訂單的按鈕：清單上的「包好了」；不在清單上、還沒確認的「已寄出／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
+/** 訂單的按鈕：清單上的「包好了」；要確認的「寄出了／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
 const orderActions = (o) => [
   /^https:\/\//i.test(o.link ?? '') ? `<a class="btn btn-ghost btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '', // 試算表來的：只收 https
   o.state === 'open' ? packBtn(o) : '',
   o.state === 'gone' ? `<button type="button" class="btn btn-outline btn-sm" data-action="gone-cancel" data-order="${esc(o.order_no)}">取消了</button>
-    <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}已寄出</button>` : '',
+    <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}寄出了</button>` : '',
 ].join('');
 const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancelled';
 /** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣） */
@@ -88,7 +90,7 @@ function orderTable(orders, showShop) {
   return `<table class="order-table">
     <thead><tr><th>訂單</th><th>期限</th><th>商品</th><th class="num">件</th><th>物流</th><th></th></tr></thead>
     <tbody>${orders.map((o) => `<tr class="${finished(o) ? 'row-skip done' : ''} ${o.urgency}">
-      <td class="o-no">${copyBtn(o.order_no, '訂單編號')}<div class="order-head">${orderTags(o, showShop)}</div><div class="text-muted">${esc(o.buyer)}</div></td>
+      <td class="o-no">${copyBtn(o.order_no, '訂單編號')}${shopLine(o, showShop)}${orderTags(o)}<div class="text-muted">${esc(o.buyer)}</div></td>
       <td class="o-date">${esc(o.ship_by)}</td>
       <td class="o-items">${o.items.map((i) => `<div class="${i.picked ? 'picked' : ''}">${itemLabel(i)} <b>×${i.qty}</b></div>`).join('')}${orderNotes(o)}</td>
       <td class="num o-units">${o.units}</td>
@@ -99,10 +101,9 @@ function orderTable(orders, showShop) {
 
 function orderCard(o, showShop) {
   return `<article class="order-card ${finished(o) ? 'done' : ''} ${o.urgency}">
-    <div class="order-head">
-      ${copyBtn(o.order_no, '訂單編號')}
-      ${orderTags(o, showShop)}
-    </div>
+    <div>${copyBtn(o.order_no, '訂單編號')}</div>
+    ${shopLine(o, showShop)}
+    ${orderTags(o)}
     ${metaLine(o)}
     ${o.tracking ? `<p class="text-muted">物流單號 ${trackingBtn(o)}</p>` : ''}
     ${countLine(o)}
@@ -135,10 +136,10 @@ export function renderOrders(item) {
       </div>
       ${shopRuns(m)}
       ${staleNote(m)}
-      ${problem ? '' : guide('怎麼用', `「還沒包」是最新一次撈到、還沒按包好的；「全部」還有以前撈到過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}
-      ${gone && scope !== 'gone' && !problem ? `<p class="form-hint card-hint"><span class="tag tag-warn">不在清單上了</span> ${gone} 筆訂單這次沒撈到，可能寄出了或取消了：切到「不在清單上」確認。</p>` : ''}
-      ${scope === 'gone' && gone ? `<div class="settings-row"><div><p class="form-hint">一筆一筆按「已寄出」（對到商品的會扣庫存）或「取消了」。剛開始用、這些是以前就出過的貨（庫存早就算過了），按右邊一次清掉、不扣庫存。</p></div>
-        <button type="button" class="btn btn-outline btn-sm" data-action="gone-all-sent">全部當作已寄出（不扣庫存）</button></div>` : ''}
+      ${problem ? '' : guide('怎麼用', `一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → <b>你在這裡按「包好了」</b> → 從蝦皮的待出貨消失（寄出了）。揀貨和「還沒包」只看你有沒有按「包好了」，標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。<br>「還沒包」是蝦皮待出貨裡、你還沒按包好的；「全部」還有之前在蝦皮出現過的（最近約兩個月，更早的在試算表「${esc(sync.tabTitle(ARCHIVE_TAB))}」）。包好一筆就按「包好了」，會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}
+      ${gone && scope !== 'gone' && !problem ? goneNote(m, `切到「${GONE_LABEL}」，不確定就先點「在蝦皮開啟」看一下，再按「寄出了」或「取消了」。`) : ''}
+      ${scope === 'gone' && gone ? `<div class="settings-row"><div><p class="form-hint">一筆一筆按「寄出了」（對到商品的會扣庫存）或「取消了」。剛開始用、這些是以前就出過的貨（庫存早就算過了），按右邊一次清掉、不扣庫存。</p></div>
+        <button type="button" class="btn btn-outline btn-sm" data-action="gone-all-sent">全部當作寄出了（不扣庫存）</button></div>` : ''}
       ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
       ${problem || `${orderFilterChips(scoped)}
       <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
@@ -202,7 +203,9 @@ function drawPack(fresh = true) {
       <span class="pick-check">${icon('tick')}</span>${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b class="pack-qty">×${i.qty}</b></button>`;
   openModal(`<div class="modal pack-modal">
     ${modalHeader(`包貨 · 還有 ${queue.length} 筆`)}
-    <div class="pack-head">${copyBtn(o.order_no, '訂單編號')}${orderTags(o, shops)}</div>
+    <div class="pack-head">${copyBtn(o.order_no, '訂單編號')}</div>
+    ${shopLine(o, shops)}
+    ${orderTags(o)}
     ${metaLine(o)}
     ${orderNotes(o)}
     ${countLine(o)}
@@ -241,7 +244,7 @@ function markOrders(keys, message) {
 /** 不在清單上的訂單全部當作早就寄出了（不扣庫存）：剛開始用時，以前出過的貨一次清掉 */
 function goneAllSent() {
   const keys = current().orders.filter((o) => o.state === 'gone').map((o) => sentMark(o.order_no));
-  markOrders(keys, `${keys.length} 筆標成已寄出（沒扣庫存）`);
+  markOrders(keys, `${keys.length} 筆標成寄出了（沒扣庫存）`);
 }
 
 /** 不在清單上的訂單確認取消了：不扣庫存 */

@@ -25,9 +25,9 @@
 | --- | --- |
 | `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
 | `tabbar.js` | 手機底部分頁列：往下滑縮成左下角一顆小圓，往上滑、點它、換頁、回到最上面展開。只切 `<html>` 的 `tabbar-collapsed`，樣式在 CSS（毛玻璃膠囊）。來自 reze-helper，改了要想想要不要改回骨架 |
-| `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序）、各賣場撈取時間（`shopRuns`）、「不在清單上了」的提醒 |
+| `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序）、各賣場撈取時間（`shopRuns`）、「要確認」的提醒 |
 | `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
-| `orders-page.js` | 訂單：總覽（還沒包／不在清單上／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、不在清單上的確認（已寄出／取消了／全部當作已寄出） |
+| `orders-page.js` | 訂單：總覽（還沒包／要確認／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、要確認的訂單（寄出了／取消了／全部當作寄出了） |
 | `products-page.js` | 商品列表與詳細：篩選、庫存批（進貨、調整、移地點）、照片、蝦皮對應（猜對應）、AI 匯入、自訂清單卡 |
 | `stats-page.js` | 統計：一段期間（7 天／30 天／全部）的數字卡（跟前一段比）、每天幾筆（照賣場分顏色）、各賣場、星期幾、賣最多的商品、庫存健康（快賣完、賣不動）。圖是 CSS 長條 |
 | `settings-page.js` | 設定：給 AI agent 的指令、欄位對應、貼上清單、Google 同步、匯出／匯入、危險區 |
@@ -70,7 +70,7 @@
 | --- | --- |
 | 訂單紀錄的欄位、AI agent 的指令 | `orders.js` 的 `FIELDS`（新欄位只能加最後）、`agentPrompt` |
 | AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`／`remindTimes`、`orders.missedRun`、`view.staleNote` |
-| 什麼算「現在要出的」「不在清單上了」 | `orders.js` 的 `parseSheet`、`allOrders` |
+| 什麼算「現在要出的」「要確認」 | `orders.js` 的 `parseSheet`、`allOrders` |
 | 揀貨單怎麼合併、排序、分段 | `orders.js` 的 `pickList`、`pickGroups` |
 | 包貨模式 | `orders-page.js` 的 `drawPack`／`PACK_ACTIONS`（包好走 `packOne`） |
 | 訂單卡長怎樣、訂單頁的按鈕 | `orders-page.js` |
