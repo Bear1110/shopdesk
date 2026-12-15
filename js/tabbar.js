@@ -1,4 +1,4 @@
-// 手機底部分頁列（css：.nav-tabs 的手機版）：往下滑縮成一顆小圓，往上滑、點小圓、換頁、回到最上面時展開。
+// 手機底部分頁列（css：.nav-tabs 的手機版）：往下滑縮成左下角一顆小圓，往上滑、點小圓、換頁、回到最上面時展開。
 // 只切 <html> 上的 class，樣式全在 CSS；桌機版沒有這個 class 的樣式，所以不用分裝置。
 
 const root = document.documentElement;

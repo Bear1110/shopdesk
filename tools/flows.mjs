@@ -284,6 +284,11 @@ const pillW = () => js(`Math.round(document.querySelector('.nav-tabs').getBoundi
 await check('分頁列：一開始展開', !(await collapsed()) && (await pillW()) > 300, `寬 ${await pillW()}`);
 await js('scrollTo(0, 400)'); await sleep(500);
 await check('分頁列：往下滑縮成小圓', (await collapsed()) && (await pillW()) < 60, `寬 ${await pillW()}`);
+await check('分頁列：小圓在左下角、圖示在正中間', await js(`(() => {
+  const pill = document.querySelector('.nav-tabs').getBoundingClientRect();
+  const icon = document.querySelector('.nav-tabs .tab-btn.active .tab-icon').getBoundingClientRect();
+  return pill.left < 30 && Math.abs(icon.left + icon.width / 2 - (pill.left + pill.width / 2)) < 1.5 && Math.abs(icon.top + icon.height / 2 - (pill.top + pill.height / 2)) < 1.5;
+})()`));
 await shot('手機-分頁列縮起來');
 await js(`document.querySelector('.nav-tabs .tab-btn.active').click()`); await sleep(500);
 await check('分頁列：點小圓展開、沒有換頁', !(await collapsed()) && (await js('location.hash')) === '#stats');
