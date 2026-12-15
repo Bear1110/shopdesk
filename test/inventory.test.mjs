@@ -197,7 +197,8 @@ test('舊資料蝦皮鍵已經重複：還是能改別的欄位（只檢查新�
 
 test('蝦皮商品記好幾個身分：選項ID 對到的，名稱｜規格也學起來；貼上的清單（沒有選項ID）照樣對得到', async () => {
   const catalog = await import('../js/catalog.js');
-  const { itemKeys, pickList } = await import('../js/orders.js');
+  const { itemKeys } = await import('../js/keys.js');
+  const { pickList } = await import('../js/orders.js');
   db._reset({ catalog: [{ id: 1, name: 'Fairy', shopee: 'opt:111' }] });
   const agent = { option_id: '111', product: 'Fairy洗碗精', variant: '檸檬', qty: 1, order_no: 'A' };
   assert.deepEqual(itemKeys(agent), ['opt:111', 'Fairy洗碗精｜檸檬']);
@@ -214,7 +215,7 @@ test('蝦皮商品記好幾個身分：選項ID 對到的，名稱｜規格也�
 
 test('包好了自動扣庫存：正常、沒過期、先到期的先扣；不夠回報；取消包好原樣加回去（扣光的批重建）；出貨後不再記', async () => {
   const packing = await import('../js/packing.js');
-  const { packMark } = await import('../js/orders.js');
+  const { packMark } = await import('../js/keys.js');
   db._reset({
     catalog: [{ id: 1, name: '杯子', shopee: 'opt:1' }],
     lots: [

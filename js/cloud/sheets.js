@@ -6,7 +6,7 @@
 
 import { APP_PROPERTY, APP_NAME, SPREADSHEET_TITLE, EXTRA_TABS, LOG_TABS } from '../config.js';
 import { SCHEMA, SYNCED_TABLES, RETIRED_SHEET_IDS } from '../db.js';
-import { HEADER_ROW, hasData } from '../orders.js';
+import { HEADER_ROW, hasData } from '../sheet.js';
 
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const DRIVE = 'https://www.googleapis.com/drive/v3/files';

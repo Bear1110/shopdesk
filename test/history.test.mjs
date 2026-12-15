@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import { afterRead } from '../js/history.js';
-import { HEADER_ROW, packMark, pickMark } from '../js/orders.js';
+import { HEADER_ROW } from '../js/sheet.js';
+import { packMark, pickMark } from '../js/keys.js';
 import { PACK_LOG_TAB } from '../js/config.js';
 
 const row = (o) => HEADER_ROW.map((h) => o[h] ?? '');

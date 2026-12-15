@@ -4,12 +4,14 @@
 // - 這批有哪些訂單：marks 裡的 batch:<訂單編號>，跟打勾一樣一筆一列：兩台裝置同時按開始，訂單會合在一起、不會互相蓋掉
 // - 批號、開始時間：settings batch.current（JSON）
 // - 結束時「揀貨紀錄」那一列排進 js/logs.js（會同步），同步時寫進試算表
-// 計算規則在 js/orders.js（有測試），這裡只管存取。
+// 計算規則在 js/orders.js、勾選鍵在 js/keys.js（有測試），這裡只管存取。
 
 import * as db from './db.js';
 import * as logs from './logs.js';
 import { PICK_LOG_TAB } from './config.js';
-import { batchMark, parseMark, nextBatchNo, ordersToPick, batchSplit, batchStats, batchLogRow, localTime, dueBy } from './orders.js';
+import { batchMark, parseMark } from './keys.js';
+import { nextBatchNo, ordersToPick, batchSplit, batchStats, batchLogRow, dueBy } from './orders.js';
+import { localTime } from './time.js';
 
 const META = 'batch.current';
 

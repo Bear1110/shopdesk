@@ -1,12 +1,14 @@
 // 畫面要的資料（不碰畫面）：訂單紀錄最後一段（js/inbox.js）＋打勾記錄（marks）算出來的清單、揀貨批次、訂單總覽、商品儲位。
-// 規則都在 js/orders.js（有測試）；這裡只負責「每次重畫從哪裡拿、算一次就好」。
+// 規則都在純函式的檔案裡（sheet.js 讀清單、order-state.js 狀態、orders.js 揀貨單和訂單，有測試）；這裡只負責「每次重畫從哪裡拿、算一次就好」。
 
 import * as db from './db.js';
 import * as inbox from './inbox.js';
 import * as batches from './batch.js';
 import * as photos from './photos.js';
 import { aliasSettings } from './history.js';
-import { parseSheet, batchSplit, allOrders } from './orders.js';
+import { parseSheet } from './sheet.js';
+import { batchSplit, withOwnItems } from './orders.js';
+import { allOrders } from './order-state.js';
 import { stockByProduct, shopeeIndex } from './inventory.js';
 import { firstOf } from './lists.js';
 
@@ -23,7 +25,7 @@ function parsedOf(box, today) {
  * shop：頁面上面選的賣場（'' 全部；選的賣場不在清單上了也當作全部）。回傳：
  *   lines／past 只有選的賣場的（allLines 全部賣場：揀貨批次、包好時用）；shopNames 有寫名稱的賣場；
  *   split（用到才算）揀貨批次：batch 這批的、next 下一批、missing 這批但不在清單上的；
- *   orders（用到才算）訂單總覽（js/orders.js 的 allOrders，商品對到的帶上 name／productId／自己的照片）；products（用到才算）蝦皮商品鍵 → 商品儲位、照片
+ *   orders（用到才算）訂單總覽（js/order-state.js 的 allOrders＋orders.withOwnItems，商品對到的帶上 name／productId／自己的照片）；products（用到才算）蝦皮商品鍵 → 商品儲位、照片
  */
 export function model({ shop: wanted = '' } = {}) {
   const box = inbox.current();
@@ -50,7 +52,7 @@ export function model({ shop: wanted = '' } = {}) {
       }
       return split;
     },
-    get orders() { return (orders ??= allOrders({ lines, past }, { marks, today, products: this.products })); }, // 商品對到的帶上自己的名稱、照片
+    get orders() { return (orders ??= withOwnItems(allOrders({ lines, past }, { marks, today }), this.products)); }, // 商品對到的帶上自己的名稱、照片
     get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), { photos: photos.firsts(), normal: firstOf('condition'), today })); },
   };
 }

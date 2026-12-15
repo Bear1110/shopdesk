@@ -1,6 +1,6 @@
 // 賣場小幫手：AI agent 撈蝦皮的待出貨、接在試算表「訂單紀錄」最下面，這裡讀出來整理成揀貨單、訂單、商品儲位。
 // 這個檔案只有骨架：路由、事件分派、開機。各頁在 js/*-page.js，共用的畫面狀態在 js/view.js，資料在 js/model.js，
-// 規則在 js/orders.js（有測試）。UI 規則見 docs/ui-guidelines.md。
+// 規則在純函式的檔案裡（有測試，見 docs/modules.md）。UI 規則見 docs/ui-guidelines.md。
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';

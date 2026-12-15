@@ -4,7 +4,8 @@
 
 import * as db from './db.js';
 import { model } from './model.js';
-import { recentSold, shiftDay } from './orders.js';
+import { recentSold } from './stats.js';
+import { shiftDay } from './time.js';
 import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel } from './inventory.js';
 import { periodStats, firstDay, change } from './stats.js';
 import { esc, fmt, icon, guide, local } from './ui.js';

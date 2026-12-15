@@ -1,11 +1,12 @@
-// 揀貨單（#pick）：清單上還要揀的商品、揀貨批次（js/batch.js）、列印。規則在 js/orders.js。
+// 揀貨單（#pick）：清單上還要揀的商品、揀貨批次（js/batch.js）、列印。規則在 js/orders.js、js/keys.js。
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
-import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, pickMark, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
+import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
+import { pickMark } from './keys.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
 import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG } from './view.js';
 

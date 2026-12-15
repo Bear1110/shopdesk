@@ -5,7 +5,7 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { packMark, pickMark, lineKey, infoOf } from './orders.js';
+import { packMark, pickMark, lineKey, infoOf } from './keys.js';
 import { lotPlace } from './inventory.js';
 
 const shippedKey = (orderNo) => `shipped.${orderNo}`;
@@ -68,7 +68,7 @@ export const forget = (orderNo) => db.removeWhere('settings', (r) => r.key === s
 /** 拿掉勾選 */
 export const removeMarks = (keys) => { const drop = new Set(keys); db.removeWhere('marks', (r) => drop.has(r.key)); };
 
-/** 加勾選（揀好了 pick:、取消了 void:、早就寄出 sent: 這類，js/orders.js）：已經有的不重複加。回傳復原用的函式（拿掉這次加的） */
+/** 加勾選（揀好了 pick:、取消了 void:、早就寄出 sent: 這類，js/keys.js）：已經有的不重複加。回傳復原用的函式（拿掉這次加的） */
 export function addMarks(keys) {
   const have = new Set(db.all('marks').map((m) => m.key));
   const added = [...new Set(keys)].filter((k) => !have.has(k));

@@ -25,7 +25,7 @@ export function parseList(text) {
 /** 標籤欄（逗號分隔）→ 陣列 */
 export const tagsOf = (p) => parseList(p.tags);
 /**
- * 對到的蝦皮商品鍵（orders.itemKeys）→ 陣列。一行一個（joinKeys）：名稱｜規格裡常常有逗號、頓號（「米色,45x30」），不能用 parseList 切。
+ * 對到的蝦皮商品鍵（keys.itemKeys）→ 陣列。一行一個（joinKeys）：名稱｜規格裡常常有逗號、頓號（「米色,45x30」），不能用 parseList 切。
  * 以前用逗號分隔：只在逗號後面像是下一個鍵（opt:、sku:、或含「｜」的名稱）時才切
  */
 export const shopeeOf = (p) => [...new Set(String(p.shopee ?? '').split(/\n|,(?=\s*(?:opt:|sku:|[^,\n｜]*｜))/).map((s) => s.trim()).filter(Boolean))];
@@ -114,7 +114,7 @@ export const QTY_BUCKETS = [['沒庫存', 0, 0], ['1–9', 1, 9], ['10–49', 10
 export const qtyBucket = (q) => (QTY_BUCKETS.find(([, lo, hi]) => q >= lo && q <= hi) ?? QTY_BUCKETS[0])[0];
 
 /**
- * 推估還能賣幾天：庫存 ÷ 每月賣幾件。每月賣幾件用 s.sold30（最近 30 天訂單紀錄裡賣的，orders.salesByProduct 的 recent），
+ * 推估還能賣幾天：庫存 ÷ 每月賣幾件。每月賣幾件用 s.sold30（最近 30 天訂單紀錄裡賣的，stats.salesByProduct 的 recent），
  * 沒有的話用 monthly_out（以前匯入盤點表時推估的）。都沒有回傳 null
  */
 export function daysLeft(p, s) {
@@ -149,7 +149,7 @@ export const FILTER_GROUPS = [
  * 商品列表用的列：每個商品的篩選值、搜尋字、名稱、壓了多少錢先算好一次，篩選、分組計數、排序都直接用
  * → [{ p, s, facets: { 組: [值] }, hay, label, worth }]
  */
-/** sold：商品 id → 最近 30 天賣了幾件（orders.salesByProduct 的 recent），算「快賣完」 */
+/** sold：商品 id → 最近 30 天賣了幾件（stats.salesByProduct 的 recent），算「快賣完」 */
 export function productRows(products, stock, today, sold = new Map()) {
   return products.map((p) => {
     const s = { ...stockOf(stock, p.id), sold30: sold.get(p.id) ?? 0 };

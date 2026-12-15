@@ -5,7 +5,7 @@ import * as db from '../js/db.js';
 import * as batch from '../js/batch.js';
 import * as logs from '../js/logs.js';
 import { PICK_LOG_TAB } from '../js/config.js';
-import { pickMark, lineKey } from '../js/orders.js';
+import { pickMark, lineKey } from '../js/keys.js';
 
 const L = (order_no, product, qty = 1) => ({ order_no, product, variant: '', sku: '', option_id: '', qty, ship_by: '' });
 const marksOf = () => new Set(db.all('marks').map((m) => m.key));

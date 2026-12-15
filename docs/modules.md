@@ -9,13 +9,14 @@
          │
 寫入   stock.js、catalog.js、packing.js、photos.js、lists.js、batch.js、history.js、inbox.js、logs.js
          │
-規則   orders.js、inventory.js、match.js、stats.js、stock-import.js（純函式：不碰 db、不碰畫面，都有測試）
+規則   orders.js、order-state.js、sheet.js、agent.js、keys.js、time.js、inventory.js、match.js、stats.js、stock-import.js（純函式：不碰 db、不碰畫面，都有測試）
          │
 骨架   db.js、ui.js、config.js、cloud/*（從 reze-helper 來的，改了要想想要不要改回骨架）
 ```
 
 - **畫面**不直接 `db.insert/update` 業務資料：改庫存走 `stock.js`、改商品走 `catalog.js`、勾選（揀好、包好、確認寄出／取消）走 `packing.js`。
   例外只有設定頁自己的設定（欄位對應、AI agent 什麼時候撈，`db.setSetting`）和危險區（整個刪掉）。
+- 規則層裡也分上下，只能往下 import：`time.js`、`keys.js` 最底 → `sheet.js` → `orders.js`、`agent.js` → `order-state.js`、`stats.js`（例如 `orders.js` 不能 import `order-state.js`，會繞成一圈）。
 - **規則**不能 import `db.js`、`ui.js`：要資料的話由呼叫的人傳進來。這樣才能用 `node --test` 測。
 - `ui.js` 一載入就會碰 DOM（`document.getElementById`）：會被 `node --test` 載入的檔案（寫入、規則層）不能 import 它。
 
@@ -58,25 +59,30 @@
 
 | 檔案 | 規則 |
 | --- | --- |
-| `orders.js` | 訂單紀錄怎麼讀：欄位對應、每個賣場最新一次、不在清單上的訂單、揀貨單、訂單總覽和狀態、快速篩選、蝦皮商品的身分、勾選的鍵、給 AI agent 的指令 |
+| `time.js` | 日期、時間（台灣時間）：日期寬鬆轉換、撈取時間、同一次撈取、UTC → 台灣 |
+| `keys.js` | 蝦皮商品的身分（`itemKeys`）、對到自己的商品（`infoOf`、`ownFields`）、勾選的鍵（pick:／pack:／void:／sent:／batch:） |
+| `sheet.js` | 訂單紀錄怎麼讀：欄位（`FIELDS`）和對應、每個賣場最新一次、不在清單上的訂單（`past`）、貼上的表格 |
+| `orders.js` | 揀貨單、訂單清單、快速篩選、揀貨批次 |
+| `order-state.js` | 訂單的狀態（open／gone／shipped／cancelled）和時間門檻 `LIFE`、什麼時候清掉勾選（`shippedOrders`） |
+| `agent.js` | 給 AI agent 的：指令（`agentPrompt`、`AGENT_PROMPT_VERSION`）、撈取時間、哪一次沒進來（`missedRun`） |
 | `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位 |
 | `match.js` | 猜蝦皮商品對到哪個自己的商品（打分數） |
-| `stats.js` | 統計：一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、熱賣 |
+| `stats.js` | 統計：銷量（`salesByProduct`）、一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、熱賣 |
 | `stock-import.js` | AI 匯入的提示詞和回覆解析 |
 
 ## 要改什麼去哪裡
 
 | 想改 | 去 |
 | --- | --- |
-| 訂單紀錄的欄位、AI agent 的指令 | `orders.js` 的 `FIELDS`（新欄位只能加最後）、`agentPrompt` |
-| AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`／`remindTimes`、`orders.missedRun`、`view.fetchLine` |
-| 什麼算「現在要出的」「要確認」 | `orders.js` 的 `parseSheet`、`allOrders` |
+| 訂單紀錄的欄位、AI agent 的指令 | `sheet.js` 的 `FIELDS`（新欄位只能加最後）、`agent.js` 的 `agentPrompt` |
+| AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`／`remindTimes`、`agent.missedRun`、`view.fetchLine` |
+| 什麼算「現在要出的」「要確認」、多久當作寄出了 | `sheet.js` 的 `parseSheet`、`order-state.js`（狀態和時間門檻都在那裡） |
 | 揀貨單怎麼合併、排序、分段 | `orders.js` 的 `pickList`、`pickGroups` |
 | 包貨模式 | `orders-page.js` 的 `drawPack`／`PACK_ACTIONS`（包好走 `packOne`） |
 | 訂單卡長怎樣、訂單頁的按鈕 | `orders-page.js` |
 | 包好時怎麼扣庫存 | `packing.js`（流程）、`stock.js` 的 `ship`、`inventory.js` 的 `goodLots`（扣哪批） |
 | 商品頁的篩選、排序 | `inventory.js` 的 `FILTER_GROUPS`、`SORTS` |
-| 銷量、快賣完 | `orders.js` 的 `salesByProduct`、`inventory.js` 的 `daysLeft` |
+| 銷量、快賣完 | `stats.js` 的 `salesByProduct`、`inventory.js` 的 `daysLeft` |
 | 猜對應的規則 | `match.js`（改完拿 `REALDATA/` 跑一次） |
 | 同步時多做一件事 | `cloud/sync.js` 的 `syncOnce`（在拿待同步的修改之前做，才會跟這一輪一起寫回去） |
 | 統計頁的數字、圖 | `stats.js`（怎麼算）、`stats-page.js`（怎麼畫） |

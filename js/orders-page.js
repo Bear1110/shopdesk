@@ -1,11 +1,12 @@
-// 訂單（#orders）：清單上的訂單＋以前撈到過的（訂單總覽，js/orders.js 的 allOrders）、包好了（js/packing.js 扣庫存）、
+// 訂單（#orders）：清單上的訂單＋以前撈到過的（訂單總覽，js/order-state.js 的 allOrders）、包好了（js/packing.js 扣庫存）、
 // 「要確認」的訂單（最新一次沒撈到）確認寄出了還是取消了。
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
-import { pickList, shopeeSub, quickFilters, applyFilter, packMark, voidMark, sentMark, pickKeyOf } from './orders.js';
+import { pickList, shopeeSub, quickFilters, applyFilter } from './orders.js';
+import { packMark, voidMark, sentMark, pickKeyOf } from './keys.js';
 import { productLabel } from './inventory.js';
 import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
 import { page, state, render, current, fetchLine, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG } from './view.js';

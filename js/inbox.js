@@ -1,12 +1,13 @@
 // 訂單清單：試算表「訂單紀錄」分頁的最後一段（js/cloud/sheets.js 的 readTail），在這台電腦存一份（db 的 inbox 表，不同步）。
 //
 // 分頁是 AI agent 每次撈完接在最下面、從來不清的；網站同步時讀最後一段（js/cloud/sync.js 呼叫 afterRead），
-// 自己算出每個賣場最新一次撈到的訂單（js/orders.js 的 parseSheet）。
+// 自己算出每個賣場最新一次撈到的訂單（js/sheet.js 的 parseSheet）。
 // 使用者貼上的清單：先存在這台電腦（pending），畫面馬上看得到；下次同步時照分頁的標題順序接在最下面，跟 AI agent 寫的一樣。
 // 貼上的就當作那個賣場最新的一次撈取（撈取時間＝貼上的時間）。
 
 import * as db from './db.js';
-import { FIELDS, toStandardRows, alignRows, localTime } from './orders.js';
+import { FIELDS, toStandardRows, alignRows } from './sheet.js';
+import { twTime } from './time.js';
 import { aliasSettings } from './history.js';
 
 const ID = 1;
@@ -35,8 +36,6 @@ function read() {
 }
 
 const COL = Object.fromEntries(FIELDS.map((f, i) => [f.key, i])); // 欄位 → 在標準列（HEADER_ROW 順序）的位置
-/** 現在（或 d）的台灣時間 'YYYY-MM-DD HH:MM'：撈取時間的格式，跟 AI agent 寫的一樣是台灣時間 */
-const twNow = (d = new Date()) => localTime(d.toISOString().slice(0, 19).replace('T', ' '));
 /** 標準列：只留 FIELDS 的欄，填上撈取時間（沒寫的話）、賣場（有給的話） */
 function stamp(r, at, shop = '') {
   const row = r.slice(0, FIELDS.length);
@@ -49,7 +48,7 @@ function stamp(r, at, shop = '') {
  * 舊版（「蝦皮待出貨」分頁整份換掉的做法）貼上、還沒寫上去的清單：換成要接在訂單紀錄下面的列（撈取時間＝當時貼上的時間）。
  * 舊版貼上的已經是標準欄位（HEADER_ROW 的前面幾欄），順序一樣
  */
-const fromOldPaste = (box) => ({ pending: box.values.slice(1).map((r) => stamp(r, twNow(new Date(box.readAt ?? Date.now())))) });
+const fromOldPaste = (box) => ({ pending: box.values.slice(1).map((r) => stamp(r, twTime(new Date(box.readAt ?? Date.now())))) });
 
 function write(box) {
   const json = JSON.stringify(box);
@@ -80,7 +79,7 @@ export function current() {
  */
 export function paste(values, shop = '', now = new Date()) {
   const box = read() ?? {};
-  const at = twNow(now);
+  const at = twTime(now);
   const rows = toStandardRows(values, aliasSettings()).slice(1).map((r) => stamp([...r.slice(0, COL.fetched_at), '', ...r.slice(COL.fetched_at + 1)], at, shop)); // 貼上的撈取時間一律是現在
   write({ ...box, pending: [...(box.pending ?? []), ...rows] });
   return rows.length;

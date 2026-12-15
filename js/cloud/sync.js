@@ -20,7 +20,7 @@ import * as history from '../history.js';
 import * as batch from '../batch.js';
 import * as logs from '../logs.js';
 import { learnKeys } from '../catalog.js';
-import { parseSheet } from '../orders.js';
+import { parseSheet } from '../sheet.js';
 import { APP_ID, SHEET_MODE, ARCHIVE_TAB } from '../config.js';
 
 const SHEET_ID_KEY = `${APP_ID}.sheetId`;

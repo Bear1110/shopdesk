@@ -8,7 +8,9 @@ import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
-import { pickList, keyLabel, pickSub, salesByProduct, recentSold } from './orders.js';
+import { pickList, pickSub } from './orders.js';
+import { keyLabel } from './keys.js';
+import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
@@ -242,7 +244,7 @@ export function renderProduct(page, id) {
 }
 
 /**
- * 最近賣了多少（訂單紀錄算的，js/orders.js 的 salesByProduct）＋照這個速度還能賣幾天。
+ * 最近賣了多少（訂單紀錄算的，js/stats.js 的 salesByProduct）＋照這個速度還能賣幾天。
  * 舊的「推估銷量」（匯入盤點表時算的 monthly_out）還有的話一起列，對照用
  */
 function salesCard(p, s) {

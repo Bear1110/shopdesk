@@ -24,13 +24,13 @@ export const SCHEMA = {
     columns: { id: 'int', key: 'text', value: 'text' },
     defaults: {},
   },
-  // 打勾記錄：pick:<訂單編號>#<商品> 揀好了、pack:<訂單編號> 包好了（js/orders.js 的 pickMark／packMark）。取消勾選就刪掉那一列
+  // 打勾記錄：pick:<訂單編號>#<商品> 揀好了、pack:<訂單編號> 包好了（js/keys.js 的 pickMark／packMark）。取消勾選就刪掉那一列
   marks: {
     synced: true, sheetId: 2, key: 'key',
     columns: { id: 'int', key: 'text', at: 'text' },
     defaults: {},
   },
-  // 商品集合（js/inventory.js）：自己的商品。status／tags 是可以自己加的清單；shopee：對到的蝦皮商品鍵（orders.itemKey，逗號分隔）
+  // 商品集合（js/inventory.js）：自己的商品。status／tags 是可以自己加的清單；shopee：對到的蝦皮商品鍵（keys.itemKey，逗號分隔）
   catalog: {
     synced: true, sheetId: 7,
     columns: { id: 'int', brand: 'text', name: 'text', spec: 'text', barcode: 'text', status: 'text', tags: 'text',

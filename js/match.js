@@ -8,7 +8,7 @@
 // - 同一個蝦皮商品的別的規格已經對到某個商品：同品牌、同名稱的商品加分（例如 Fairy 檸檬對好了，蘋果就先猜 Fairy）
 
 import { productLabel, shopeeOf } from './inventory.js';
-import { itemKeys } from './orders.js';
+import { itemKeys } from './keys.js';
 
 const SIZE = /(\d+(?:\.\d+)?)\s*(ml|kg|g|l|cm|mm|錠|入|片|顆|包|罐|瓶|支|抽|捲)(?![a-z])/g;
 const HAN = /\p{Script=Han}+/gu;

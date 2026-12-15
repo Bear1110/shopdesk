@@ -6,7 +6,7 @@ import * as logs from './logs.js';
 import * as auth from './cloud/auth.js';
 import { STOCK_LOG_TAB } from './config.js';
 import { stockLogRow, stockByProduct, stockOf, goodLots } from './inventory.js';
-import { localTime } from './orders.js';
+import { localTime } from './time.js';
 import { firstOf } from './lists.js';
 
 const now = () => localTime(db.nowSQL());

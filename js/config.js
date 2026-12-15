@@ -39,7 +39,7 @@ export const APP_PROPERTY = { key: APP_ID, value: '1' };
 //               自己算出每個賣場最新一次撈到的訂單（揀貨、訂單都從這裡來）；貼上的清單也接在這裡
 //   INBOX_TAB   蝦皮待出貨：舊做法（AI agent 每次清掉重寫，會讓沒處理的訂單一起不見）。不再建、不再讀，編號留著認得舊的表
 //   PACK_LOG_TAB 包貨紀錄：網站寫的（js/history.js），訂單出貨後把「包好了」的時間（台灣時間）接在最下面。網站也不讀它
-// header：第一列的標題（沒寫的是待出貨的標題 orders.HEADER_ROW）
+// header：第一列的標題（沒寫的是待出貨的標題 sheet.HEADER_ROW）
 export const INBOX_TAB = { sheetId: 900, title: '蝦皮待出貨' };
 export const ARCHIVE_TAB = { sheetId: 901, title: '訂單紀錄' };
 export const PACK_LOG_TAB = { sheetId: 902, title: '包貨紀錄', header: ['訂單編號', '包好時間', '記錄時間'] };

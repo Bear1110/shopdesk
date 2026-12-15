@@ -20,39 +20,39 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
   - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：**唯一的訂單來源**。AI agent 每次撈完接在最下面、永遠不清；網站每次同步只讀最後 `TAIL_ROWS` 列（約兩個月，存在瀏覽器裡所以不能太大），不會越讀越慢。
     同一筆訂單每次撈都會出現：第一次≈進單、狀態從待處理變已處理≈安排出貨、最後一次≈出貨或取消。統計頁之後要看更久的，打開時再多讀。
     舊的「蝦皮待出貨」分頁（INBOX_TAB 900，AI agent 每次清掉重寫）停用了：清掉重寫會讓下午撈到、晚上沒撈到的訂單直接不見。不再建、不再讀，編號留著認得舊表。
-  - 「包貨紀錄」分頁（`PACK_LOG_TAB`，sheetId 902）：訂單出貨（不在清單上、最後打勾超過 3 天）後，網站把「包好了」的時間轉成台灣時間接在最下面，再刪掉那筆訂單的所有勾選（`history.afterRead` ＋ `orders.shippedOrders`）。`marks` 只留清單上的訂單：它每次同步整份上下傳、也存在瀏覽器（約 5MB 上限），不能拿來當永久紀錄。兩台裝置同時處理可能寫兩次，統計時用訂單編號去重。
+  - 「包貨紀錄」分頁（`PACK_LOG_TAB`，sheetId 902）：訂單出貨（不在清單上、最後打勾超過 `LIFE.forgetDays` 天）後，網站把「包好了」的時間轉成台灣時間接在最下面，再刪掉那筆訂單的所有勾選（`history.afterRead` ＋ `order-state.shippedOrders`）。`marks` 只留清單上的訂單：它每次同步整份上下傳、也存在瀏覽器（約 5MB 上限），不能拿來當永久紀錄。兩台裝置同時處理可能寫兩次，統計時用訂單編號去重。
   - 包貨紀錄在同步裡、讀完「訂單紀錄」之後、拿待同步修改之前做（`js/cloud/sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
-  - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`orders.localTime`）；其他日期都是台灣時間。
-- `EXTRA_TABS`（訂單紀錄、包貨紀錄、揀貨紀錄、庫存異動）不在 `SCHEMA` 裡：只會被接在最下面或讀最後一段，不走 SCHEMA 的同步。建表時寫好第一列標題（訂單紀錄用 `orders.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
+  - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`time.localTime`）；其他日期都是台灣時間。
+- `EXTRA_TABS`（訂單紀錄、包貨紀錄、揀貨紀錄、庫存異動）不在 `SCHEMA` 裡：只會被接在最下面或讀最後一段，不走 SCHEMA 的同步。建表時寫好第一列標題（訂單紀錄用 `sheet.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
 - `js/inbox.js`：訂單紀錄的最後一段存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機（畫面馬上看得到），下次同步照分頁的標題順序接在最下面（`inbox.afterRead`，分頁少的欄位加在標題右邊）；
   撈取時間＝貼上的時間、賣場照選的，所以貼上的就是那個賣場最新的一次撈取。
-- **訂單不會默默不見**：最新一次沒撈到、還沒包好、`GONE_HOURS`（48 小時）內的訂單是「要確認」（`orders.allOrders` 的 state 'gone'，卡片標「蝦皮：沒看到了」），請使用者按「寄出了」（＝包好了，扣庫存）或「取消了」（`void:<訂單>` 勾選，不扣，留 `VOID_DAYS` 天）。
-  超過 48 小時沒確認的當作寄出了。勾選清理（`shippedOrders`）用「最後一次撈到」算離開清單多久，不是打勾的時間。
+- **訂單不會默默不見**：最新一次沒撈到、還沒包好、`LIFE.goneHours` 內（時間門檻都在 `js/order-state.js` 的 `LIFE`，文件不寫數字）的訂單是「要確認」（`order-state.allOrders` 的 state 'gone'，卡片標「蝦皮：沒看到了」），請使用者按「寄出了」（＝包好了，扣庫存）或「取消了」（`void:<訂單>` 勾選，不扣，留 `LIFE.voidDays` 天）。
+  超過 `LIFE.goneHours` 沒確認的當作寄出了。勾選清理（`shippedOrders`）用「最後一次撈到」算離開清單多久，不是打勾的時間。
 
 ## 檔案怎麼分
 
 完整的模組地圖（每個檔案做什麼、分層、只能往下呼叫、要改什麼去哪裡）在 [docs/modules.md](docs/modules.md)；**加檔案、搬函式之後要更新它**。
 一頁一個檔案（`js/pick-page.js`、`orders-page.js`、`products-page.js`、`settings-page.js`），各自 `export` 畫面函式和 `ACTIONS`，`app.js` 只有路由、事件分派、開機。
 各頁要的資料從 `view.js` 的 `current()` 拿（= `js/model.js` 的 `model({ shop })`，已經照選的賣場篩好；`allLines` 是全部賣場的），不要自己 parse 清單。
-規則（純函式）放 `orders.js`／`inventory.js`／`match.js` 這些有測試的模組；改資料的放 `stock.js`／`catalog.js`／`packing.js`。新頁面照這個切法加一個檔案。
+規則（純函式）放 `sheet.js`／`orders.js`／`order-state.js`／`agent.js`／`inventory.js`／`match.js` 這些有測試的模組；改資料的放 `stock.js`／`catalog.js`／`packing.js`。新頁面照這個切法加一個檔案。
 
-## 規則（js/orders.js，改了一定補 test/orders.test.mjs）
+## 規則（js/sheet.js、orders.js、keys.js、order-state.js，改了一定補 test/ 底下同名的測試；sheet、keys 的在 test/orders.test.mjs）
 
 - 欄位依標題名稱對應（`FIELDS` 的 label＋aliases，忽略大小寫、全半形、空白標點）；使用者可在設定頁加寫法（settings `alias.<欄位>`）。
   認不得的欄位留在 `line.extra`，**不要丟**：之後的功能（例如金額、地址）可以直接用。
-- 每個賣場只看它**最新一次**撈取（`normRun`：撈取時間到分鐘；同一次寫的撈取時間差 `RUN_GAP` 30 分鐘內算同一次），同一天撈好幾次也分得開；同一筆訂單同一個商品重複只算一次，用最新的那列。
+- 每個賣場只看它**最新一次**撈取（`normRun`：撈取時間到分鐘；同一次寫的撈取時間差 `time.RUN_GAP_MS` 內算同一次），同一天撈好幾次也分得開；同一筆訂單同一個商品重複只算一次，用最新的那列。
   沒寫撈取時間的列（自己手動加的）一律算清單上的。
 - 商品圖片只收網址（`normImage`，=IMAGE() 裡的也抓得出來）：一格最多 5 萬字，base64 圖片塞不下也拖慢同步。CSP 的 img-src 開了 https:。
 - 欄位照 AI agent 實際給的排（2026-12-14 樣本，`REALDATA/` 有一份，不進 git）。
   **新欄位只能加在 `FIELDS` 最後**：「訂單紀錄」是 AI agent 一直往下加的，中間插欄位舊的列會錯位。
 - 好幾個賣場：每列有「賣場」（`shop`），`parseSheet` 回傳 `shops`（每個賣場最新一次，撈取時間、提醒哪個賣場今天還沒進來）。很久沒撈的賣場照樣在（不會默默不見，「不是今天的」提醒會一直在）；
-  沒寫賣場的舊資料，有寫賣場的撈得比它新就是被取代了。揀貨、訂單頁上面的小分頁（`state.shop`，每台裝置記）選賣場，`model().inShop` 過濾；看全部而且有好幾個賣場時（`multiShop`）每筆標賣場。
+  沒寫賣場的舊資料，有寫賣場的撈得比它新就是被取代了。揀貨、訂單頁上面的小分頁（`state.shop`，每台裝置記）選賣場，`model()` 過濾；看全部而且有好幾個賣場時（`multiShop`）每筆標賣場。
 - 「狀態」（待處理／已處理）：已處理的訂單標「蝦皮：已安排出貨」。**用詞規則**：蝦皮那邊的狀態一律加「蝦皮：」前綴、只當參考；沒有前綴的是使用者自己的工作（包好了、寄出了、取消了）。狀態標籤和提示不要用「清單」「撈」講程式怎麼運作，講蝦皮上看得到的現象和要按什麼（試算表的欄位標題是資料，不改）。「要確認」的訂單也可能是漏撈，用詞不要說死成「已經離開」。「訂單連結」有的話訂單卡上「在蝦皮開啟」。
   訂單編號、選項ID 在蝦皮是全平台唯一的，不會跨賣場撞號，所以打勾、商品鍵不用加賣場。同一個東西在兩個賣場的選項ID 不同：揀貨單靠「對到同一個商品」（`productId`）合成一列，打勾用那一列的 `lineKeys`。
 - 同一個商品：`opt:<選項ID>` 優先，再來 `sku:<選項貨號或商品貨號>`，都沒有用 `名稱｜規格`（`itemKey`）。`products` 表用這個當 key 記儲位；之後的商品集合也對這個鍵。
 - 讀分頁用 UNFORMATTED_VALUE＋日期 FORMATTED_STRING：12 位數的 ID 不會被顯示格式弄壞；代價是只靠顯示格式補出來的前導 0（貨號 00123）會不見（選項ID 優先，影響小）。
 - 2026-12-14 商品鍵從 `sku:`／`名稱｜規格` 改成 `opt:<選項ID>` 優先：當時還沒人有資料，沒做轉換。之後再改鍵要把 products、marks 一起轉。
-- **改了給 AI agent 的指令的步驟（`orders.agentPrompt`），`AGENT_PROMPT_VERSION` 要加一**：AI agent 排程裡的是當初貼的那份，不會自己更新。版本不同時最上面的提醒條和設定頁會提醒「指令更新了」（`history.promptOutdated`，複製時 `markPromptCopied` 記版本）。只改時間、網址不用加。忘了加的話 `test/orders.test.mjs` 的指令指紋會擋（改版本時一起換指紋）。
+- **改了給 AI agent 的指令的步驟（`agent.agentPrompt`），`AGENT_PROMPT_VERSION` 要加一**：AI agent 排程裡的是當初貼的那份，不會自己更新。版本不同時最上面的提醒條和設定頁會提醒「指令更新了」（`history.promptOutdated`，複製時 `markPromptCopied` 記版本）。只改時間、網址不用加。忘了加的話 `test/agent.test.mjs` 的指令指紋會擋（改版本時一起換指紋）。
 - AI agent 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
 - 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。
 - **揀貨批次**（`js/batch.js`）：按「開始揀貨」時，還要揀的訂單（還沒包、還有商品沒揀：`ordersToPick`）各記一筆 marks `batch:<訂單>`，
@@ -75,7 +75,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 - 狀況、異動原因、商品狀態、地點、標籤都是可以自己加的清單（settings `list.<名稱>`，預設在 `inventory.LIST_DEFAULTS`，讀寫用 `lists.js` 的 listOf／firstOf／saveList）：不要把選項寫死在畫面裡。
 - 篩選（`FILTER_GROUPS`）：每組選一個、組跟組是「而且」；數字是「這組改選這個」會剩幾個。要加新的篩選就加一組。
   商品頁每次重畫先 `productRows` 算好每個商品的篩選值、搜尋字、名稱、壓的錢，篩選、計數、排序、搜尋都用這份，不要在比較函式裡重算。
-- 蝦皮商品記在商品的 `shopee`（逗號分隔），**一個蝦皮商品記好幾個身分**（`orders.itemKeys`：選項ID、貨號、名稱｜規格），比對時任何一個對上就算：
+- 蝦皮商品記在商品的 `shopee`（逗號分隔），**一個蝦皮商品記好幾個身分**（`keys.itemKeys`：選項ID、貨號、名稱｜規格），比對時任何一個對上就算：
   AI agent 寫的有選項ID、貼上的蝦皮匯出檔沒有，兩種都對得到。同步時 `catalog.learnKeys` 把已經對到的蝦皮商品其他身分補上去。對應／拿掉都是一組鍵（`linkShopee`／`unlinkShopee`）。
 - **包好了自動扣庫存**（`js/packing.js`）：從對到的商品狀況正常、沒過期、最早到期的批扣（`stock.ship`，記「出貨」），扣了哪幾批記在 settings `shipped.<訂單>`；
   取消包好原樣加回去（`stock.unship`，扣光被刪的批重建，記「取消出貨」）。訂單出貨離開清單後 `history.afterRead` 清掉那筆紀錄。沒對到商品、庫存不夠的不扣成負的，提示裡說。

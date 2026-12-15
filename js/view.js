@@ -4,7 +4,8 @@
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
-import { shopLabel, missedRun } from './orders.js';
+import { shopLabel } from './orders.js';
+import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
 import { model } from './model.js';
 

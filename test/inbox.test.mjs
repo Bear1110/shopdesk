@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as inbox from '../js/inbox.js';
-import { parseSheet } from '../js/orders.js';
+import { parseSheet } from '../js/sheet.js';
 
 const H = ['撈取時間', '賣場', '訂單編號', '商品名稱'];
 const SHEET = [H, ['2026-12-14 09:00', '甲店', 'M1', '洗碗精']];

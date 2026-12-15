@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { periodStats, orderRevenue, parseMoney, firstDay, change } from '../js/stats.js';
-import { shiftDay } from '../js/orders.js';
+import { shiftDay } from '../js/time.js';
 
 const o = (order_no, day, items, extra = {}) => ({ order_no, state: 'open', shop: '甲店', items: items.map((i) => ({ fetched_at: `${day} 09:00`, ...i })), ...extra });
 

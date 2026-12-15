@@ -1,10 +1,45 @@
-// 統計頁的規則（純函式，測試在 test/stats.test.mjs）：從訂單總覽（orders.allOrders，要給 products，商品才有 productId）
+// 統計頁的規則（純函式，測試在 test/stats.test.mjs）：從訂單總覽（order-state.allOrders，要給 products，商品才有 productId）
 // 算一段期間的訂單數、件數、營業額、每天、各賣場、星期幾、熱賣商品。畫面在 js/stats-page.js。
 //
-// 訂單是哪天的：orders.orderDay（下單時間，沒有用撈取時間）。取消的另外算，不算進其他數字。
+// 訂單是哪天的：stats.orderDay（下單時間，沒有用撈取時間）。取消的另外算，不算進其他數字。
 // 營業額：每筆用「買家實付」，沒有的話用各商品的「小計」（沒有小計用 單價×數量）；都沒有的訂單不算錢，另外記幾筆沒價格。
 
-import { orderDay, itemKey, unitsOf, shiftDay } from './orders.js';
+import { unitsOf } from './orders.js';
+import { itemKey } from './keys.js';
+import { normDate, shiftDay } from './time.js';
+
+/** 這筆訂單是哪天的（'YYYY-MM-DD'）：下單時間，沒有的話撈取時間（清單上的是最新一次撈到的那天，只是大概）。都沒有回傳 '' */
+export const orderDay = (o) => o.items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
+
+/**
+ * 每個商品賣了多少：Map 商品 id → { recent: 最近 days 天的件數, recentOrders, total: 讀到的訂單裡全部的件數, totalOrders, since: 讀到的最早一天 }。
+ * 從訂單總覽（allOrders，要給 products，商品才有 productId）算，取消的不算。一筆訂單照它的下單時間算哪天賣的，
+ * 沒有下單時間用撈取時間（清單上的是最新一次撈到的那天，只是大概）。訂單紀錄只讀最後一段（約兩個月），total 只到那裡。
+ * 商品列表的「快賣完」和商品詳細都用這個，兩邊才會一樣
+ */
+export function salesByProduct(orders, { today, days = 30 } = {}) {
+  const from = shiftDay(today, -days);
+  const out = new Map();
+  for (const o of orders) {
+    if (o.state === 'cancelled') continue;
+    const day = orderDay(o);
+    const byProduct = new Map();
+    for (const i of o.items) if (i.productId) byProduct.set(i.productId, (byProduct.get(i.productId) ?? 0) + i.qty);
+    for (const [id, units] of byProduct) {
+      const x = out.get(id) ?? { recent: 0, recentOrders: 0, total: 0, totalOrders: 0, since: '' };
+      x.total += units;
+      x.totalOrders++;
+      if (day && (!x.since || day < x.since)) x.since = day;
+      if (day >= from) { x.recent += units; x.recentOrders++; }
+      out.set(id, x);
+    }
+  }
+  return out;
+}
+
+/** 每個商品最近 30 天賣了幾件：Map 商品 id → 件數（商品列表、統計頁的「快賣完」「賣不動」，給 inventory.productRows） */
+export const recentSold = (orders, today) => new Map([...salesByProduct(orders, { today })].map(([id, x]) => [id, x.recent]));
+
 
 /** 錢：「$1,280」「1280 元」都認得；不是正數的當沒有（0） */
 export function parseMoney(v) {

@@ -8,7 +8,10 @@
 
 import * as db from './db.js';
 import { PACK_LOG_TAB } from './config.js';
-import { FIELDS, splitAliases, parseSheet, shippedOrders, localTime, parseTimes, DEFAULT_TIMES, AGENT_PROMPT_VERSION } from './orders.js';
+import { FIELDS, splitAliases, parseSheet } from './sheet.js';
+import { shippedOrders } from './order-state.js';
+import { localTime } from './time.js';
+import { parseTimes, DEFAULT_TIMES, AGENT_PROMPT_VERSION } from './agent.js';
 import { forget } from './packing.js';
 
 /** 使用者在「欄位對應」加的標題寫法：{ 欄位 key: [寫法] } */
@@ -43,9 +46,7 @@ export async function afterRead(values, append) {
   if (!lines.length) return false; // 空的（AI agent 還沒寫、或那天沒訂單）：不拿來判斷誰出貨了
   let changed = false;
 
-  // 離開清單多久用「最後一次撈到」算（不是打勾的時間）：包好很久、物流才收走的訂單，勾選不會一離開清單就被清掉
-  const lastSeen = Object.fromEntries(past.map((p) => [p.order_no, p.last]));
-  const { log, remove } = shippedOrders(db.all('marks'), lines, today, 3, lastSeen);
+  const { log, remove } = shippedOrders(db.all('marks'), { lines, past }, today);
   if (log.length) await append(PACK_LOG_TAB, log.map((r) => [r.order_no, localTime(r.at), localTime(db.nowSQL())]));
   if (remove.length) { // 先寫進包貨紀錄（失敗就丟錯、不刪），成功了才刪勾選
     const keys = new Set(remove);

@@ -6,7 +6,8 @@ import * as stock from './stock.js';
 import { shopeeOf, joinKeys, productLabel, priceChanges } from './inventory.js';
 import * as auth from './cloud/auth.js';
 import { sameKey } from './stock-import.js';
-import { itemKeys, localTime } from './orders.js';
+import { itemKeys } from './keys.js';
+import { localTime } from './time.js';
 import { firstOf } from './lists.js';
 
 /** 這次新加的蝦皮鍵有沒有已經對到別的商品（id：自己，可以是 null）。有的話丟錯。原本就有的不檢查：舊資料重複了也還能改別的欄位 */
