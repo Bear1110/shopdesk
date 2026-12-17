@@ -71,7 +71,10 @@ export function fetchLine(m) {
     `<span class="${s.shop === m.shop ? 'on' : ''}">${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}${lateMark(s)}</span>`).join('')}</p>`;
 }
 
-/** 沒有清單、欄位對不上時的說明。沒問題回傳 '' */
+/**
+ * 沒有清單、欄位對不上時的說明（整頁都不能看）。沒問題回傳 ''。
+ * 最新一次沒有待出貨不算：以前的訂單、這批揀貨、要確認的訂單都還要看得到，各頁自己寫空的時候（noPending）
+ */
 export function sourceProblem(m) {
   if (!m.box) {
     const signedIn = !!sync.auth.getEmail();
@@ -85,10 +88,13 @@ export function sourceProblem(m) {
     return `<div class="empty-state">清單的第一列找不到「${esc(m.parsed.missing.join('、'))}」欄。<br>到「設定 → 欄位對應」告訴網站這些欄位在分頁裡叫什麼。
       <div class="settings-actions empty-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-mapping">欄位對應</button></div></div>`;
   }
-  if (!m.lines.length) {
-    return `<div class="empty-state">${m.parsed.fetchedAt ? `${esc(m.parsed.fetchedAt)} 撈的時候沒有待出貨的訂單。` : '清單是空的。'}</div>`;
-  }
   return '';
+}
+
+/** 最新一次沒有待出貨時的一句話（選了賣場寫那個賣場撈的時間） */
+export function noPending(m) {
+  const at = m.shop ? m.parsed.shops.find((s) => s.shop === m.shop)?.fetchedAt : m.parsed.fetchedAt;
+  return at ? `${esc(at)} 撈的時候沒有待出貨的訂單。` : '清單是空的。';
 }
 
 /** 卡片右上角的主要按鈕：有登入就是「重新讀取」，沒有就是「貼上清單」 */

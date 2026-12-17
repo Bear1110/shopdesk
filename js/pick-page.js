@@ -8,7 +8,7 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, mapMark } from './view.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, mapMark } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -23,7 +23,8 @@ function dueChip(m) {
 
 function emptyPick(m) {
   if (state.pickDue && shownLines(m).length) return `今天沒有到期的訂單。再點一次「${DUE_LABEL}」看全部。`;
-  return m.batch ? '這批的訂單都包好了，或在蝦皮的待出貨裡沒看到了。按「結束這批」。' : '沒有要揀的：都揀好或包好了 🎉';
+  if (m.batch) return '這批的訂單都包好了，或在蝦皮的待出貨裡沒看到了。按「結束這批」。';
+  return m.lines.length ? '沒有要揀的：都揀好或包好了 🎉' : noPending(m);
 }
 
 

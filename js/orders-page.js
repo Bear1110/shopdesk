@@ -9,7 +9,7 @@ import { pickList, shopeeSub, quickFilters, applyFilter } from './orders.js';
 import { packMark, voidMark, sentMark, pickKeyOf, itemKey } from './keys.js';
 import { productLabel } from './inventory.js';
 import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
-import { page, state, render, current, fetchLine, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, mapMark } from './view.js';
+import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, mapMark } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -93,13 +93,13 @@ function orderFilterChips(scoped) {
     filterChip({ action: 'order-filter', label: f.label, count: f.count, on: f.id === state.orderFilter, data: { filter: f.id } })).join('')}</div>` : '';
 }
 
-/** hasLines：清單上有沒有東西（空的時候說「全部包好了」還是「沒有訂單」） */
 /** showShop：有好幾個賣場時是賣場名稱清單（current().shopNames，標出賣場、配色用），不然 false */
-function orderListHTML(filtered, hasLines, showShop, scope, view) {
+/** noLines：最新一次沒有待出貨時「還沒包」空的那句話（有待出貨傳 ''） */
+function orderListHTML(filtered, noLines, showShop, scope, view) {
   const orders = searched(filtered);
   if (!orders.length) {
     const narrowed = state.q.orders || state.orderFilter !== 'all';
-    return `<div class="empty-state">${narrowed ? '沒有符合的訂單' : scope === 'gone' ? '沒有要確認的訂單' : scope === 'todo' && hasLines ? '全部包好了 🎉' : '沒有訂單'}</div>`;
+    return `<div class="empty-state">${narrowed ? '沒有符合的訂單' : scope === 'gone' ? '沒有要確認的訂單' : scope === 'todo' ? noLines || '全部包好了 🎉' : '沒有訂單'}</div>`;
   }
   return view === 'list' ? orderTable(orders, showShop) : `<div class="order-grid">${orders.map((o) => orderCard(o, showShop)).join('')}</div>`;
 }
@@ -140,6 +140,7 @@ export function renderOrders(item) {
   const { all, scoped, filtered } = ordersFor(m, scope);
   const count = (k) => all.filter(SCOPES[k].test).length;
   const problem = sourceProblem(m);
+  const noLines = m.lines.length ? '' : noPending(m);
   const view = isMobile() ? 'card' : state.orderView; // 手機上清單排出來跟卡片差不多：一律卡片，不放切換
   const itemName = state.orderItem && (pickList(m.lines, { products: m.products }).find((p) => p.key === state.orderItem)?.product ?? '這個商品');
   page.innerHTML = `
@@ -164,7 +165,7 @@ export function renderOrders(item) {
       ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
       ${problem || `${orderFilterChips(scoped)}
       <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
-      <div id="order-list">${orderListHTML(filtered, m.lines.length > 0, m.multiShop && m.shopNames, scope, view)}</div>`}
+      <div id="order-list">${orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view)}</div>`}
     </section>`;
   bindShopTab();
   const scopeEl = $('#order-scope');
@@ -172,7 +173,7 @@ export function renderOrders(item) {
   const viewEl = $('#order-view');
   if (viewEl) viewEl.onchange = () => { state.orderView = viewEl.value; local.set('orderView', viewEl.value); render(); };
   const search = $('#search');
-  if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, m.lines.length > 0, m.multiShop && m.shopNames, scope, view); applyIcons(page); };
+  if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view); applyIcons(page); };
 }
 
 /** 包好了：順便把這筆訂單的商品都算揀好，自動扣庫存（js/packing.js），提示扣了什麼、可以復原。取消包好就加回去 */
