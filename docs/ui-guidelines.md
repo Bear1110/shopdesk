@@ -58,6 +58,7 @@
 
 - **CSP 不允許 inline script**：不能寫 `onclick=`（測試會擋）。按鈕寫 `data-action="名稱"`（＋`data-id` 等參數），在 `app.js` 的 `ACTIONS` 處理。
 - 每個 `<button>` 都寫 `type`（表單裡沒寫會送出表單；測試會擋）。
+- 整列是連結（`<a>`，例如商品列）裡面要放可以點的標籤：用 `<span class="tag tag-link" data-action>`（`<a>` 裡不能放按鈕），`app.js` 會擋掉外面連結的換頁。只有滑鼠／手指點得到，鍵盤照樣走整列的連結。
 - 會開 Google 登入彈窗的動作，必須在點擊事件裡**同步**呼叫（前面不能有 `await`），否則被瀏覽器擋。
 - 單筆刪除：直接刪＋訊息給「復原」，不要跳 `confirm()`；整批、不能復原的才用 `confirmTyped`。
 - 存檔失敗時錯誤顯示在**視窗裡**（`.form-error`），視窗不關，使用者填的東西不會不見。

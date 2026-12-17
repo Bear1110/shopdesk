@@ -6,10 +6,10 @@ import * as db from './db.js';
 import { model } from './model.js';
 import { recentSold } from './stats.js';
 import { shiftDay } from './time.js';
-import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel, sellPrice } from './inventory.js';
+import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel } from './inventory.js';
 import { periodStats, firstDay, change } from './stats.js';
 import { esc, fmt, icon, guide, local } from './ui.js';
-import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab } from './view.js';
+import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark } from './view.js';
 
 const PERIODS = { 7: '7 天', 30: '30 天', all: '全部' };
 let period = local.get('statsPeriod', '30'); // 每台裝置自己記
@@ -115,9 +115,7 @@ function shopTable(s, m) {
 function nameCell(t) {
   const p = t.productId && db.get('catalog', t.productId);
   if (!p) return `${esc(t.name)} <span class="tag tag-plain" title="還沒對到商品">蝦皮</span>`;
-  const link = `<a href="#product=${p.id}">${esc(t.name)}</a>`;
-  if (sellPrice(p)) return link;
-  return `${link} <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>`;
+  return `<a href="#product=${p.id}">${esc(t.name)}</a>${priceMark(p)}`;
 }
 
 /** 賣最多的商品（件數） */

@@ -84,6 +84,8 @@ const shot = async (name) => {
 const go = async (hash) => { await js(`location.hash = ${JSON.stringify(hash)}`); await sleep(350); };
 /** 商品頁閃的那一列是 name，而且捲到畫面裡（不是停在最上面） */
 const flashedInView = (name) => js(`(() => { const r = document.querySelector('[data-shopee].flash'); if (!r?.textContent.includes(${JSON.stringify(name)})) return false; const b = r.getBoundingClientRect(); return scrollY > 0 && b.top >= 0 && b.bottom <= innerHeight; })()`);
+/** 某一列（rows 選得到、有 name 字樣）裡的「沒填價格」標籤（js 運算式字串） */
+const priceTagOf = (rows, name) => `[...document.querySelectorAll('${rows}')].find((r) => r.textContent.includes('${name}'))?.querySelector('[data-action=edit-price]')`;
 const click = async (selector) => { const ok = await js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.click(); return !!el; })()`); await sleep(350); return ok; };
 const table = (name) => js(`JSON.parse(localStorage.getItem('shopdesk.t.${name}.v1') || '[]')`);
 
@@ -210,6 +212,10 @@ await go('#products');
 await check('商品列表：篩選收在「篩選」裡，標題寫目前選了哪些', await js(`document.querySelector('#pf-filters summary')?.textContent.includes('在賣')`));
 await check('商品列表：品牌跟名稱同一行', await js(`[...document.querySelectorAll('.product-row b')].some((b) => b.textContent.trim() === 'Fairy 洗碗精')`));
 await check('商品列表：價格用大字', await js(`[...document.querySelectorAll('.product-price')].some((e) => e.textContent.includes('299'))`));
+await check('商品列表：沒填賣價的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTagOf('.product-row', '軟木杯墊')} && !${priceTagOf('.product-row', '洗碗精')}`));
+await js(`${priceTagOf('.product-row', '軟木杯墊')}.click()`); await sleep(350);
+await check('商品列表：點「沒填價格」開改價格、不會跟著進商品頁', (await js('location.hash')) === '#products' && await js(`!!document.querySelector('dialog[open] [name=price_auction]')`));
+await click('dialog[open] [data-action=close-modal]');
 await go('#product=1');
 await click('[data-action=edit-price]');
 await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '349'; f.querySelector('[name=note]').value = ' 進貨成本漲 '; f.requestSubmit(); })()`);
@@ -274,9 +280,8 @@ await go('#stats');
 await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`document.querySelector('.stat-tile b')?.textContent.trim().startsWith('6') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
 await check('統計：營業額只算有價格的（A1 買家實付 598）、熱賣商品連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-table a[href^="#product="]')`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
-const priceTagOf = (name) => `[...document.querySelectorAll('.stat-table tr')].find((r) => r.textContent.includes('${name}'))?.querySelector('[data-action=edit-price]')`;
-const priceTag = priceTagOf('軟木杯墊');
-await check('統計：賣最多的商品沒填價格的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTag} && !${priceTagOf('洗碗精')}`));
+const priceTag = priceTagOf('.stat-table tr', '軟木杯墊');
+await check('統計：賣最多的商品沒填價格的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTag} && !${priceTagOf('.stat-table tr', '洗碗精')}`));
 await js(`${priceTag}.click()`); await sleep(350);
 await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '80'; f.requestSubmit(); })()`); await sleep(400);
 await check('統計：點「沒填價格」直接開改價格，填好存了標籤就消失、還在統計頁', (await js('location.hash')) === '#stats' && !(await js(`!!${priceTag}`)));

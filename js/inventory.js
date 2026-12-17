@@ -50,6 +50,9 @@ export const SELL_FIELDS = Object.keys(PRICE_FIELDS).filter((f) => PRICE_FIELDS[
 /** 第一個有填的賣價（拍賣價、再來商城價）；都沒填回傳 0 */
 export const sellPrice = (p) => SELL_FIELDS.map((f) => priceNum(p?.[f])).find(Boolean) ?? 0;
 
+/** 該補賣價的商品：還在賣（狀態是清單第一個 selling，或沒寫），拍賣價、商城價都沒填。不賣了的沒填也沒關係 */
+export const needsPrice = (p, selling) => (!p.status || p.status === selling) && !sellPrice(p);
+
 /** 價格的輸入欄（改價格、編輯商品共用）；first：加在第一欄的（例如 section） */
 export const priceInputs = (first = {}) => Object.entries(PRICE_FIELDS).map(([name, f], i) =>
   ({ name, label: f.form, type: 'number', step: 'any', ...(f.hint ? { hint: f.hint } : {}), ...(i ? {} : first) }));

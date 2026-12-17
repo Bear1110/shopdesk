@@ -14,7 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
-import { scrollAfterRender } from './view.js';
+import { scrollAfterRender, priceMark } from './view.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }), allShops: () => ({ orders: [] }) }; // allShops：不管上面選哪個賣場（銷量要全部賣場加起來）
 export function setup(ctx) { app = ctx; }
@@ -127,7 +127,7 @@ function productRow({ p, s }, photo, defaults) {
     ${img ? thumb(img, '', 'product-thumb') : ''}
     <span class="product-main">
       <b>${p.brand ? `<span class="product-brand">${esc(p.brand)}</span> ` : ''}${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
-      <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
+      <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${priceMark(p)}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
     <span class="product-locs text-muted">${locationTotals(s.lots)}</span>
     <span class="product-qty ${s.qty ? '' : 'zero'}"><b>${fmt(s.qty, 0)}</b>${s.qty ? '' : '<small>沒庫存</small>'}</span>

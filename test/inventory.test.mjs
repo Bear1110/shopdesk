@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as stock from '../js/stock.js';
 import * as logs from '../js/logs.js';
-import { priceChanges, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue } from '../js/inventory.js';
+import { priceChanges, needsPrice, sellPrice, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue } from '../js/inventory.js';
 import { STOCK_LOG_TAB } from '../js/config.js';
 
 const T = '2026-12-15';
@@ -275,4 +275,13 @@ test('isLow／isIdle：快賣完、賣不動（統計頁和商品列表共用）
   assert.equal(isLow({}, { qty: 0, sold30: 10 }), false); // 沒庫存不算快賣完
   assert.equal(isLow({ monthly_out: 30 }, { qty: 10, sold30: 0 }), true); // 沒訂單用以前的推估
   assert.deepEqual([isIdle({ qty: 3, sold30: 0 }), isIdle({ qty: 3, sold30: 1 }), isIdle({ qty: 0, sold30: 0 })], [true, false, false]);
+});
+
+test('sellPrice／needsPrice：第一個有填的賣價；還在賣（或沒寫狀態）又沒賣價才要補，只填成本的也算沒填', () => {
+  assert.equal(sellPrice({ price_auction: 0, price_mall: '329' }), 329);
+  assert.equal(sellPrice({ cost: 50 }), 0);
+  assert.equal(needsPrice({ status: '在賣', cost: 50 }, '在賣'), true);
+  assert.equal(needsPrice({ cost: 50 }, '在賣'), true);
+  assert.equal(needsPrice({ status: '在賣', price_mall: 10 }, '在賣'), false);
+  assert.equal(needsPrice({ status: '不賣了' }, '在賣'), false);
 });

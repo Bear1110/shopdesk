@@ -8,6 +8,8 @@ import { $, esc, icon, local } from './ui.js';
 import { shopLabel } from './orders.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
+import { needsPrice } from './inventory.js';
+import { firstOf } from './lists.js';
 import { model } from './model.js';
 
 export const page = $('#page');
@@ -141,3 +143,10 @@ export function mapMark({ productId, key, link = true, flag = true }) {
   return link ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(key)}" title="到商品頁對應">未對應 ›</span>`
     : ' <span class="tag tag-warn" title="還沒對到商品：包好了不會扣庫存">未對應</span>';
 }
+
+/**
+ * 還在賣、卻沒填賣價的商品（inventory.needsPrice）：標「沒填價格 ›」，點了直接開「改價格」。統計的賣最多、商品列表共用；p 沒有（商品刪了）不標。
+ * 跟 mapMark 一樣前面帶一個空白，接在名稱後面直接用
+ */
+export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
+  ? ` <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>` : '');
