@@ -144,9 +144,11 @@ await check('揀貨單：對到的商品大字寫自己的商品名稱、小字�
 await click('.pick-go');
 await check('揀貨單：對到的商品點名稱旁的 › 跳到那個商品', (await js('location.hash')).startsWith('#product='));
 await go('#pick');
+await size(390, 600); // 手機：商品頁比畫面長，才看得出有沒有捲下去
 await js(`[...document.querySelectorAll('[data-action=goto-unmapped]')].find((e) => e.closest('.pick-row').textContent.includes('手作木湯匙')).click()`);
 await sleep(400);
-await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品', (await js('location.hash')) === '#products' && await js(`!!document.querySelector('[data-shopee].flash')?.textContent.includes('手作木湯匙')`));
+await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品（看得到它，不是停在最上面）', (await js('location.hash')) === '#products' && await js(`(() => { const r = document.querySelector('[data-shopee].flash'); if (!r?.textContent.includes('手作木湯匙')) return false; const b = r.getBoundingClientRect(); return scrollY > 0 && b.top >= 0 && b.bottom <= innerHeight; })()`), await js(`JSON.stringify({ y: scrollY, top: document.querySelector('[data-shopee].flash')?.getBoundingClientRect().top })`));
+await size(1280, 900);
 await go('#pick');
 await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));
 await check('揀貨單：最新一次沒撈到的訂單有提醒', await js(`document.querySelector('[data-action=show-gone]') != null`));

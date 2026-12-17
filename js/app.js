@@ -8,7 +8,7 @@ import { APP_NAME } from './config.js';
 import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
-import { page, state, current, setRender } from './view.js';
+import { page, state, current, setRender, runPendingScroll } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as productsPage from './products-page.js';
@@ -63,6 +63,7 @@ function navigate() {
   render();
   syncUi.drawBanner(); // 「指令更新了」在設定頁不放
   scrollTo({ top: scrolls.get(shownHash) ?? 0, behavior: 'instant' }); // 不要平滑捲動：捲的過程會被當成往下滑，分頁列又縮起來（js/tabbar.js）
+  runPendingScroll(); // 要捲到某個東西的（view.scrollAfterRender）：捲回記住的位置之後才捲，不會被蓋掉
 }
 
 function render() {
@@ -102,7 +103,7 @@ document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-o
 window.addEventListener('hashchange', navigate);
 window.appRefresh = () => { if (!modal.open) render(); }; // 同步讀到新清單、別台裝置的勾選後重畫
 
-setRender(render);
+setRender(() => { render(); runPendingScroll(); });
 productsPage.setup({ render, model: current, allShops: () => model() });
 applyName();
 applyIcons();

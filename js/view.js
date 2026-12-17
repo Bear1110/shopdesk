@@ -22,6 +22,14 @@ let renderFn = () => {};
 export const render = () => renderFn();
 export const setRender = (fn) => { renderFn = fn; };
 
+/**
+ * 畫完之後要捲到某個地方（例如揀貨單點「未對應」→ 商品頁的那一列）。不能在畫面函式裡直接捲：
+ * 換頁時 app.js 畫完會再捲回這頁記住的位置，會把它蓋掉。所以先登記，app.js 捲完位置之後才跑（runPendingScroll）
+ */
+let pendingScroll = null;
+export const scrollAfterRender = (fn) => { pendingScroll = fn; };
+export function runPendingScroll() { const fn = pendingScroll; pendingScroll = null; fn?.(); }
+
 /** 這次畫面的資料（js/model.js），照頁面上面選的賣場 */
 export const current = () => model({ shop: state.shop });
 

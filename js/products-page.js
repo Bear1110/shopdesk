@@ -14,6 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
+import { scrollAfterRender } from './view.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }), allShops: () => ({ orders: [] }) }; // allShops：不管上面選哪個賣場（銷量要全部賣場加起來）
 export function setup(ctx) { app = ctx; }
@@ -128,7 +129,6 @@ function productRow({ p, s }, photo, defaults) {
 const visible = (all) => filterRows(all, state.filters, state.q).sort(SORTS[state.sort].cmp);
 let searchTimer = null; // 搜尋框的延遲重畫：重畫整頁時取消，不然會把舊資料畫回去
 
-let focusKey = ''; // 揀貨單點「未對應」：商品頁畫好後捲到「還沒建立的商品」裡的那一個
 export function renderProducts(page) {
   clearTimeout(searchTimer);
   state.filters ??= { status: firstOf('status') };
@@ -167,11 +167,6 @@ export function renderProducts(page) {
         <button type="button" class="btn btn-outline btn-sm" data-action="product-from-shopee" data-key="${esc(p.key)}">${icon('plus')}建立</button>
       </div>`).join('')}</div>
     </section>` : ''}`;
-  if (focusKey) { // 從揀貨單點「未對應」過來：捲到那個蝦皮商品、閃一下
-    const row = [...page.querySelectorAll('[data-shopee]')].find((r) => r.dataset.shopee === focusKey);
-    focusKey = '';
-    if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); }
-  }
   const filters = $('#pf-filters');
   if (filters) filters.ontoggle = () => { state.filtersOpen = filters.open; };
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
@@ -536,7 +531,14 @@ function importModal() {
 
 export const ACTIONS = {
   'goto-missing': () => $('#pf-missing')?.scrollIntoView({ behavior: 'smooth' }),
-  'goto-unmapped': (el) => { focusKey = el.dataset.key; if (location.hash === '#products') app.render(); else location.hash = '#products'; },
+  'goto-unmapped': (el) => { // 揀貨單點「未對應」：到商品頁，捲到「還沒對應」裡的那個蝦皮商品、閃一下
+    const key = el.dataset.key;
+    scrollAfterRender(() => {
+      const row = [...document.querySelectorAll('#page [data-shopee]')].find((r) => r.dataset.shopee === key);
+      if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); }
+    });
+    if (location.hash === '#products') app.render(); else location.hash = '#products';
+  },
   pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },
   'pf-rows': () => { state.limit += PAGE_SIZE; app.render(); },
   'pf-more': (el) => { state.more[el.dataset.group] = !state.more[el.dataset.group]; app.render(); },
