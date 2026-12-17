@@ -110,7 +110,7 @@ const SHEET = [H,
 const SEED = {
   inbox: [{ id: 1, json: JSON.stringify({ values: SHEET, hash: 'seed', readAt: new Date().toISOString() }) }],
   catalog: [
-    { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬320ml', status: '在賣', price_auction: 299, shopee: 'opt:111\nopt:222' },
+    { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬320ml', status: '在賣', price_auction: 299, note: '放下層', shopee: 'opt:111\nopt:222' },
     { id: 2, brand: 'Woody', name: '軟木杯墊', spec: '', status: '在賣', shopee: 'sku:CORK-1' },
     { id: 3, brand: 'Woody', name: '手作木湯匙', spec: '大', status: '在賣', shopee: '' },
   ],
@@ -218,6 +218,7 @@ await check('商品詳細：近 30 天賣了幾件（Fairy：A1 2 件＋B1 1 件
 await check('改價格：存了以後「價格紀錄」有一筆 $299 → $349', await js(`document.querySelector('.price-history')?.textContent.replace(/\\s+/g, ' ').includes('$299 → $349')`), await js(`document.querySelector('.price-history')?.textContent`));
 await check('改價格：備註記在那一筆後面（前後空白拿掉）', await js(`document.querySelector('.price-history .price-note')?.textContent === '進貨成本漲'`), await js(`document.querySelector('.price-history')?.textContent`));
 await click('[data-action=edit-price]');
+await check('改價格：備註一開始是空的（不會帶出商品自己的備註「放下層」）', await js(`document.querySelector('dialog[open] [name=note]')?.value === ''`));
 await check('改價格：以前寫過的備註跳出來可以選', await js(`[...document.querySelectorAll('dialog[open] datalist option')].some((o) => o.value === '進貨成本漲')`));
 await click('dialog[open] [data-action=close-modal]');
 

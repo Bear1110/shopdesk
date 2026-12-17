@@ -6,7 +6,7 @@ import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
-import { PRICE_FIELDS, priceChanges, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
+import { PRICE_FIELDS, priceInputs, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, pickSub } from './orders.js';
 import { keyLabel } from './keys.js';
@@ -111,9 +111,11 @@ function locationTotals(lots) {
   return [...byPlace].map(([loc, n]) => `${esc(loc)} ${fmt(n, 0)}`).join(' · ');
 }
 
-/** 商品列表上的價格：常常要調、要一眼看到，所以用大字（拍賣價；有商城價的話寫在後面） */
-const priceLine = (p) => (p.price_auction || p.price_mall
-  ? `<span class="product-price">${p.price_auction ? money(p.price_auction) : ''}${p.price_mall ? `<small>商城 ${money(p.price_mall)}</small>` : ''}</span>` : '');
+/** 商品列表上的價格：常常要調、要一眼看到，所以用大字。賣價（PRICE_FIELDS 的 sell）一樣大、一樣顏色，前面小字寫哪一個 */
+const priceLine = (p) => {
+  const parts = Object.entries(PRICE_FIELDS).filter(([f, x]) => x.sell && p[f]);
+  return parts.length ? `<span class="product-price">${parts.map(([f, x]) => `<span><small>${x.short}</small>${money(p[f])}</span>`).join('')}</span>` : '';
+};
 
 /** defaults：清單第一個（狀態、狀況），跟它不一樣的才標出來 */
 function productRow({ p, s }, photo, defaults) {
@@ -166,7 +168,7 @@ export function renderProducts(page) {
     </section>
     ${missing.length ? `<section class="card" id="pf-missing">
       <div class="card-header"><h3>${icon('inbox')}蝦皮上有、還沒建立的商品<small class="card-meta">${missing.length} 個</small></h3></div>
-      <p class="form-hint card-hint">待出貨清單上這些商品還沒對到你的商品：揀貨單不知道它們放哪、包好了也不會扣庫存。「可能是」點一下就對上（猜錯可以復原），都不是就建立新商品。</p>
+      <p class="form-hint card-hint">待出貨和要確認的訂單裡這些商品還沒對到你的商品：揀貨單不知道它們放哪、包好了也不會扣庫存。「可能是」點一下就對上（猜錯可以復原），都不是就建立新商品。</p>
       <div class="product-list">${missing.map((p) => `<div class="product-row" data-shopee="${esc(p.key)}">
         <span class="product-main"><b>${esc(p.product)}</b><span class="text-muted">${esc(pickSub(p))}</span>${guessChips(p, guessOf)}</span>
         <span></span>
@@ -320,10 +322,10 @@ function lotRow(l, today, normal) {
 
 /** 商品詳細的價格：大字＋「改價格」＋最近改過的紀錄（db 的 prices 表，js/catalog.js 存商品時記） */
 function priceCard(p) {
-  const big = Object.entries(PRICE_FIELDS).map(([f, label]) =>
-    `<div><span>${label}</span><b>${p[f] ? money(p[f]) : '—'}</b></div>`).join('');
+  const big = Object.entries(PRICE_FIELDS).map(([f, x]) => // 賣價一樣大；成本是自己看的，小一點、灰一點
+    `<div class="${x.sell ? 'sell' : 'cost'}"><span>${x.label}</span><b>${p[f] ? money(p[f]) : '—'}</b></div>`).join('');
   const history = catalog.priceHistory(p.id);
-  const row = (h) => `<li><span class="text-muted">${esc(h.at)}</span> ${PRICE_FIELDS[h.field] ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.note ? ` <span class="price-note">${esc(h.note)}</span>` : ''}${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
+  const row = (h) => `<li><span class="text-muted">${esc(h.at)}</span> ${PRICE_FIELDS[h.field]?.label ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.note ? ` <span class="price-note">${esc(h.note)}</span>` : ''}${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
   return `<div class="price-box">
     <div class="price-big">${big}</div>
     <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}">${icon('pencil')}改價格</button>
@@ -337,17 +339,13 @@ function priceModal(id) {
   formModal({
     title: `改價格：${productLabel(p)}`,
     subtitle: '改了會記在「價格紀錄」，備註一起記（之後看得出為什麼改）。',
-    values: p,
+    values: Object.fromEntries(Object.keys(PRICE_FIELDS).map((f) => [f, p[f]])), // 只給價格：商品自己的備註不能帶進「為什麼改」
     fields: [
-      { name: 'price_auction', label: '拍賣價（不開發票）', type: 'number', step: 'any' },
-      { name: 'price_mall', label: '商城價（開發票）', type: 'number', step: 'any' },
-      { name: 'cost', label: '預設成本', type: 'number', step: 'any' },
+      ...priceInputs(),
       { name: 'note', label: '備註（為什麼改，可以不填）', suggest: catalog.priceNotes() },
     ],
     onSave({ note, ...prices }) {
-      note = String(note ?? '').trim();
-      if (note && !priceChanges(p, prices).length) toast('價格沒改，備註沒有記（備註跟著價格的改變記）', 'info');
-      catalog.saveProduct(id, prices, { note });
+      if (!catalog.savePrices(id, prices, note) && note) toast('價格沒改，備註沒有記（備註跟著價格的改變記）', 'info');
     },
     afterSave: app.render,
   });
@@ -368,9 +366,7 @@ function productModal(id = null, preset = {}) {
       { name: 'status', label: '狀態', type: 'select', options: opts(listOf('status')) },
       { name: 'tags', label: '標籤', placeholder: '例：洗碗、英國', hint: '好幾個用逗號分開，可以拿來篩選。', suggest: [...new Set(all.flatMap(tagsOf))] },
       { name: 'barcode', label: '條碼' },
-      { name: 'price_auction', label: '拍賣價（不開發票）', type: 'number', step: 'any', section: '價格' },
-      { name: 'price_mall', label: '商城價（開發票）', type: 'number', step: 'any' },
-      { name: 'cost', label: '預設成本', type: 'number', step: 'any', hint: '進貨時自動帶入；每一批可以有自己的進價。' },
+      ...priceInputs({ section: '價格' }),
       { name: 'option_ids', label: '蝦皮選項ID', section: '其他', placeholder: '例：206911746946', hint: '蝦皮賣家中心商品頁、或訂單上的選項ID，好幾個用逗號分開。對到之後揀貨單就知道它放哪。' },
       { name: 'note', label: '備註', type: 'textarea', rows: 2, hint: '第一行會顯示在揀貨單上。' },
     ],

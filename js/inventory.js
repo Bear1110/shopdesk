@@ -36,7 +36,18 @@ export const joinKeys = (keys) => [...new Set(keys)].join('\n');
 export const productLabel = (p) => [p.brand, p.name, p.spec].filter(Boolean).join(' ');
 
 /** 要記歷史的價格欄位（db 的 prices 表）→ 畫面上的名稱 */
-export const PRICE_FIELDS = { price_auction: '拍賣價', price_mall: '商城價', cost: '預設成本' };
+/**
+ * 價格欄位：label 紀錄、商品詳細用；short 商品列表用；form 編輯視窗的標題；hint 編輯視窗的說明。
+ * sell：賣價（拍賣、商城兩邊都在賣，一樣大、一樣顏色）；不是賣價的（成本）是自己看的，小一點、灰一點
+ */
+export const PRICE_FIELDS = {
+  price_auction: { label: '拍賣價', short: '拍賣', form: '拍賣價（不開發票）', sell: true },
+  price_mall: { label: '商城價', short: '商城', form: '商城價（開發票）', sell: true },
+  cost: { label: '預設成本', form: '預設成本', hint: '進貨時自動帶入；每一批可以有自己的進價。', sell: false },
+};
+/** 價格的輸入欄（改價格、編輯商品共用）；first：加在第一欄的（例如 section） */
+export const priceInputs = (first = {}) => Object.entries(PRICE_FIELDS).map(([name, f], i) =>
+  ({ name, label: f.form, type: 'number', step: 'any', ...(f.hint ? { hint: f.hint } : {}), ...(i ? {} : first) }));
 const priceNum = (v) => (Number(v) || null); // 空白、0、不是數字都當沒填（db 的 real 欄位存空白會變 0，畫面上 0 也是不顯示）
 /**
  * 存商品時哪些價格變了：[{ field, old, new }]（沒填是 null；存進 db 會變 0）。next 裡沒有的欄位不算（沒改到）。

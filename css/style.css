@@ -934,17 +934,18 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .pf-filters > summary b { color: var(--accent-hover); font-weight: 600; }
 .pf-filters[open] > summary { margin-bottom: 6px; }
 /* 價格：常常要調、要一眼看到 */
-.product-price { font-size: 1.05rem; font-weight: 700; color: var(--accent-hover); margin-top: 2px; }
-.product-price small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); margin-left: 8px; }
+.product-price { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 1.05rem; font-weight: 700; color: var(--accent-hover); margin-top: 2px; }
+.product-price small { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-right: 4px; }
 .price-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radius-sm); background: var(--accent-subtle); }
 .price-big { display: flex; gap: 24px; flex-wrap: wrap; }
 .price-big div { display: flex; flex-direction: column; }
 .price-big span { font-size: 0.8rem; color: var(--text-secondary); }
 .price-big b { font-size: 1.5rem; color: var(--text-heading); line-height: 1.2; }
-.price-big div:first-child b { color: var(--accent-hover); }
+.price-big .sell b { color: var(--accent-hover); }
+.price-big .cost { align-self: flex-end; }
+.price-big .cost b { font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); }
 .sales-box { background: var(--bg-input); flex-direction: column; align-items: stretch; margin-bottom: 4px; }
 .sales-box .price-big b { font-size: 1.25rem; }
-.sales-box .price-big div:first-child b { color: var(--text-heading); }
 .sales-box .form-hint { margin: 6px 0 0; }
 .price-history { margin: -4px 0 12px; font-size: 0.85rem; }
 .price-history summary { cursor: pointer; color: var(--text-secondary); }

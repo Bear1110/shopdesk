@@ -20,26 +20,40 @@ function checkShopee(id, keys) {
 }
 
 /** 存商品：id 是 null 就新增。v 裡的 shopee 是蝦皮鍵（joinKeys）。回傳存好的那一列 */
-export function saveProduct(id, v, { note = '' } = {}) {
+export function saveProduct(id, v) {
   checkShopee(id, shopeeOf(v));
   const old = id ? db.get('catalog', id) ?? {} : {};
   const row = id ? db.update('catalog', id, v) : db.insert('catalog', v);
-  logPrices(row.id, old, v, note);
+  logPrices(row.id, old, v);
   return row;
 }
 
-/** 價格有變就記一筆（db 的 prices 表），商品頁看得到歷史。note：為什麼改（一次改好幾個價格時共用） */
-function logPrices(productId, old, next, note) {
-  const at = localTime(db.nowSQL());
-  const who = auth.getEmail() ?? '';
-  for (const c of priceChanges(old, next)) db.insert('prices', { product_id: productId, ...c, at, who, note });
+/** 只改價格（「改價格」視窗）：note 為什麼改（一次改好幾個價格時共用）。回傳記了幾筆（0：價格沒改，備註也沒記） */
+export function savePrices(id, prices, note = '') {
+  const old = db.get('catalog', id);
+  db.update('catalog', id, prices);
+  return logPrices(id, old, prices, note);
 }
 
+/** 價格有變就記一筆（db 的 prices 表），商品頁看得到歷史。回傳記了幾筆 */
+function logPrices(productId, old, next, note = '') {
+  const at = localTime(db.nowSQL());
+  const who = auth.getEmail() ?? '';
+  const changes = priceChanges(old, next);
+  for (const c of changes) db.insert('prices', { product_id: productId, ...c, at, who, note });
+  return changes.length;
+}
+
+const newestFirst = (a, b) => b.at.localeCompare(a.at) || b.id - a.id;
+
 /** 以前寫過的價格備註，新的在前面（改價格時跳出來選） */
-export const priceNotes = () => [...new Set(db.all('prices').filter((x) => x.note).sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.note))].slice(0, 20);
+export function priceNotes() {
+  const rows = db.where('prices', (x) => x.note).sort(newestFirst);
+  return [...new Set(rows.map((x) => x.note))].slice(0, 20);
+}
 
 /** 這個商品的價格歷史，新的在前面 */
-export const priceHistory = (productId) => db.where('prices', (x) => x.product_id === productId).sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
+export const priceHistory = (productId) => db.where('prices', (x) => x.product_id === productId).sort(newestFirst);
 
 /** 對到蝦皮商品：keys 是那個蝦皮商品所有的身分（pickList 的 keys），全部記下來 */
 export function linkShopee(id, keys) {
