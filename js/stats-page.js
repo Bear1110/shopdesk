@@ -6,7 +6,7 @@ import * as db from './db.js';
 import { model } from './model.js';
 import { recentSold } from './stats.js';
 import { shiftDay } from './time.js';
-import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel } from './inventory.js';
+import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel, sellPrice } from './inventory.js';
 import { periodStats, firstDay, change } from './stats.js';
 import { esc, fmt, icon, guide, local } from './ui.js';
 import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab } from './view.js';
@@ -108,11 +108,23 @@ function shopTable(s, m) {
   </tbody></table></div>`;
 }
 
-/** 賣最多的商品（件數）：對到商品的連到商品頁 */
+/**
+ * 賣最多的商品的名稱格：對到商品的連到商品頁；還沒填賣價的標「沒填價格」，點了直接開「改價格」（賣得好卻不知道賣多少，最該補）。
+ * 還沒對到商品的標「蝦皮」（要先對應才有價格可以填）
+ */
+function nameCell(t) {
+  const p = t.productId && db.get('catalog', t.productId);
+  if (!p) return `${esc(t.name)} <span class="tag tag-plain" title="還沒對到商品">蝦皮</span>`;
+  const link = `<a href="#product=${p.id}">${esc(t.name)}</a>`;
+  if (sellPrice(p)) return link;
+  return `${link} <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>`;
+}
+
+/** 賣最多的商品（件數） */
 function topTable(s) {
   if (!s.top.length) return '<p class="form-hint">沒有。</p>';
   return `<div class="table-wrap"><table class="stat-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">訂單</th></tr></thead><tbody>
-    ${s.top.map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${t.productId ? `<a href="#product=${t.productId}">${esc(t.name)}</a>` : `${esc(t.name)} <span class="tag tag-plain" title="還沒對到商品">蝦皮</span>`}</td><td class="num"><b>${fmt(t.units, 0)}</b></td><td class="num">${fmt(t.orders, 0)}</td></tr>`).join('')}
+    ${s.top.map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t)}</td><td class="num"><b>${fmt(t.units, 0)}</b></td><td class="num">${fmt(t.orders, 0)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 

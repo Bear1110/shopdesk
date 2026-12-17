@@ -6,7 +6,7 @@ import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
-import { PRICE_FIELDS, priceInputs, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
+import { PRICE_FIELDS, SELL_FIELDS, priceInputs, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, pickSub } from './orders.js';
 import { keyLabel } from './keys.js';
@@ -113,8 +113,8 @@ function locationTotals(lots) {
 
 /** 商品列表上的價格：常常要調、要一眼看到，所以用大字。賣價（PRICE_FIELDS 的 sell）一樣大、一樣顏色，前面小字寫哪一個 */
 const priceLine = (p) => {
-  const parts = Object.entries(PRICE_FIELDS).filter(([f, x]) => x.sell && p[f]);
-  return parts.length ? `<span class="product-price">${parts.map(([f, x]) => `<span><small>${x.short}</small>${money(p[f])}</span>`).join('')}</span>` : '';
+  const parts = SELL_FIELDS.filter((f) => p[f]);
+  return parts.length ? `<span class="product-price">${parts.map((f) => `<span><small>${PRICE_FIELDS[f].short}</small>${money(p[f])}</span>`).join('')}</span>` : '';
 };
 
 /** defaults：清單第一個（狀態、狀況），跟它不一樣的才標出來 */

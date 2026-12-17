@@ -45,6 +45,11 @@ export const PRICE_FIELDS = {
   price_mall: { label: '商城價', short: '商城', form: '商城價（開發票）', sell: true },
   cost: { label: '預設成本', form: '預設成本', hint: '進貨時自動帶入；每一批可以有自己的進價。', sell: false },
 };
+/** 賣價的欄位（拍賣價、商城價），照這個順序 */
+export const SELL_FIELDS = Object.keys(PRICE_FIELDS).filter((f) => PRICE_FIELDS[f].sell);
+/** 第一個有填的賣價（拍賣價、再來商城價）；都沒填回傳 0 */
+export const sellPrice = (p) => SELL_FIELDS.map((f) => priceNum(p?.[f])).find(Boolean) ?? 0;
+
 /** 價格的輸入欄（改價格、編輯商品共用）；first：加在第一欄的（例如 section） */
 export const priceInputs = (first = {}) => Object.entries(PRICE_FIELDS).map(([name, f], i) =>
   ({ name, label: f.form, type: 'number', step: 'any', ...(f.hint ? { hint: f.hint } : {}), ...(i ? {} : first) }));
@@ -215,7 +220,7 @@ export function filterGroups(rows, filters, query = '') {
 export function stockValue(p, s) {
   let value = 0;
   let estimated = 0;
-  const price = p.price_auction || p.price_mall || 0;
+  const price = sellPrice(p);
   for (const l of s.lots) {
     const cost = l.cost || p.cost;
     if (cost) value += cost * l.qty;

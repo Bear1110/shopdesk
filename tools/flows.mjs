@@ -274,6 +274,12 @@ await go('#stats');
 await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`document.querySelector('.stat-tile b')?.textContent.trim().startsWith('6') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
 await check('統計：營業額只算有價格的（A1 買家實付 598）、熱賣商品連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-table a[href^="#product="]')`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
+const priceTagOf = (name) => `[...document.querySelectorAll('.stat-table tr')].find((r) => r.textContent.includes('${name}'))?.querySelector('[data-action=edit-price]')`;
+const priceTag = priceTagOf('軟木杯墊');
+await check('統計：賣最多的商品沒填價格的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTag} && !${priceTagOf('洗碗精')}`));
+await js(`${priceTag}.click()`); await sleep(350);
+await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '80'; f.requestSubmit(); })()`); await sleep(400);
+await check('統計：點「沒填價格」直接開改價格，填好存了標籤就消失、還在統計頁', (await js('location.hash')) === '#stats' && !(await js(`!!${priceTag}`)));
 
 // 設定：撈取時間
 await go('#settings');
