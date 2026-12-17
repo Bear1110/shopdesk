@@ -1,6 +1,7 @@
 // 各頁共用的：畫面狀態（state）、這次畫面的資料（current，js/model.js）、重畫（render，app.js 設定）、
 // 清單來源的說明（撈取時間、排定的那次還沒進來、沒有清單）、賣場小分頁、「要確認」的提醒。
 
+import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
@@ -129,3 +130,14 @@ export function goneNote(m) {
   return n ? `<p class="form-hint card-hint">${GONE_TAG} ${n} 筆訂單這次在蝦皮的待出貨裡沒看到了，要確認寄出了還是取消了。<a href="#orders" data-action="show-gone">去確認 ›</a></p>` : '';
 }
 
+/**
+ * 蝦皮商品旁的對應標示（揀貨單、訂單共用）：對到商品的「›」看那個商品；還沒對到的「未對應」，點了到商品頁「還沒對應」裡的那一個（key：蝦皮商品鍵）。
+ * productId：對到的商品（沒有就算還沒對到）。link false：只標不連（本身是打勾按鈕的包貨品項）。
+ * flag false：不標「未對應」（已經沒事要做的訂單：包好了、寄出了、取消了，事後對應也不會補扣庫存）；一個商品都還沒建的也不標（全部都是，標了只是吵）
+ */
+export function mapMark({ productId, key, link = true, flag = true }) {
+  if (productId) return link ? ` <span class="pick-go" data-action="goto-product" data-id="${productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : '';
+  if (!flag || !db.count('catalog')) return '';
+  return link ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(key)}" title="到商品頁對應">未對應 ›</span>`
+    : ' <span class="tag tag-warn" title="還沒對到商品：包好了不會扣庫存">未對應</span>';
+}

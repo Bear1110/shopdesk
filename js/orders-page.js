@@ -6,10 +6,10 @@ import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
 import { pickList, shopeeSub, quickFilters, applyFilter } from './orders.js';
-import { packMark, voidMark, sentMark, pickKeyOf } from './keys.js';
+import { packMark, voidMark, sentMark, pickKeyOf, itemKey } from './keys.js';
 import { productLabel } from './inventory.js';
 import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
-import { page, state, render, current, fetchLine, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG } from './view.js';
+import { page, state, render, current, fetchLine, sourceProblem, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, mapMark } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -66,8 +66,11 @@ const orderActions = (o) => [
     <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}寄出了</button>` : '',
 ].join('');
 const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancelled';
-/** 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣） */
-const itemLabel = (i) => `<span class="item-label">${esc(i.name || i.product)}${i.name
+/**
+ * 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣）。
+ * 名稱旁的「›」「未對應」（view.mapMark）。包好了、寄出了、取消了的不標「未對應」（finished：已經沒事要做）。link false 只標不連（包貨視窗的品項本身是打勾按鈕）
+ */
+const itemLabel = (i, o, link = true) => `<span class="item-label">${esc(i.name || i.product)}${mapMark({ productId: i.productId, key: itemKey(i), link, flag: !finished(o) })}${i.name
   ? `<span class="text-muted item-shopee">${esc(shopeeSub({ ...i, sku: i.option_sku || i.sku }))}</span>`
   : i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
 /**
@@ -109,7 +112,7 @@ function orderTable(orders, showShop) {
     <tbody>${orders.map((o) => `<tr class="${finished(o) ? 'row-skip done' : ''} ${o.urgency}">
       <td class="o-no">${copyBtn(o.order_no, '訂單編號')}${shopLine(o, showShop)}${orderTags(o)}<div class="text-muted">${esc(o.buyer)}</div></td>
       <td>${esc(o.ship_by)}</td>
-      <td class="o-items">${countLine(o)}${o.items.map((i) => `<div class="${i.picked ? 'picked' : ''}">${itemLabel(i)} <b>×${i.qty}</b></div>`).join('')}${orderNotes(o)}</td>
+      <td class="o-items">${countLine(o)}${o.items.map((i) => `<div class="${i.picked ? 'picked' : ''}">${itemLabel(i, o)} <b>×${i.qty}</b></div>`).join('')}${orderNotes(o)}</td>
       ${carrier ? `<td class="o-carrier">${esc(o.carrier)}<br>${trackingBtn(o)}</td>` : ''}
       <td class="o-act">${orderActions(o)}</td>
     </tr>`).join('')}</tbody></table>`;
@@ -123,7 +126,7 @@ function orderCard(o, showShop) {
     ${metaLine(o)}
     ${o.tracking ? `<p class="text-muted">物流單號 ${trackingBtn(o)}</p>` : ''}
     ${countLine(o)}
-    <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b>×${i.qty}</b></li>`).join('')}</ul>
+    <ul class="order-items">${o.items.map((i) => `<li class="${i.picked ? 'picked' : ''}">${i.image ? thumb(i.image) : ''}${itemLabel(i, o)}<b>×${i.qty}</b></li>`).join('')}</ul>
     ${orderNotes(o)}
     <div class="order-actions">${orderActions(o)}</div>
   </article>`;
@@ -218,7 +221,7 @@ function drawPack(fresh = true) {
   if (o.order_no !== pack.orderNo) { pack.orderNo = o.order_no; pack.checked = new Set(); }
   const left = o.items.length - pack.checked.size;
   const item = (i, n) => `<button type="button" class="pack-item ${pack.checked.has(n) ? 'done' : ''}" data-action="pack-tick" data-i="${n}" aria-pressed="${pack.checked.has(n)}">
-      <span class="pick-check">${icon('tick')}</span>${i.image ? thumb(i.image) : ''}${itemLabel(i)}<b class="pack-qty">×${i.qty}</b></button>`;
+      <span class="pick-check">${icon('tick')}</span>${i.image ? thumb(i.image) : ''}${itemLabel(i, o, false)}<b class="pack-qty">×${i.qty}</b></button>`;
   openModal(`<div class="modal pack-modal">
     ${modalHeader(`包貨 · 還有 ${queue.length} 筆`)}
     <div class="pack-head">${copyBtn(o.order_no, '訂單編號')}</div>

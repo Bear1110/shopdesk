@@ -8,7 +8,7 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG } from './view.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, mapMark } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -27,7 +27,7 @@ function emptyPick(m) {
 }
 
 
-const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames, flagUnmapped: db.count('catalog') > 0 });
+const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames });
 
 let doneOpen = false; // 「已揀好」那段有沒有展開：打勾會重畫，展開了就一直開著
 
@@ -40,7 +40,7 @@ function pickSections(picks, active, opts, { split = true } = {}) {
   const todo = split ? picks.filter((p) => !p.picked) : picks;
   const picked = split ? picks.filter((p) => p.picked) : [];
   // 沒在用商品（一個都沒建）：都不知道放哪，不分段、不寫地點（不然整張單頂著一個「還沒對應」）
-  const grouped = opts.flagUnmapped;
+  const grouped = db.count('catalog') > 0;
   const sections = !grouped ? todo.map((p) => pickRow(p, active, o)).join('') : pickGroups(todo).map((g) => `<div class="pick-group">
     <h4>${esc(g.label)}<small>${g.items.length} 種 · ${g.units} 件</small></h4>
     ${g.items.map((p) => pickRow(p, active, o)).join('')}</div>`).join('');
@@ -143,9 +143,8 @@ function endBatch() {
  * active：可以打勾；false 是預覽（還沒開始揀貨、或下一批），只能看。
  * showLoc：列上寫地點（「已揀好」那段；還沒揀的地點寫在分段標題）；noThumb：這張單都沒照片，不留照片欄
  * showShop：有好幾個賣場時標出各賣場各幾件（例：共 8 件＝甲店 6＋乙店 2）
- * flagUnmapped：有建商品的話，還沒對到商品的標「未對應」（揀貨單不知道它放哪、包好了也不會扣庫存）
  */
-function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmapped = false, showLoc = false, noThumb = false } = {}) {
+function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false } = {}) {
   const sub = [shopeeSub(p), p.productNote].filter(Boolean).join(' · '); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
   const img = noThumb ? '' : p.productId ? `<span class="pick-thumb" data-action="goto-product" data-id="${p.productId}" title="看這個商品">${thumb(p.image)}</span>` : thumb(p.image);
@@ -153,7 +152,7 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], flagUnmap
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}
     ${img}
-    <span class="pick-main"><b>${esc(p.name || p.product)}${p.productId ? ` <span class="pick-go" data-action="goto-product" data-id="${p.productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : ''}${shortTag(p)}${flagUnmapped && !p.mapped ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(p.key)}" title="到商品頁對應">未對應 ›</span>` : ''}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
+    <span class="pick-main"><b>${esc(p.name || p.product)}${mapMark({ productId: p.productId, key: p.key })}${shortTag(p)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`

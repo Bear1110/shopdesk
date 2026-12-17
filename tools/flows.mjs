@@ -82,6 +82,8 @@ const shot = async (name) => {
   writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.result.data, 'base64'));
 };
 const go = async (hash) => { await js(`location.hash = ${JSON.stringify(hash)}`); await sleep(350); };
+/** 商品頁閃的那一列是 name，而且捲到畫面裡（不是停在最上面） */
+const flashedInView = (name) => js(`(() => { const r = document.querySelector('[data-shopee].flash'); if (!r?.textContent.includes(${JSON.stringify(name)})) return false; const b = r.getBoundingClientRect(); return scrollY > 0 && b.top >= 0 && b.bottom <= innerHeight; })()`);
 const click = async (selector) => { const ok = await js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el?.click(); return !!el; })()`); await sleep(350); return ok; };
 const table = (name) => js(`JSON.parse(localStorage.getItem('shopdesk.t.${name}.v1') || '[]')`);
 
@@ -147,7 +149,18 @@ await go('#pick');
 await size(390, 600); // 手機：商品頁比畫面長，才看得出有沒有捲下去
 await js(`[...document.querySelectorAll('[data-action=goto-unmapped]')].find((e) => e.closest('.pick-row').textContent.includes('手作木湯匙')).click()`);
 await sleep(400);
-await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品（看得到它，不是停在最上面）', (await js('location.hash')) === '#products' && await js(`(() => { const r = document.querySelector('[data-shopee].flash'); if (!r?.textContent.includes('手作木湯匙')) return false; const b = r.getBoundingClientRect(); return scrollY > 0 && b.top >= 0 && b.bottom <= innerHeight; })()`), await js(`JSON.stringify({ y: scrollY, top: document.querySelector('[data-shopee].flash')?.getBoundingClientRect().top })`));
+await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品（看得到它，不是停在最上面）', (await js('location.hash')) === '#products' && await flashedInView('手作木湯匙'), await js(`JSON.stringify({ y: scrollY, top: document.querySelector('[data-shopee].flash')?.getBoundingClientRect().top })`));
+// 訂單頁也有：對到的「›」看商品、還沒對到的「未對應 ›」跳到商品頁那一個；包貨視窗只標不連（品項本身是打勾按鈕）
+await go('#orders'); await js('scrollTo(0, 0)');
+await check('訂單：對到的商品名稱旁有 › 看那個商品', await js(`[...document.querySelectorAll('#page .item-label')].some((e) => e.textContent.includes('洗碗精') && e.querySelector('[data-action=goto-product]'))`));
+await js(`[...document.querySelectorAll('#page [data-action=goto-unmapped]')].find((e) => e.closest('.item-label').textContent.includes('手作木湯匙')).click()`);
+await sleep(400);
+await check('訂單點「未對應」：跳到商品頁、捲到那個蝦皮商品', (await js('location.hash')) === '#products' && await flashedInView('手作木湯匙'));
+await go('#orders');
+await click('[data-action=pack-start]');
+for (let n = 0; n < 6 && !(await js(`document.querySelector('.pack-modal')?.textContent.includes('手作木湯匙')`)); n++) { await click('[data-action=pack-skip]'); }
+await check('包貨視窗：還沒對到的標「未對應」、不連走（不會中途離開包貨）', await js(`(() => { const t = [...document.querySelectorAll('.pack-item .tag-warn')].find((e) => e.textContent.includes('未對應')); return !!t && !t.dataset.action; })()`));
+await click('dialog[open] [data-action=close-modal]');
 await size(1280, 900);
 await go('#pick');
 await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));

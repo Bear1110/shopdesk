@@ -59,8 +59,14 @@ function editList(name) {
 
 // ---------------------------------------------------------------- 資料
 
-/** 待出貨清單上、還沒對到任何商品的蝦皮商品 */
-function unmapped(products = db.all('catalog'), lines = app.model().lines) {
+/** 要對應的蝦皮商品從哪來：清單上的＋「要確認」的訂單（按「寄出了」也會扣庫存，對到商品才扣得到） */
+function linesToMap() {
+  const m = app.model();
+  return [...m.lines, ...m.orders.filter((o) => o.state === 'gone').flatMap((o) => o.items)];
+}
+
+/** 清單上和要確認的訂單裡、還沒對到任何商品的蝦皮商品 */
+function unmapped(products = db.all('catalog'), lines = linesToMap()) {
   const linked = new Set(products.flatMap(shopeeOf));
   return pickList(lines).filter((p) => !p.keys.some((k) => linked.has(k)));
 }
@@ -138,7 +144,7 @@ export function renderProducts(page) {
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
   const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
   const groups = filterGroups(all, state.filters, state.q);
-  const lines = app.model().lines;
+  const lines = linesToMap();
   const missing = unmapped(products, lines);
   const guessOf = missing.length ? guesser(products, lines) : null; // 索引每次畫面建一次，每個蝦皮商品共用
   const look = { first: photos.firsts(), defaults: { status: firstOf('status'), condition: firstOf('condition') } }; // 列表每列要的，搜尋時重用
@@ -152,7 +158,7 @@ export function renderProducts(page) {
           <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}新增商品</button>
         </div>
       </div>
-      ${missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">還沒對應</span> 待出貨清單上有 ${missing.length} 個蝦皮商品還沒對到商品：揀貨單不知道放哪、包好也不會扣庫存。<a href="#pf-missing" data-action="goto-missing">去對應 ›</a></p>` : ''}
+      ${missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">還沒對應</span> 待出貨和要確認的訂單裡有 ${missing.length} 個蝦皮商品還沒對到商品：揀貨單不知道放哪、包好也不會扣庫存。<a href="#pf-missing" data-action="goto-missing">去對應 ›</a></p>` : ''}
       ${guide('怎麼用', '庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。')}
       ${products.length ? filterChips(groups) : ''}
       <input class="search-input" id="pf-search" type="search" placeholder="搜尋品牌、名稱、規格、條碼、地點…" value="${esc(state.q)}">
