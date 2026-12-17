@@ -212,10 +212,14 @@ await check('商品列表：品牌跟名稱同一行', await js(`[...document.qu
 await check('商品列表：價格用大字', await js(`[...document.querySelectorAll('.product-price')].some((e) => e.textContent.includes('299'))`));
 await go('#product=1');
 await click('[data-action=edit-price]');
-await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '349'; f.requestSubmit(); })()`);
+await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '349'; f.querySelector('[name=note]').value = ' 進貨成本漲 '; f.requestSubmit(); })()`);
 await sleep(400);
 await check('商品詳細：近 30 天賣了幾件（Fairy：A1 2 件＋B1 1 件）', await js(`document.querySelector('.sales-box')?.textContent.replace(/\\s+/g, ' ').includes('近 30 天賣了3 件')`), await js(`document.querySelector('.sales-box')?.textContent`));
 await check('改價格：存了以後「價格紀錄」有一筆 $299 → $349', await js(`document.querySelector('.price-history')?.textContent.replace(/\\s+/g, ' ').includes('$299 → $349')`), await js(`document.querySelector('.price-history')?.textContent`));
+await check('改價格：備註記在那一筆後面（前後空白拿掉）', await js(`document.querySelector('.price-history .price-note')?.textContent === '進貨成本漲'`), await js(`document.querySelector('.price-history')?.textContent`));
+await click('[data-action=edit-price]');
+await check('改價格：以前寫過的備註跳出來可以選', await js(`[...document.querySelectorAll('dialog[open] datalist option')].some((o) => o.value === '進貨成本漲')`));
+await click('dialog[open] [data-action=close-modal]');
 
 // 包好了扣庫存、復原
 await go('#orders');

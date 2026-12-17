@@ -20,20 +20,23 @@ function checkShopee(id, keys) {
 }
 
 /** 存商品：id 是 null 就新增。v 裡的 shopee 是蝦皮鍵（joinKeys）。回傳存好的那一列 */
-export function saveProduct(id, v) {
+export function saveProduct(id, v, { note = '' } = {}) {
   checkShopee(id, shopeeOf(v));
   const old = id ? db.get('catalog', id) ?? {} : {};
   const row = id ? db.update('catalog', id, v) : db.insert('catalog', v);
-  logPrices(row.id, old, v);
+  logPrices(row.id, old, v, note);
   return row;
 }
 
-/** 價格有變就記一筆（db 的 prices 表），商品頁看得到歷史 */
-function logPrices(productId, old, next) {
+/** 價格有變就記一筆（db 的 prices 表），商品頁看得到歷史。note：為什麼改（一次改好幾個價格時共用） */
+function logPrices(productId, old, next, note) {
   const at = localTime(db.nowSQL());
   const who = auth.getEmail() ?? '';
-  for (const c of priceChanges(old, next)) db.insert('prices', { product_id: productId, ...c, at, who });
+  for (const c of priceChanges(old, next)) db.insert('prices', { product_id: productId, ...c, at, who, note });
 }
+
+/** 以前寫過的價格備註，新的在前面（改價格時跳出來選） */
+export const priceNotes = () => [...new Set(db.all('prices').filter((x) => x.note).sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.note))].slice(0, 20);
 
 /** 這個商品的價格歷史，新的在前面 */
 export const priceHistory = (productId) => db.where('prices', (x) => x.product_id === productId).sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);

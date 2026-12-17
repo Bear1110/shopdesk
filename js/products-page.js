@@ -6,7 +6,7 @@ import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
-import { PRICE_FIELDS, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
+import { PRICE_FIELDS, priceChanges, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, pickSub } from './orders.js';
 import { keyLabel } from './keys.js';
@@ -323,7 +323,7 @@ function priceCard(p) {
   const big = Object.entries(PRICE_FIELDS).map(([f, label]) =>
     `<div><span>${label}</span><b>${p[f] ? money(p[f]) : '—'}</b></div>`).join('');
   const history = catalog.priceHistory(p.id);
-  const row = (h) => `<li><span class="text-muted">${esc(h.at)}</span> ${PRICE_FIELDS[h.field] ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
+  const row = (h) => `<li><span class="text-muted">${esc(h.at)}</span> ${PRICE_FIELDS[h.field] ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.note ? ` <span class="price-note">${esc(h.note)}</span>` : ''}${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
   return `<div class="price-box">
     <div class="price-big">${big}</div>
     <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}">${icon('pencil')}改價格</button>
@@ -336,14 +336,19 @@ function priceModal(id) {
   const p = db.get('catalog', id);
   formModal({
     title: `改價格：${productLabel(p)}`,
-    subtitle: '改了會記在「價格紀錄」。',
+    subtitle: '改了會記在「價格紀錄」，備註一起記（之後看得出為什麼改）。',
     values: p,
     fields: [
       { name: 'price_auction', label: '拍賣價（不開發票）', type: 'number', step: 'any' },
       { name: 'price_mall', label: '商城價（開發票）', type: 'number', step: 'any' },
       { name: 'cost', label: '預設成本', type: 'number', step: 'any' },
+      { name: 'note', label: '備註（為什麼改，可以不填）', suggest: catalog.priceNotes() },
     ],
-    onSave(v) { catalog.saveProduct(id, v); },
+    onSave({ note, ...prices }) {
+      note = String(note ?? '').trim();
+      if (note && !priceChanges(p, prices).length) toast('價格沒改，備註沒有記（備註跟著價格的改變記）', 'info');
+      catalog.saveProduct(id, prices, { note });
+    },
     afterSave: app.render,
   });
 }
