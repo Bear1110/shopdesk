@@ -403,6 +403,10 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
     if (prefix === '手機' && hash === '#orders') await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));
+    if (prefix === '手機' && hash === '#orders') {
+      await check('手機訂單頁：「開始包」是整條大按鈕、寫還沒包幾筆，標題列沒有小的', await js(`(() => { const b = [...document.querySelectorAll('#page [data-action=pack-start]')]; return b.length === 1 && b[0].classList.contains('batch-cta') && /還沒包 \\d+ 筆/.test(b[0].textContent); })()`));
+      await check('手機訂單頁：訂單編號和賣場短名同一行', await js(`(() => { const t = document.querySelector('.order-card .order-top'); return !!t?.querySelector('.order-no') && !!t.querySelector('.shop-tag') && !t.textContent.includes('Royal'); })()`));
+    }
     if (prefix === '手機' && hash === '#pick') {
       await check('手機揀貨：三格都是「還要做的」（還沒揀／還要拿／還沒揀完）', await js(`(() => { const t = [...document.querySelectorAll('.pick-stats .stat-tile')].map((e) => e.textContent); return t.length === 3 && t[0].includes('還沒揀') && t[1].includes('還要拿') && t[2].includes('還沒揀完'); })()`));
       await check('手機揀貨：賣場分頁用短名稱（「乙店」不是「乙店 Royal Windsor」）、自己一整行；按鈕有寫字', await js(`(() => { const tabs = [...document.querySelectorAll('#page .seg-select .chart-type-btn')].map((b) => b.textContent); const btn = document.querySelector('#page .header-actions .btn-text'); return tabs.includes('乙店') && btn && getComputedStyle(btn).display !== 'none'; })()`));

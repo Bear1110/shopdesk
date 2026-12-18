@@ -871,6 +871,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-table td:first-child { border-left: 3px solid var(--urgency, transparent); }
 .order-head:empty { display: none; }
 .order-table .order-head, .order-table .order-shop { margin: 2px 0; }
+/* 訂單卡、包貨視窗最上面（orderTop）：訂單編號＋賣場短名同一行 */
+.order-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .order-table .o-items { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
 .order-table .order-alert { font-size: 0.8rem; }
 @media (max-width: 599px) {
