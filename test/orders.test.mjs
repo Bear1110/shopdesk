@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { shopLabel, shopShort, pickList, orderList, summary, urgency } from '../js/orders.js';
 import { normImage, mapHeaders, parseSheet, parseDelimited, normQty, HEADER_ROW } from '../js/sheet.js';
 import { parseMark, itemKey, lineKey, pickMark, packMark } from '../js/keys.js';
-import { localTime, normDate } from '../js/time.js';
+import { localTime, normDate, shortAt } from '../js/time.js';
 
 const H = HEADER_ROW; // 撈取時間 訂單編號 下單時間 最晚出貨日 買家帳號 物流方式 物流單號 商品名稱 規格 數量 …
 const row = (o) => H.map((h) => o[h] ?? '');
@@ -296,6 +296,10 @@ test('shopShort：第一個詞有中文只留它，英文名留整段', () => {
   assert.equal(shopShort('英倫風情小舖 Royal Windsor｜英國進口生活選品'), '英倫風情小舖');
   assert.equal(shopShort('Rich Joyful Select｜美妝 × 嬰兒 × 生活選物'), 'Rich Joyful Select');
   assert.equal(shopShort('乙店 Royal Windsor'), '乙店');
+  // 兩個賣場縮完一樣：不縮，不然分不出來
+  const twins = ['英倫風情小舖 Royal Windsor｜A', '英倫風情小舖 Outlet｜B', '乙店 X'];
+  assert.equal(shopShort(twins[0], twins), '英倫風情小舖 Royal Windsor');
+  assert.equal(shopShort(twins[2], twins), '乙店');
   assert.equal(shopShort(''), '沒寫賣場');
 });
 
@@ -349,4 +353,11 @@ test('salesByProduct：最近 30 天賣了幾件（取消的不算；日期用�
   const sales = salesByProduct(orders, { today: '2026-12-15' });
   assert.deepEqual(sales.get(1), { recent: 2, recentOrders: 1, total: 3, totalOrders: 2, since: '2026-10-01' });
   assert.deepEqual(sales.get(2), { recent: 5, recentOrders: 1, total: 5, totalOrders: 1, since: '2026-12-10' }); // 同一筆訂單的日期
+});
+
+test('shortAt：年份拿掉、月日用斜線，時間照留', () => {
+  assert.equal(shortAt('2026-12-18 22:15'), '12/18 22:15');
+  assert.equal(shortAt('2026-12-18'), '12/18');
+  assert.equal(shortAt(''), '');
+  assert.equal(shortAt(undefined), '');
 });
