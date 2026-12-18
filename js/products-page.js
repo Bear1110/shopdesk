@@ -174,7 +174,7 @@ export function renderProducts(page) {
           <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}新增商品</button>
         </div>
       </div>
-      <div class="stat-tiles pf-stats" id="pf-stats">${statTiles(rows)}</div>
+      <div class="stat-tiles cols-3" id="pf-stats">${statTiles(rows)}</div>
       ${alerts}
       ${products.length ? filtersHTML(groups) : ''}
       <div class="pf-list-head"><span class="text-muted">共 <b id="pf-count">${fmt(rows.length, 0)}</b> 項</span>

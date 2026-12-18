@@ -217,7 +217,7 @@ await check('商品列表：狀態、提醒直接看得到，品牌等收在「�
 await click('[data-action=pf-adv]');
 await check('商品列表：按「篩選」打開品牌、地點', await js(`!document.querySelector('#pf-more').hidden && !!document.querySelector('#pf-more [data-group=brand]')`));
 await click('[data-action=pf-adv]');
-await check('商品列表：上面三個數字（種類、件數、價值）', await js(`document.querySelectorAll('.pf-stats .stat-tile').length === 3`));
+await check('商品列表：上面三個數字（種類、件數、價值）', await js(`document.querySelectorAll('#pf-stats .stat-tile').length === 3`));
 await check('商品列表：品牌跟名稱同一行', await js(`[...document.querySelectorAll('.product-row b')].some((b) => b.textContent.trim() === 'Fairy 洗碗精')`));
 await check('商品列表：價格用大字', await js(`[...document.querySelectorAll('.product-price')].some((e) => e.textContent.includes('299'))`));
 await check('商品列表：沒填賣價的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTagOf('.product-row', '軟木杯墊')} && !${priceTagOf('.product-row', '洗碗精')}`));

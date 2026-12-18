@@ -772,8 +772,6 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-done { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .pick-done > summary { cursor: pointer; padding: 8px 2px; color: var(--green); font-weight: 600; }
 .pick-done[open] > summary { margin-bottom: 6px; }
-.pick-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; color: var(--text-secondary); font-size: 0.9rem; }
-.pick-summary b { font-size: 1.15rem; color: var(--text-heading); font-variant-numeric: tabular-nums; }
 .pick-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border-light); display: grid; place-items: center; color: transparent; }
 .pick-check .i, .pick-check svg { width: 14px; height: 14px; margin: 0; }
 .pick-loc { font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -834,8 +832,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .prompt-text { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px; color: var(--text-primary); max-height: 320px; overflow: auto; }
 
 /* 揀貨單上面：「今天要出」膠囊和摘要擠同一行（手機上第一個商品才不會掉到螢幕下半） */
-.pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
-.pick-bar .filter-chips, .pick-bar .pick-summary { margin: 0; }
+.pick-stats { margin-bottom: 8px; }
+.pick-due { margin: 10px 0 0; }
 /* 對到的商品：蝦皮的長名稱只是參考，一行就好（列短一點，手機一個畫面看得到更多種；完整的在 title） */
 .pick-shopee { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 599px) {
@@ -956,8 +954,6 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .product-qty small { font-size: 0.75rem; color: var(--text-muted); }
 /* 商品頁版面：不用撐滿寬螢幕（數量離名稱太遠） */
 .products-page { max-width: 1080px; margin: 0 auto; }
-.stat-tiles.pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 599px) { .pf-stats b { font-size: 1.15rem; } }
 .pf-adv { flex: none; }
 .pf-adv.on { border-color: var(--accent); color: var(--accent-hover); }
 .pf-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
@@ -1072,6 +1068,8 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-tile > span { font-size: 0.8rem; color: var(--text-secondary); }
 .stat-tile b { font-size: 1.5rem; line-height: 1.2; color: var(--text-heading); font-variant-numeric: tabular-nums; }
 .stat-tile b small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+/* 三格的（商品頁、揀貨單）：手機上也排一排，字小一點 */
+.stat-tiles.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat-delta { font-size: 0.8rem; font-weight: 600; }
 .stat-delta.up { color: var(--green); }
 .stat-delta.down { color: var(--red); }
@@ -1104,6 +1102,9 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-list li span { color: var(--text-secondary); white-space: nowrap; }
 @media (max-width: 599px) {
   .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-tiles.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .stat-tiles.cols-3 .stat-tile { padding: 8px 10px; }
+  .stat-tiles.cols-3 b { font-size: 1.15rem; }
   .stat-cols { grid-template-columns: minmax(0, 1fr); }
   /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
   .stat-table .shop-tag { max-width: 9em; }

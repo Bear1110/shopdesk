@@ -8,7 +8,7 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf } from './view.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -18,7 +18,7 @@ const DUE_LABEL = resolveFilter('due').label; // 跟訂單頁的「今天要出�
 /** 「今天要出」膠囊：跟訂單頁的快速篩選同一種（再點一次取消）。沒有今天要出的、也沒選著就不放 */
 function dueChip(m) {
   const n = new Set(dueLines(m).map((l) => l.order_no)).size;
-  return n || state.pickDue ? `<div class="filter-chips" role="group" aria-label="快速篩選">${filterChip({ action: 'pick-due', label: DUE_LABEL, count: n, on: state.pickDue })}</div>` : '';
+  return n || state.pickDue ? `<div class="filter-chips pick-due" role="group" aria-label="快速篩選">${filterChip({ action: 'pick-due', label: DUE_LABEL, count: n, on: state.pickDue })}</div>` : '';
 }
 
 function emptyPick(m) {
@@ -81,9 +81,9 @@ export function renderPick() {
         !problem && goneNote(m),
         active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單在蝦皮的待出貨裡沒看到了，商品不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
       ])}
-      ${problem || `<div class="pick-bar">${dueChip(m)}
-      <p class="pick-summary"><span>還沒揀 <b>${s.items - s.pickedItems}</b> 種</span><span>共 <b>${s.units}</b> 件</span><span><b>${s.orders}</b> 筆訂單</span></p></div>
+      ${problem || `<div class="stat-tiles cols-3 pick-stats">${tile('還沒揀', `${s.items - s.pickedItems}<small> 種</small>`)}${tile('共', `${s.units}<small> 件</small>`)}${tile('訂單', `${s.orders}<small> 筆</small>`)}</div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
+      ${dueChip(m)}
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${ordersToPick(lines, m.marks).size} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
       ${picks.length ? pickSections(picks, active, opts) : `<div class="empty-state">${emptyPick(m)}</div>`}
       ${active ? `<button type="button" class="btn btn-primary batch-cta ${allPicked ? 'batch-cta-sticky' : ''}" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
