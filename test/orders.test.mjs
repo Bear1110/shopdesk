@@ -290,9 +290,14 @@ test('shopLabel：沒寫的叫「沒寫賣場」；長的蝦皮賣場名只留�
   assert.equal(shopLabel('｜只有介紹'), '｜只有介紹'); // 第一段是空的就寫全名
 });
 
-test('shopShort：第一個詞有中文只留它，英文名留整段', () => {
+test('shopShort：使用者取的簡稱優先，沒取的留第一個詞', () => {
   assert.equal(shopShort('英倫風情小舖 Royal Windsor｜英國進口生活選品'), '英倫風情小舖');
-  assert.equal(shopShort('Rich Joyful Select｜美妝 × 嬰兒 × 生活選物'), 'Rich Joyful Select');
+  assert.equal(shopShort('Rich Joyful Select｜美妝 × 嬰兒 × 生活選物'), 'Rich');
+  const rj = 'Rich Joyful Select｜美妝';
+  assert.equal(shopShort(rj, [rj], { [rj]: ' RJ ' }), 'RJ');
+  assert.equal(shopShort(rj, [rj], { [rj]: '  ' }), 'Rich'); // 空白＝自動
+  // 別的賣場簡稱取成「Rich」：自動縮的就不縮，分得出來
+  assert.equal(shopShort(rj, [rj, 'X'], { X: 'Rich' }), 'Rich Joyful Select');
   assert.equal(shopShort('乙店 Royal Windsor'), '乙店');
   // 兩個賣場縮完一樣：不縮，不然分不出來
   const twins = ['英倫風情小舖 Royal Windsor｜A', '英倫風情小舖 Outlet｜B', '乙店 X'];

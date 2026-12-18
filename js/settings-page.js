@@ -12,7 +12,8 @@ import { agentPrompt, parseTimes } from './agent.js';
 import { $, modal, esc, fmt, toast, info, icon, formModal, confirmTyped, openModal, closeModal, modalHeader, downloadFile, guide } from './ui.js';
 import { installCard, install } from './install.js';
 import { fontSizeCard } from './fontsize.js';
-import { page, state, render, current, sourceMeta } from './view.js';
+import { page, state, render, current, sourceMeta, shopName, shopNicks } from './view.js';
+import { shopLabel, shopShort } from './orders.js';
 import { STATUS_TEXT, sheetLabel } from './sync-ui.js';
 
 // ---------------------------------------------------------------- 清單來源（設定頁的第一張卡）
@@ -50,6 +51,10 @@ function sourceCard() {
         : '欄位依第一列的標題認，順序不重要。AI agent 寫的標題不一樣時在這裡加上寫法。'}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="edit-mapping">調整</button>
     </div>
+    ${m.shopNames.length > 1 ? `<div class="settings-row">
+      <div><b>賣場簡稱</b><p class="form-hint">分頁、標籤、揀貨單上寫的名字：${m.shopNames.map((n) => `${esc(shopLabel(n))} → <b>${esc(shopName(n, m.shopNames))}</b>`).join('、')}</p></div>
+      <button type="button" class="btn btn-outline btn-sm" data-action="edit-shop-nicks">${icon('pencil')}編輯</button>
+    </div>` : ''}
     <div class="settings-row">
       <div><b>貼上清單</b><p class="form-hint">AI agent 那天沒跑時：從蝦皮匯出檔、試算表或 Excel 複製（含標題列）貼上，同步時接在「訂單紀錄」最下面。</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上…</button>
@@ -119,6 +124,23 @@ function mappingModal() {
       section: i === 0 ? '欄位' : undefined,
     })),
     onSave(v) { for (const f of FIELDS) db.setSetting(`alias.${f.key}`, splitAliases(v[f.key]).join(',')); },
+    afterSave: render,
+  });
+}
+
+/** 賣場簡稱：一個賣場一格，空白＝自動（第一個詞）。存 settings shop.nicks（JSON，只存有填的） */
+function shopNicksModal() {
+  const names = current().shopNames;
+  const nicks = shopNicks();
+  formModal({
+    title: '賣場簡稱',
+    subtitle: '分頁、訂單卡、揀貨單上寫的名字。短一點手機才放得下；空白就自動取名稱的第一個詞。',
+    values: Object.fromEntries(names.map((n, i) => [`s${i}`, nicks[n] ?? ''])),
+    fields: names.map((n, i) => ({ name: `s${i}`, label: shopLabel(n), placeholder: shopShort(n, names), hint: n === shopLabel(n) ? '' : n })),
+    onSave(v) {
+      const next = Object.fromEntries(names.map((n, i) => [n, String(v[`s${i}`] ?? '').trim()]).filter(([, x]) => x));
+      db.setSetting('shop.nicks', Object.keys(next).length ? JSON.stringify(next) : '');
+    },
     afterSave: render,
   });
 }
@@ -312,6 +334,7 @@ export const ACTIONS = {
   install: () => install(),
   'paste-list': () => pasteModal(),
   'edit-mapping': () => mappingModal(),
+  'edit-shop-nicks': () => shopNicksModal(),
   'copy-prompt': () => (navigator.clipboard?.writeText(prompt()) ?? Promise.reject()).then(() => { // 真的複製成功才算「指令已經是新的時間」
     markPromptCopied();
     toast('已複製給 AI agent 的指令');

@@ -114,14 +114,21 @@ export const shopColor = (name, names = []) => `shop-c${names.includes(name) ? n
  * 賣場標籤：色點＋名稱（＋件數 n）。顏色照賣場在 names（current().shopNames）裡的順序，
  * 好幾個賣場混在一起時一眼分得出來（照名稱雜湊的話兩個賣場可能撞同一色）。不在 names 裡的（很久沒撈的賣場的舊訂單）灰色
  */
+/** 使用者取的賣場簡稱（設定頁；settings shop.nicks，會同步）：{ 完整名稱: 簡稱 } */
+export function shopNicks() {
+  try { return JSON.parse(db.getSetting('shop.nicks') || '{}') ?? {}; } catch { return {}; }
+}
+/** 畫面上寫的賣場名（簡稱）；完整名稱放 title */
+export const shopName = (name, names = []) => shopShort(name, names, shopNicks());
+
 export const shopTag = (name, n, names = []) =>
-  `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(shopShort(name, names))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
+  `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(shopName(name, names))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 
 /** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
 export function shopTabs(m) {
   if (m.shopNames.length < 2) return '';
   return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
-    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopShort(n, m.shopNames))}">${esc(n)}</option>`).join('')}</select>`;
+    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopName(n, m.shopNames))}">${esc(n)}</option>`).join('')}</select>`;
 }
 export function bindShopTab() {
   const el = $('#shop-tab');

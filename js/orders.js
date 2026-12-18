@@ -23,13 +23,16 @@ export const pickSub = (p) => [p.variant, p.sku || keyLabel(p.key)].filter(Boole
  */
 export const shopLabel = (shop) => (shop ? shop.split(/[｜|]/)[0].trim() || shop : '沒寫賣場');
 /**
- * 畫面上的賣場名（shopTag、手機的賣場分頁）：第一個詞有中文就只留它（「英倫風情小舖 Royal Windsor」→「英倫風情小舖」），英文名留整段。
- * names（全部賣場）裡有別的賣場縮完一樣的，就不縮（留 shopLabel），不然兩個分頁同一個字分不出來
+ * 畫面上的賣場名（shopTag、賣場分頁）：使用者在設定頁取的簡稱（nicks：{ 完整名稱: 簡稱 }）優先；
+ * 沒取的自動縮成第一個詞（「英倫風情小舖 Royal Windsor」→「英倫風情小舖」、「Rich Joyful Select」→「Rich」）。
+ * 自動縮完跟別的賣場（names）一樣的就不縮（留 shopLabel），不然兩個分頁同一個字分不出來
  */
-export function shopShort(shop, names = []) {
-  const cut = (s) => { const label = shopLabel(s); const first = label.split(/\s+/)[0]; return /[\u3400-\u9fff]/.test(first) ? first : label; };
-  const short = cut(shop);
-  return names.some((n) => n !== shop && cut(n) === short) ? shopLabel(shop) : short;
+export function shopShort(shop, names = [], nicks = {}) {
+  const nick = (s) => String(nicks[s] ?? '').trim();
+  const auto = (s) => shopLabel(s).split(/\s+/)[0];
+  if (nick(shop)) return nick(shop);
+  const short = auto(shop);
+  return names.some((n) => n !== shop && (nick(n) || auto(n)) === short) ? shopLabel(shop) : short;
 }
 
 

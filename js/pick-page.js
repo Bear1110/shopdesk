@@ -5,10 +5,10 @@ import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
-import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
+import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile } from './view.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -148,7 +148,7 @@ function endBatch() {
 /**
  * active：可以打勾；false 是預覽（還沒開始揀貨、或下一批），只能看。
  * showLoc：列上寫地點（「已揀好」那段；還沒揀的地點寫在分段標題）；noThumb：這張單都沒照片，不留照片欄
- * showShop：有好幾個賣場時，同一個商品兩個賣場都有訂單才標出各幾件（例：共 8 件＝甲店 6＋乙店 2）；只有一個賣場的不寫（件數就是右邊那個）
+ * showShop：看全部賣場、有好幾個賣場時，每列都寫來自哪個賣場、各幾件（例：共 8 件＝甲店 6＋乙店 2；只有一個賣場也寫「甲店 8」：揀的時候要分開放）
  */
 function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false } = {}) {
   const sub = shopeeSub(p); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」（只留一行、滑鼠移上去看全部，.pick-shopee）
@@ -158,7 +158,7 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc =
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}
     ${img}
-    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length > 1
+    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`
@@ -187,7 +187,7 @@ function togglePick(key) {
 function printPick() {
   const m = current();
   const picks = pickGroups(pickList(scopeLines(m), { products: m.products, marks: m.marks })).flatMap((g) => g.items); // 跟畫面一樣的順序（地點分段，沒地點的在最後）
-  const shops = (p) => (m.multiShop && p.shops.length ? `<br>${p.shops.map(([s, n]) => `${esc(shopLabel(s))} ${n}`).join('　')}` : '');
+  const shops = (p) => (m.multiShop && p.shops.length ? `<br>${p.shops.map(([s, n]) => `${esc(shopName(s, m.shopNames))} ${n}`).join('　')}` : '');
   const rows = picks.map((p) => `<tr><td class="print-box">☐</td><td>${esc(p.location)}</td><td><b>${esc(p.name || p.product)}</b>${p.name ? `<br>蝦皮：${esc(p.product)}` : ''}${p.variant ? `<br>${esc(p.variant)}` : ''}${shops(p)}</td><td>${esc(p.sku)}</td><td class="num">${p.qty}</td><td class="num">${p.orders}</td></tr>`).join('');
   printDoc(`<div class="print-sheet"><h2>揀貨單 ${esc(m.batch?.no ?? m.today)}${state.pickDue ? `（${DUE_LABEL}）` : ''}</h2>
     <p>${esc(sourceMeta(m))} · ${picks.length} 種 · ${unitsOf(picks)} 件</p>
