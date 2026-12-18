@@ -92,11 +92,15 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 - 商品表單的「蝦皮選項ID」：存成 `shopee` 裡的 `opt:<ID>`（`optionIds`／`withOptionIds`），其他鍵（貨號、名稱｜規格）保留。
 - 「壓的錢多」（`stockValue`）：進價 0 跟沒填分不出來（real 欄位空白存成 0），都當沒填。每批用這批進價 → 商品預設成本 → 售價估，`estimated` 是用售價估的部分，畫面要標出來。
 - 篩選有「庫存」分段（`QTY_BUCKETS`）；「先到期」排序用 `nextExpiry`（不算已經過期的），要看過期的用「提醒 → 有過期的」。
+- **蝦皮商品檔**（`js/shopee-file.js` 讀檔和規則、`js/shopee.js` 寫入、`js/shopee-ui.js` 畫面）：賣家中心「大量更新」下載的 csv／xlsx（xlsx 用 `js/xlsx.js` 自己解 zip，不加套件），標題照名稱找；Excel 存過、ID 變科學記號的直接擋。
+  一個規格一列存在 `shopee_items` 表（sheetId 10，key 選項ID），記價格、庫存、哪個賣場（拍賣／商城，匯入時選）、匯入日期；同一個賣場重新匯入，檔案裡沒有的規格刪掉。
+  商品的蝦皮庫存＝對到的 `opt:` 規格庫存相加（`shopeeStock`），對到的都不在檔裡＝不知道（不是 0）。「提醒」篩選多「蝦皮：售完」（在賣但全部 0）、「蝦皮：還有貨」（沒在賣但還有）。
+  價格差異（`priceDiffs`）不算盒損／即期／出清的規格（`SPECIAL`）；好幾種價格的讓使用者選；預設只勾在賣的。套用走 `catalog.savePrices`（記價格紀錄）。
 - 待做：包好時自動扣庫存（要先把蝦皮商品對好）；monthly_out 之後改用「庫存異動」裡的出貨算。
 
 ## SCHEMA 的 sheetId
 
-settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904；停用：蝦皮待出貨 900、盤點歷史 905（`LOG_TABS` 裡還認得）。只能新增、不能改號或重用。
+settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9、shopee_items 10；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904；停用：蝦皮待出貨 900、盤點歷史 905（`LOG_TABS` 裡還認得）。只能新增、不能改號或重用。
 
 ## 一定要遵守
 

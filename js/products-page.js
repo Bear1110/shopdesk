@@ -15,6 +15,8 @@ import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 import { scrollAfterRender, priceMark } from './view.js';
+import * as shopee from './shopee.js';
+import * as shopeeUi from './shopee-ui.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }), allShops: () => ({ orders: [] }) }; // allShops：不管上面選哪個賣場（銷量要全部賣場加起來）
 export function setup(ctx) { app = ctx; }
@@ -127,7 +129,7 @@ function productRow({ p, s }, photo, defaults) {
     ${img ? thumb(img, '', 'product-thumb') : ''}
     <span class="product-main">
       <b>${p.brand ? `<span class="product-brand">${esc(p.brand)}</span> ` : ''}${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
-      <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${priceMark(p)}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
+      <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${priceMark(p)}${shopeeUi.listTag(s)}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
     <span class="product-locs text-muted">${locationTotals(s.lots)}</span>
     <span class="product-qty ${s.qty ? '' : 'zero'}"><b>${fmt(s.qty, 0)}</b>${s.qty ? '' : '<small>沒庫存</small>'}</span>
@@ -141,7 +143,9 @@ export function renderProducts(page) {
   clearTimeout(searchTimer);
   state.filters ??= { status: firstOf('status') };
   const products = db.all('catalog');
-  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), recentSold(app.allShops().orders, db.today())); // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
+  const sh = shopee.overview(products); // 蝦皮庫存、匯入日期、價格差異：每次畫面算一次
+  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), recentSold(app.allShops().orders, db.today()), // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
+    { shopee: sh.stock, selling: firstOf('status') });
   const rows = visible(all);
   const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
   const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
@@ -156,11 +160,13 @@ export function renderProducts(page) {
         <h3>${icon('tag')}商品<small class="card-meta">${rows.length} 種 · ${fmt(totalQty, 0)} 件${worth.value ? ` · 壓了 ${money(worth.value)}${worth.estimated ? '（部分用售價估）' : ''}` : ''}</small></h3>
         <div class="header-actions">
           <select id="pf-sort" data-segmented aria-label="排序">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+          <button type="button" class="btn btn-outline btn-sm" data-action="import-shopee">${icon('upload')}蝦皮商品檔</button>
           <button type="button" class="btn btn-outline btn-sm" data-action="import-products">${icon('sparkles')}匯入</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}新增商品</button>
         </div>
       </div>
       ${missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">還沒對應</span> 待出貨和要確認的訂單裡有 ${missing.length} 個蝦皮商品還沒對到商品：揀貨單不知道放哪、包好也不會扣庫存。<a href="#pf-missing" data-action="goto-missing">去對應 ›</a></p>` : ''}
+      ${shopeeUi.listHint(all, sh)}
       ${guide('怎麼用', '庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。')}
       ${products.length ? filterChips(groups) : ''}
       <input class="search-input" id="pf-search" type="search" placeholder="搜尋品牌、名稱、規格、條碼、地點…" value="${esc(state.q)}">
@@ -235,7 +241,7 @@ export function renderProduct(page, id) {
     </section>
     <section class="card">
       <div class="settings-row">
-        <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>
+        <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>${shopeeUi.detailHTML(p)}
           <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join('\n'))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
       </div>
@@ -537,6 +543,7 @@ function importModal() {
 // ---------------------------------------------------------------- 事件
 
 export const ACTIONS = {
+  ...shopeeUi.ACTIONS,
   'goto-missing': () => $('#pf-missing')?.scrollIntoView({ behavior: 'smooth' }),
   'goto-unmapped': (el) => { // 揀貨單點「未對應」：到商品頁，捲到「還沒對應」裡的那個蝦皮商品、閃一下
     const key = el.dataset.key;
@@ -546,6 +553,7 @@ export const ACTIONS = {
     });
     if (location.hash === '#products') app.render(); else location.hash = '#products';
   },
+  'pf-only': (el) => { state.filters = { [el.dataset.group]: el.dataset.value }; state.limit = PAGE_SIZE; app.render(); }, // 只留這一個篩選（蝦皮庫存那行的連結）
   pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },
   'pf-rows': () => { state.limit += PAGE_SIZE; app.render(); },
   'pf-more': (el) => { state.more[el.dataset.group] = !state.more[el.dataset.group]; app.render(); },

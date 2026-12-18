@@ -259,6 +259,25 @@ await js(`[...document.querySelectorAll('[data-action=link-guess]')].find((b) =>
 await sleep(350);
 await check('猜對應：點了就對上（記下選項ID 和名稱｜規格）', (await table('catalog')).find((p) => p.id === 3)?.shopee.includes('opt:444'));
 
+// 匯入蝦皮商品檔：記蝦皮庫存、列表標「蝦皮售完」、價格差異勾選套用
+const SHOPEE_CSV = ['商品ID,商品名稱,商品選項ID,商品規格名稱,主商品貨號,商品選項貨號,價格,國際條碼 (GTIN),庫存',
+  ',,,,,,必填,,必填',
+  '9001,Fairy 洗碗精,111,檸檬,,,399,,0', '9002,Fairy 洗碗精（乙店）,222,檸檬,,,399,,0', '9003,手作木湯匙,444,大,,,150,,5'].join('\n');
+await go('#products');
+await click('[data-action=import-shopee]');
+await js(`(() => { const f = document.querySelector('#sh-file'); const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(SHOPEE_CSV)}], 'x.csv', { type: 'text/csv' })); f.files = dt.files; f.dispatchEvent(new Event('change')); })()`);
+await sleep(500);
+await check('蝦皮商品檔：選了檔先預覽（幾個規格、對到幾個商品）', await js(`document.querySelector('#sh-preview')?.textContent.replace(/\\s+/g, '').includes('3個規格') && !document.querySelector('#sh-commit').disabled`), await js(`document.querySelector('#sh-preview')?.textContent`));
+await click('#sh-commit');
+await check('蝦皮商品檔：匯入後跳出價格差異，在賣的先勾好', await js(`[...document.querySelectorAll('dialog[open] tbody tr')].some((r) => r.textContent.includes('洗碗精') && r.querySelector('input[type=checkbox]')?.checked)`));
+await click('#sh-apply');
+await check('蝦皮商品檔：套用價格（Fairy 349 → 399）、記價格紀錄', (await table('catalog')).find((p) => p.id === 1)?.price_auction === 399 && (await table('prices')).some((x) => x.product_id === 1 && x.new === 399 && x.note.includes('蝦皮')));
+await check('蝦皮商品檔：在賣但蝦皮全部 0 的標「蝦皮：售完」，上面寫匯入日期', await js(`[...document.querySelectorAll('.product-row')].some((r) => r.textContent.includes('洗碗精') && r.textContent.includes('蝦皮：售完')) && !![...document.querySelectorAll('.card-hint a[data-value]')].find((a) => a.textContent.includes('蝦皮售完 1 個'))`));
+await js(`[...document.querySelectorAll('.card-hint a[data-value]')][0].click()`); await sleep(350);
+await check('蝦皮商品檔：點「在賣但蝦皮售完」只列那幾個', await js(`document.querySelectorAll('#pf-list .product-row').length === 1 && document.querySelector('#pf-list .product-row').textContent.includes('洗碗精')`));
+await go('#product=3');
+await check('商品詳細：對到的蝦皮規格寫價格和庫存', await js(`document.querySelector('.shopee-items')?.textContent.replace(/\\s+/g, ' ').includes('$150 · 庫存 5')`), await js(`document.querySelector('.shopee-items')?.textContent`));
+
 // 包貨模式：一筆一筆、勾完才能按包好了、按了跳下一筆
 await go('#orders');
 await choose('#order-scope', 'todo');

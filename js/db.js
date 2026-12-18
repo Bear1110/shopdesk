@@ -59,6 +59,13 @@ export const SCHEMA = {
     columns: { id: 'int', product_id: 'int', field: 'text', old: 'real', new: 'real', at: 'text', who: 'text', note: 'text' },
     defaults: {},
   },
+  // 蝦皮上的規格（js/shopee.js，從賣家中心「大量更新」匯出的商品檔匯入）：選項ID、價格、庫存、哪個賣場、哪天匯入的（台灣日期）。
+  // 一個選項一列（選項ID 全平台唯一）；同一個賣場重新匯入時，檔案裡沒有的規格刪掉。商品對到的 opt:<選項ID> 拿來算蝦皮庫存
+  shopee_items: {
+    synced: true, sheetId: 10, key: 'vid',
+    columns: { vid: 'text', item: 'text', name: 'text', spec: 'text', sku: 'text', price: 'real', stock: 'real', shop: 'text', at: 'text' },
+    defaults: {},
+  },
   // 要接在試算表紀錄分頁（揀貨紀錄、庫存異動）最下面、還沒寫上去的列（js/logs.js）。會同步：哪台裝置都能送出去
   pending_log: {
     synced: true, sheetId: 6,

@@ -7,9 +7,9 @@
          │
 資料   model.js（畫面要的資料，只讀）
          │
-寫入   stock.js、catalog.js、packing.js、photos.js、lists.js、batch.js、history.js、inbox.js、logs.js
+寫入   stock.js、catalog.js、shopee.js、packing.js、photos.js、lists.js、batch.js、history.js、inbox.js、logs.js
          │
-規則   orders.js、order-state.js、sheet.js、agent.js、keys.js、time.js、inventory.js、match.js、stats.js、stock-import.js（純函式：不碰 db、不碰畫面，都有測試）
+規則   orders.js、order-state.js、sheet.js、agent.js、keys.js、time.js、inventory.js、match.js、stats.js、stock-import.js、shopee-file.js、xlsx.js（純函式：不碰 db、不碰畫面，都有測試）
          │
 骨架   db.js、ui.js、config.js、cloud/*（從 reze-helper 來的，改了要想想要不要改回骨架）
 ```
@@ -30,6 +30,7 @@
 | `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
 | `orders-page.js` | 訂單：總覽（還沒包／要確認／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、要確認的訂單（寄出了／取消了／全部當作寄出了） |
 | `products-page.js` | 商品列表與詳細：篩選、庫存批（進貨、調整、移地點）、照片、蝦皮對應（猜對應）、AI 匯入、自訂清單卡 |
+| `shopee-ui.js` | 商品頁的蝦皮部分：匯入蝦皮商品檔、價格差異（勾選套用）、列表的「蝦皮售完」標籤和上面那行（匯入日期、幾個要看）、商品詳細的蝦皮規格。`ACTIONS` 併進 products-page 的 |
 | `stats-page.js` | 統計：一段期間（7 天／30 天／全部）的數字卡（跟前一段比）、每天幾筆（照賣場分顏色）、各賣場、星期幾、賣最多的商品（沒填賣價的標「沒填價格」，點了直接改價格）、庫存健康（快賣完、賣不動）。圖是 CSS 長條 |
 | `settings-page.js` | 設定：給 AI agent 的指令、欄位對應、貼上清單、Google 同步、匯出／匯入、危險區 |
 | `sync-ui.js` | 右上角同步狀態、登入（過期後點一下重新連線）、選試算表、頁面最上面的提醒條 |
@@ -47,6 +48,7 @@
 | --- | --- |
 | `stock.js` | 庫存批（進貨、改數量、移地點、出貨、取消出貨），每次都記一列「庫存異動」 |
 | `catalog.js` | 商品（存商品＋價格紀錄 `priceHistory`（「改價格」走 `savePrices`，每筆可以有備註，用過的 `priceNotes`）、對／拿掉蝦皮商品、AI 匯入、同步時補蝦皮商品的其他身分 `learnKeys`） |
+| `shopee.js` | 蝦皮上的規格（`shopee_items`）：匯入一個賣場的檔（檔裡沒有的刪掉）、選錯賣場的檢查（`checkShop`）、商品頁一次要的（`overview`：蝦皮庫存、哪天匯入、價格差異）、套用價格（走 `catalog.savePrices`） |
 | `packing.js` | 畫面寫的勾選（marks）：揀好了、包好了／取消包好（＋扣庫存，扣了哪幾批記在 settings `shipped.*`）、加勾選＋復原（`addMarks`／`removeMarks`） |
 | `photos.js` | 商品照片（壓縮、張數和總量上限） |
 | `lists.js` | 使用者可以自己加的清單（狀態、狀況、原因、地點） |
@@ -69,6 +71,8 @@
 | `match.js` | 猜蝦皮商品對到哪個自己的商品（打分數） |
 | `stats.js` | 統計：銷量（`salesByProduct`）、一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、熱賣 |
 | `stock-import.js` | AI 匯入的提示詞和回覆解析 |
+| `xlsx.js` | xlsx → 二維陣列（每個工作表一個，自己解 zip、不加套件），跟 `sheet.parseDelimited` 配成一對 |
+| `shopee-file.js` | 蝦皮賣家中心商品檔：讀 csv／xlsx（`parseShopeeFile`，xlsx 用第一個有標題的工作表）、每個商品的蝦皮庫存（`shopeeStock`）、價格差異（`priceDiffs`，特殊規格 `SPECIAL` 不算）。提醒（`shopeeAlert`）在 inventory.js：篩選要用 |
 
 ## 要改什麼去哪裡
 
@@ -83,6 +87,7 @@
 | 包好時怎麼扣庫存 | `packing.js`（流程）、`stock.js` 的 `ship`、`inventory.js` 的 `goodLots`（扣哪批） |
 | 商品頁的篩選、排序 | `inventory.js` 的 `FILTER_GROUPS`、`SORTS` |
 | 銷量、快賣完 | `stats.js` 的 `salesByProduct`、`inventory.js` 的 `daysLeft` |
+| 蝦皮商品檔怎麼讀、價格差異怎麼算 | `shopee-file.js`；畫面在 `shopee-ui.js` |
 | 猜對應的規則 | `match.js`（改完拿 `REALDATA/` 跑一次） |
 | 同步時多做一件事 | `cloud/sync.js` 的 `syncOnce`（在拿待同步的修改之前做，才會跟這一輪一起寫回去） |
 | 統計頁的數字、圖 | `stats.js`（怎麼算）、`stats-page.js`（怎麼畫） |

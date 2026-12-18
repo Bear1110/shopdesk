@@ -51,7 +51,22 @@ export const SELL_FIELDS = Object.keys(PRICE_FIELDS).filter((f) => PRICE_FIELDS[
 export const sellPrice = (p) => SELL_FIELDS.map((f) => priceNum(p?.[f])).find(Boolean) ?? 0;
 
 /** 該補賣價的商品：還在賣（狀態是清單第一個 selling，或沒寫），拍賣價、商城價都沒填。不賣了的沒填也沒關係 */
-export const needsPrice = (p, selling) => (!p.status || p.status === selling) && !sellPrice(p);
+export const needsPrice = (p, selling) => isSelling(p, selling) && !sellPrice(p);
+/** 在賣：狀態是 selling（狀態清單第一個），沒寫狀態也算 */
+export const isSelling = (p, selling) => (p.status || selling) === selling;
+
+/**
+ * 蝦皮庫存的提醒（sh：shopee-file.shopeeStock 的一個，沒有＝不知道）：在賣（selling）但蝦皮全部 0 → '蝦皮：售完'
+ * （買家看得到商品、買不了，以為還在賣）；不是在賣但蝦皮還有 → '蝦皮：還有貨'（可能還會被買走）。其他 ''
+ */
+export function shopeeAlert(p, sh, selling) {
+  if (!sh) return '';
+  const onSale = isSelling(p, selling);
+  if (onSale && sh.qty <= 0) return SHOPEE_ALERTS.soldOut;
+  if (!onSale && sh.qty > 0) return SHOPEE_ALERTS.stillListed;
+  return '';
+}
+export const SHOPEE_ALERTS = { soldOut: '蝦皮：售完', stillListed: '蝦皮：還有貨' }; // 蝦皮那邊的狀態，照用詞規則加「蝦皮：」
 
 /** 價格的輸入欄（改價格、編輯商品共用）；first：加在第一欄的（例如 section） */
 export const priceInputs = (first = {}) => Object.entries(PRICE_FIELDS).map(([name, f], i) =>
@@ -155,7 +170,7 @@ export const FILTER_GROUPS = [
   { key: 'status', label: '狀態', values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
   { key: 'alert', label: '提醒', values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期',
-    isStale(s, today) && `${STALE_DAYS} 天沒動`, isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮',
+    isStale(s, today) && `${STALE_DAYS} 天沒動`, isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮', s.shopeeAlert,
   ].filter(Boolean) },
   { key: 'qty', label: '庫存', values: (p, s) => [qtyBucket(s.qty)] },
   { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },
@@ -168,10 +183,14 @@ export const FILTER_GROUPS = [
  * 商品列表用的列：每個商品的篩選值、搜尋字、名稱、壓了多少錢先算好一次，篩選、分組計數、排序都直接用
  * → [{ p, s, facets: { 組: [值] }, hay, label, worth }]
  */
-/** sold：商品 id → 最近 30 天賣了幾件（stats.salesByProduct 的 recent），算「快賣完」 */
-export function productRows(products, stock, today, sold = new Map()) {
+/**
+ * sold：商品 id → 最近 30 天賣了幾件（stats.salesByProduct 的 recent），算「快賣完」。
+ * shopee：商品 id → 蝦皮庫存（shopee-file.shopeeStock）；selling：「在賣」是哪個狀態（狀態清單第一個）
+ */
+export function productRows(products, stock, today, sold = new Map(), { shopee = new Map(), selling = LIST_DEFAULTS.status[0] } = {}) {
   return products.map((p) => {
-    const s = { ...stockOf(stock, p.id), sold30: sold.get(p.id) ?? 0 };
+    const sh = shopee.get(p.id) ?? null;
+    const s = { ...stockOf(stock, p.id), sold30: sold.get(p.id) ?? 0, shopee: sh, shopeeAlert: shopeeAlert(p, sh, selling) };
     return {
       p, s,
       facets: Object.fromEntries(FILTER_GROUPS.map((g) => [g.key, g.values(p, s, today)])),
