@@ -6,6 +6,7 @@ import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
 import { shopLabel, shopShort } from './orders.js';
+import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
 import { needsPrice } from './inventory.js';
@@ -39,13 +40,13 @@ export const current = () => model({ shop: state.shop });
 export const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
 /**
- * 「12/15 09:00 撈取」或「貼上的清單」。好幾個賣場也只寫最新的那次（m.parsed 是全部賣場的）：
+ * 「更新 12/15 09:00」或「貼上的清單」。好幾個賣場也只寫最新的那次（m.parsed 是全部賣場的）：
  * 換賣場分頁時標題不會變長變短、版面跳來跳去；哪個賣場那次沒撈到由 fetchLine 標出來
  */
 export function sourceMeta(m) {
   if (!m.box) return '還沒有清單';
   if (m.box.pending) return `貼上的 ${m.box.pending} 列還沒寫進試算表`;
-  return m.parsed?.fetchedAt ? `${m.parsed.fetchedAt} 撈取` : `${shortTime(m.box.readAt)} 讀取`;
+  return m.parsed?.fetchedAt ? `更新 ${shortAt(m.parsed.fetchedAt)}` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
 /** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」 */

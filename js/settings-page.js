@@ -160,20 +160,16 @@ function pasteModal() {
 // ---------------------------------------------------------------- 設定
 
 
-export function renderSettings() {
+/** Google 試算表同步：登入、換一份、立即同步。放在「蝦皮訂單」下面（那張卡說「在下面用 Google 登入」） */
+function syncCard() {
   const st = sync.state;
   const email = sync.auth.getEmail();
-  const total = db.dataCount();
   const pending = db.pendingCount();
-  page.innerHTML = `<div class="settings-page">
-    ${sourceCard()}
-    ${productsPage.listsCard()}
-    ${fontSizeCard()}
-    ${installCard()}
+  return `
     <section class="card">
       <div class="card-header"><h3>${icon('cloud')}Google 試算表同步${info('網站用 drive.file 權限：只能讀寫它自己建立的那一份試算表。')}<small class="card-meta">${esc(STATUS_TEXT[sync.state.status])}</small></h3></div>
       <p class="form-hint card-hint">登入後資料會同步到雲端硬碟裡的一份試算表。網站只能存取它建立的、和你在這裡選過的試算表，看不到你雲端硬碟的其他檔案。</p>
-      ${CLIENT_ID && sync.pickerAvailable() ? `<p class="form-hint card-hint">要跟同事一起用（不用共用帳號）：按「開啟試算表」，在右上角「共用」把對方加成編輯者；對方用自己的 Google 帳號登入這個網站，按「換一份 → 開啟別人分享給我的表…」選那一份。兩人同時改同一筆，以後存的為準；庫存異動會記是誰改的。</p>` : ''}
+      ${CLIENT_ID && sync.pickerAvailable() ? guide('跟同事一起用', '不用共用帳號：按「開啟試算表」，在右上角「共用」把對方加成編輯者；對方用自己的 Google 帳號登入這個網站，按「換一份 → 開啟別人分享給我的表…」選那一份。兩人同時改同一筆，以後存的為準；庫存異動會記是誰改的。') : ''}
       ${!CLIENT_ID ? `<div class="settings-row"><div><b>還沒設定</b><p class="form-hint"><code>js/config.js</code> 的 <code>CLIENT_ID</code> 是空的。資料只存在這台電腦的瀏覽器，請定期匯出備份。</p></div></div>`
       : email ? `
         <div class="settings-row">
@@ -188,7 +184,18 @@ export function renderSettings() {
         </div>`
       : `<div class="settings-row"><div><b>未登入</b><p class="form-hint">資料目前只存在這台電腦。</p></div>
           <button type="button" class="btn btn-primary btn-sm" data-action="sign-in">用 Google 登入</button></div>`}
-    </section>
+    </section>`;
+}
+
+export function renderSettings() {
+  const email = sync.auth.getEmail();
+  const total = db.dataCount();
+  page.innerHTML = `<div class="settings-page">
+    ${sourceCard()}
+    ${syncCard()}
+    ${productsPage.listsCard()}
+    ${fontSizeCard()}
+    ${installCard()}
     <section class="card">
       <div class="card-header"><h3>${icon('database')}匯出／匯入<small class="card-meta">約 ${fmt(db.storedBytes() / 1024, 0)} KB</small></h3></div>
       <p class="form-hint card-hint">檔案可能含個人資料，不要放進 GitHub。</p>

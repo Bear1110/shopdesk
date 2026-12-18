@@ -420,6 +420,10 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機統計：圖例和賣場表用短名稱', await js(`(() => { const t = [...document.querySelectorAll('#page .chart-legend .shop-tag, #page td .shop-tag')].map((e) => e.textContent); return t.length > 0 && !t.some((x) => x.includes('Royal')); })()`));
       await check('手機統計：快賣完、賣不動都沒有時只寫一行', await js(`(() => { const c = [...document.querySelectorAll('#page .card')].find((e) => e.textContent.includes('庫存健康')); return !c.querySelector('.stat-h') ? c.textContent.includes('目前沒有快賣完或賣不動的商品') : !c.textContent.includes('沒有。'); })()`));
     }
+    if (prefix === '手機' && hash === '#settings') {
+      await check('手機設定：Google 試算表同步緊接在蝦皮訂單下面', await js(`(() => { const h = [...document.querySelectorAll('#page .card-header h3')].map((e) => e.textContent); return h[0].includes('蝦皮訂單') && h[1].includes('Google 試算表同步'); })()`));
+      await check('手機設定：蝦皮訂單標題寫「更新」不寫「撈取」', await js(`(() => { const t = document.querySelector('#page .card-meta')?.textContent ?? ''; return !t.includes('撈'); })()`));
+    }
     if (prefix === '手機' && hash === '#products') {
       await check('手機商品頁：標題列四顆按鈕擠得進一行（用短字）', await js(`(() => { const b = [...document.querySelectorAll('#page .card-header .header-actions > *')]; const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.length === 4 && b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6) && b.at(-1).innerText.trim() === '新增'; })()`));
       await check('手機商品頁：提醒只留標題，小字只留有連結的', await js(`[...document.querySelectorAll('#page .alert-row > div > span')].every((e) => (getComputedStyle(e).display === 'none') === !e.querySelector('a'))`));
