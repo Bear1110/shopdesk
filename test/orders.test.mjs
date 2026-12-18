@@ -119,7 +119,7 @@ test('圖片：只收網址（可以從 =IMAGE() 裡抓出來），不收大段 
   assert.equal(pickList(p.lines)[0].image, 'https://example.com/c.jpg'); // 同一個商品有一列有圖就用
 });
 
-test('AI agent 實際給的欄位：選項ID 當商品鍵、貨到付款、物流單號，看不懂的欄位留在 extra', () => {
+test('AI agent 實際給的欄位：選項ID 當商品鍵、買家實付、物流單號，看不懂的欄位留在 extra', () => {
   const headers = ['訂單編號', '下單時間', '最晚出貨日', '買家帳號', '物流方式', '物流單號', '商品名稱', '規格', '數量', '單價', '小計', '商品ID', '選項ID', '商品貨號', '選項貨號', '商品圖片', '賣家備註', '付款方式', '買家實付', '新欄位'];
   const r = (o) => headers.map((h) => o[h] ?? '');
   const p = parseSheet([headers,
@@ -134,7 +134,7 @@ test('AI agent 實際給的欄位：選項ID 當商品鍵、貨到付款、物�
   assert.equal(picks[0].key, 'opt:111000000001');
   assert.equal(picks[0].qty, 3);
   const [b1, b2] = orderList(p.lines, { today: T });
-  assert.deepEqual([b1.cod, b1.tracking, b1.paid, b2.cod], [true, 'TW0001', '186', false]);
+  assert.deepEqual([b1.tracking, b1.paid, b2.paid], ['TW0001', '186', undefined]);
 });
 
 test('商品鍵', () => {
@@ -146,14 +146,14 @@ test('商品鍵', () => {
 
 test('訂單快速篩選：筆數、沒有的不列（選中的例外）、物流照筆數排、認不得的當全部', async () => {
   const { quickFilters, applyFilter } = await import('../js/orders.js');
-  const o = (x) => ({ urgency: '', cod: false, units: 1, note: '', seller_note: '', carrier: '', ...x });
+  const o = (x) => ({ urgency: '', units: 1, note: '', seller_note: '', carrier: '', ...x });
   const orders = [
     o({ order_no: '1', urgency: 'late', carrier: '7-ELEVEN' }),
-    o({ order_no: '2', urgency: 'today', cod: true, carrier: '蝦皮店到店' }),
+    o({ order_no: '2', urgency: 'today', carrier: '蝦皮店到店' }),
     o({ order_no: '3', units: 3, carrier: '蝦皮店到店', note: '快一點' }),
   ];
   const chips = Object.fromEntries(quickFilters(orders).map((f) => [f.id, f.count]));
-  assert.deepEqual(chips, { due: 2, late: 1, cod: 1, multi: 1, note: 1, 'carrier:蝦皮店到店': 2, 'carrier:7-ELEVEN': 1 });
+  assert.deepEqual(chips, { due: 2, late: 1, multi: 1, note: 1, 'carrier:蝦皮店到店': 2, 'carrier:7-ELEVEN': 1 });
   assert.deepEqual(quickFilters(orders).slice(-2).map((f) => f.id), ['carrier:蝦皮店到店', 'carrier:7-ELEVEN']);
   assert.ok(!quickFilters([orders[2]]).some((f) => f.id === 'late')); // 沒有就不列
   assert.equal(quickFilters([orders[2]], 'late').find((f) => f.id === 'late').count, 0); // 選中的變 0 還在
@@ -162,8 +162,8 @@ test('訂單快速篩選：筆數、沒有的不列（選中的例外）、物�
   assert.equal(applyFilter(orders, '不存在').length, 3);
 });
 
-test('review 修正：選中的物流沒了還留著、訂單層欄位任一列有就用、QR code 不是貨到付款', async () => {
-  const { quickFilters, applyFilter, isCOD } = await import('../js/orders.js');
+test('review 修正：選中的物流沒了還留著、訂單層欄位任一列有就用', async () => {
+  const { quickFilters, applyFilter } = await import('../js/orders.js');
   const chips = quickFilters([{ carrier: '蝦皮店到店', urgency: '', units: 1 }], 'carrier:7-ELEVEN');
   assert.deepEqual(chips.find((f) => f.id === 'carrier:7-ELEVEN'), { id: 'carrier:7-ELEVEN', label: '7-ELEVEN', count: 0 });
   assert.equal(applyFilter([{ carrier: '蝦皮店到店' }], 'carrier:7-ELEVEN').length, 0);
@@ -172,9 +172,7 @@ test('review 修正：選中的物流沒了還留著、訂單層欄位任一列�
     [...row({ 訂單編號: 'C1', 商品名稱: 'b', 物流方式: '7-ELEVEN' })],
   ], { today: T }).lines.map((l, i) => (i === 1 ? { ...l, payment: '貨到付款', tracking: 'TW9' } : l));
   const [c1] = orderList(lines, { today: T });
-  assert.deepEqual([c1.carrier, c1.tracking, c1.cod], ['7-ELEVEN', 'TW9', true]);
-  assert.equal(isCOD('QR Code 支付'), false);
-  assert.equal(isCOD('COD'), true);
+  assert.deepEqual([c1.carrier, c1.tracking, c1.payment], ['7-ELEVEN', 'TW9', '貨到付款']);
 });
 
 test('商品鍵給人看的文字、篩選 id 解析', async () => {
@@ -183,7 +181,7 @@ test('商品鍵給人看的文字、篩選 id 解析', async () => {
   assert.equal(keyLabel('sku:X-1'), 'X-1');
   assert.equal(keyLabel('opt:123'), '選項 123');
   assert.equal(keyLabel('杯子｜白'), '');
-  assert.equal(resolveFilter('cod').id, 'cod');
+  assert.equal(resolveFilter('cod'), null); // 拿掉的篩選（這台電腦記著的）當全部
   assert.equal(resolveFilter('carrier:全家').label, '全家');
   assert.equal(resolveFilter('不存在'), null);
 });

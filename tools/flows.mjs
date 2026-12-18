@@ -244,7 +244,7 @@ await go('#orders');
 await shot('訂單-有要確認');
 await check('訂單頁：「要確認」的提醒是一行提醒列，搜尋和範圍切換在同一行', await js(`!!document.querySelector('.alert-row') && !!document.querySelector('.list-toolbar #search') && !!document.querySelector('.list-toolbar #order-scope')`));
 await check('訂單頁：篩選膠囊沒有「全部」（範圍已經有）、要確認的提醒點得到「去確認」', await js(`!document.querySelector('.filter-chip[data-filter=all]') && !!document.querySelector('#order-list') && !!document.querySelector('[data-action=show-gone]')`));
-await check('訂單卡：貨到付款、買家備註放大（有底色的一塊）、多件寫共幾件', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A1')); return !!c && c.querySelector('.alert-cod')?.textContent.includes('要收 $598') && [...c.querySelectorAll('.order-alert')].some((a) => a.textContent.includes('不要放發票')) && c.querySelector('.order-count')?.textContent.includes('共 2 件'); })()`));
+await check('訂單卡：右上角寫這筆多少錢、貨到付款不標紅字、買家備註放大（有底色的一塊）、多件寫共幾件', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A1')); return !!c && c.querySelector('.order-top .order-total')?.textContent === '$598' && !c.textContent.includes('貨到付款') && [...c.querySelectorAll('.order-alert')].some((a) => a.textContent.includes('不要放發票')) && c.querySelector('.order-count')?.textContent.includes('共 2 件'); })()`));
 await check('訂單頁：對到的商品大字寫自己的名稱、小字寫蝦皮的', await js(`[...document.querySelectorAll('.item-label')].some((e) => e.textContent.includes('Woody 軟木杯墊') && e.textContent.includes('蝦皮：軟木杯墊'))`));
 await click('[data-action=toggle-pack][data-order="A1"]');
 const lot = async () => (await table('lots')).find((l) => l.id === 11)?.qty;

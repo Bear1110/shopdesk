@@ -829,8 +829,6 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-alert { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--text-primary); font-size: 0.9rem; overflow-wrap: anywhere; }
 .order-alert .i { flex: none; margin: 2px 0 0; color: var(--yellow); }
 .order-alert b { color: var(--yellow); }
-.order-alert.alert-cod { background: var(--red-bg); }
-.order-alert.alert-cod .i, .order-alert.alert-cod b { color: var(--red); }
 /* 包貨模式（orders-page.js 的 drawPack）：一筆訂單、大字、一個商品一顆可以打勾的按鈕 */
 .pack-modal { max-width: 560px; }
 .pack-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.25rem; margin-bottom: 2px; }
@@ -880,6 +878,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-table .order-head, .order-table .order-shop { margin: 2px 0; }
 /* 訂單卡、包貨視窗最上面（orderTop）：訂單編號＋賣場短名同一行 */
 .order-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.order-total { margin-left: auto; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.order-table .order-total { display: block; margin-top: 2px; }
 .order-table .o-items { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
 .order-table .order-alert { font-size: 0.8rem; }
 @media (max-width: 599px) {

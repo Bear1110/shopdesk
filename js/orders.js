@@ -32,8 +32,6 @@ export function shopShort(shop, names = []) {
   return names.some((n) => n !== shop && cut(n) === short) ? shopLabel(shop) : short;
 }
 
-/** 貨到付款：包裹上要收錢，訂單卡標出來 */
-export const isCOD = (payment) => /貨到付款|\bcod\b/i.test(payment ?? '');
 
 /** 'A-2' < 'A-10'；空的排最後 */
 const naturalCmp = (a, b) => (!a && b ? 1 : a && !b ? -1 : String(a).localeCompare(String(b), 'zh-Hant', { numeric: true }));
@@ -152,7 +150,6 @@ export function orderList(lines, { marks = new Set(), today = '' } = {}) {
   }
   return [...groups.values()].map((o) => ({
     ...o,
-    cod: isCOD(o.payment),
     packed: marks.has(packMark(o.order_no)),
     picked: o.items.every((i) => i.picked),
     urgency: urgency(o.ship_by, today),
@@ -167,7 +164,6 @@ export const ORDER_FILTERS = [
   { id: 'all', label: '全部', test: () => true },
   { id: 'due', label: '今天要出', test: (o) => o.urgency !== '' }, // 含已經過期的
   { id: 'late', label: '過期', test: (o) => o.urgency === 'late' },
-  { id: 'cod', label: '貨到付款', test: (o) => o.cod },
   { id: 'multi', label: '多件', test: (o) => o.units > 1 },
   { id: 'note', label: '有備註', test: (o) => !!(o.note || o.seller_note) },
 ];

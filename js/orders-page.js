@@ -8,7 +8,8 @@ import { ARCHIVE_TAB } from './config.js';
 import { pickList, shopeeSub, quickFilters, applyFilter } from './orders.js';
 import { packMark, voidMark, sentMark, pickKeyOf, itemKey } from './keys.js';
 import { productLabel } from './inventory.js';
-import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
+import { orderRevenue } from './stats.js';
+import { $, modal, esc, fmt, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
 import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, nameWithMark, alertRow, alertsOf } from './view.js';
 
 
@@ -56,8 +57,13 @@ const STATE_TAG = {
 /** 賣場自己一行（好幾個賣場才有）：放在訂單編號和標籤中間，名稱長短不會讓標籤有的換行、有的沒有 */
 const shopLine = (o, showShop) => (showShop && o.shop ? `<div class="order-shop">${shopTag(o.shop, null, showShop)}</div>` : '');
 const orderTags = (o) => `<div class="order-head">${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">蝦皮：已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}</div>`;
-/** 訂單卡、包貨視窗最上面：訂單編號＋賣場短名同一行（短名不會長到換行） */
-const orderTop = (o, showShop, cls = '') => `<div class="order-top ${cls}">${copyBtn(o.order_no, '訂單編號')}${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}</div>`;
+/** 這筆多少錢：買家實付，沒有的話商品小計加起來（stats.orderRevenue，跟統計的營業額同一個算法）；都沒有不寫 */
+function orderTotal(o) {
+  const n = orderRevenue(o);
+  return n == null ? '' : `<b class="order-total" title="${o.paid ? '買家實付' : '商品小計加起來（沒有買家實付）'}">$${fmt(n, 0)}</b>`;
+}
+/** 訂單卡、包貨視窗最上面：訂單編號＋賣場短名同一行（短名不會長到換行），這筆總額靠右 */
+const orderTop = (o, showShop, cls = '') => `<div class="order-top ${cls}">${copyBtn(o.order_no, '訂單編號')}${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}${orderTotal(o)}</div>`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
 /** 訂單的按鈕：清單上的「包好了」；要確認的「寄出了／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
@@ -77,13 +83,11 @@ const itemLabel = (i, o, link = true) => `<span class="item-label">${nameWithMar
   ? `<span class="text-muted item-shopee">${esc(shopeeSub({ ...i, sku: i.option_sku || i.sku }))}</span>`
   : i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
 /**
- * 包貨時最容易漏的：貨到付款（要收錢）、買家／賣家備註（「不要放發票」這種）。放大、有底色，不要只是小字
+ * 包貨時最容易漏的：買家／賣家備註（「不要放發票」這種）。放大、有底色，不要只是小字。
+ * 貨到付款不標：錢是物流代收、蝦皮撥款，包貨的人不用收
  */
-const orderNotes = (o) => [
-  o.cod ? `<p class="order-alert alert-cod">${icon('alert')}<span><b>貨到付款</b>${o.paid ? `：要收 $${esc(o.paid)}` : ''}</span></p>` : '',
-  ...[['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
-    .map(([k, v]) => `<p class="order-alert">${icon('message')}<span><b>${k}</b>：${esc(v)}</span></p>`),
-].join('');
+const orderNotes = (o) => [['買家備註', o.note], ['賣家備註', o.seller_note]].filter(([, v]) => v)
+  .map(([k, v]) => `<p class="order-alert">${icon('message')}<span><b>${k}</b>：${esc(v)}</span></p>`).join('');
 /** 買家、物流、期限（訂單卡、包貨模式）。標了「今天出」就不再寫期限；「過期」留著日期，看得出過了多久 */
 const metaLine = (o) => `<p class="text-muted">${[o.buyer, o.carrier, o.ship_by && o.urgency !== 'today' ? `期限 ${o.ship_by}` : ''].filter(Boolean).map(esc).join(' · ')}</p>`;
 /** 一單好幾件：寫出來，包的時候數一下 */
@@ -113,7 +117,7 @@ function orderTable(orders, showShop) {
   return `<table class="order-table">
     <thead><tr><th>訂單</th><th>期限</th><th>商品</th>${carrier ? '<th>物流</th>' : ''}<th></th></tr></thead>
     <tbody>${orders.map((o) => `<tr class="${finished(o) ? 'row-skip done' : ''} ${o.urgency}">
-      <td class="o-no">${copyBtn(o.order_no, '訂單編號')}${shopLine(o, showShop)}${orderTags(o)}<div class="text-muted">${esc(o.buyer)}</div></td>
+      <td class="o-no">${copyBtn(o.order_no, '訂單編號')}${shopLine(o, showShop)}${orderTags(o)}<div class="text-muted">${esc(o.buyer)}</div>${orderTotal(o)}</td>
       <td>${esc(o.ship_by)}</td>
       <td class="o-items">${countLine(o)}${o.items.map((i) => `<div class="${i.picked ? 'picked' : ''}">${itemLabel(i, o)} <b>×${i.qty}</b></div>`).join('')}${orderNotes(o)}</td>
       ${carrier ? `<td class="o-carrier">${esc(o.carrier)}<br>${trackingBtn(o)}</td>` : ''}
