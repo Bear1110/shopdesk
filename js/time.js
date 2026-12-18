@@ -27,10 +27,10 @@ export function normRun(s, today = '') {
 }
 /** 撈取時間（'YYYY-MM-DD HH:MM'，台灣時間）→ 毫秒。照台灣時間算，不管瀏覽器在哪個時區 */
 export const runTime = (run) => Date.parse(`${run.replace(' ', 'T')}+08:00`);
-/** 同一次撈取：AI agent 一頁一頁寫，撈取時間可能差幾分鐘。這麼多分鐘內的都算同一次 */
 /** '2026-12-18 22:15' → '12/18 22:15'、'2026-12-18' → '12/18'（畫面上的短日期） */
 export const shortAt = (at) => String(at ?? '').replace(/^\d{4}-(\d\d)-(\d\d)/, '$1/$2');
 
+/** 同一次撈取：AI agent 一頁一頁寫，撈取時間可能差幾分鐘。這麼多分鐘內的都算同一次 */
 export const RUN_GAP_MS = 30 * 60000;
 
 /** day（'YYYY-MM-DD'）加 n 天（負的往前） */

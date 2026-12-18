@@ -102,7 +102,7 @@ function filtersHTML(groups) {
       <input class="search-input" id="pf-search" type="search" placeholder="搜尋商品…" title="可以搜名稱、品牌、規格、條碼、標籤、備註、地點" value="${esc(state.q)}">
       ${more.length ? `<button type="button" class="btn btn-outline btn-sm pf-adv${moreOn ? ' on' : ''}" data-action="pf-adv" aria-expanded="${state.filtersOpen}">${icon('sliders')}篩選${moreOn ? ` <b>${moreOn}</b>` : ''}</button>` : ''}
     </div>
-    <div class="pf-quick">${quick.map((g) => `<div class="filter-chips">${chipsOf(g)}</div>`).join('')}</div>
+    <div class="pf-quick chips-scroll">${quick.map((g) => `<div class="filter-chips">${chipsOf(g)}</div>`).join('')}</div>
     ${more.length ? `<div class="pf-groups" id="pf-more"${state.filtersOpen ? '' : ' hidden'}>${more.map((g) => `<div class="pf-group"><span class="pf-label">${g.label}</span><div class="filter-chips">${chipsOf(g)}</div></div>`).join('')}</div>` : ''}
     ${on.length ? `<p class="pf-current">目前篩選：<b>${esc(on.map((g) => state.filters[g.key]).join('、'))}</b><a href="#products" data-action="pf-clear">清除篩選</a></p>` : ''}`;
 }
@@ -164,7 +164,7 @@ export function renderProducts(page) {
   const look = { first: photos.firsts(), defaults: { status: firstOf('status'), condition: firstOf('condition') } }; // 列表每列要的，搜尋時重用
   const rp = repriceUi.listParts();
   const alerts = alertsOf([
-    missing.length && alertRow({ title: `有 ${missing.length} 個蝦皮商品還沒對到商品`, sub: '揀貨單不知道放哪、包好也不會扣庫存', link: '<a href="#pf-missing" data-action="goto-missing">處理 ›</a>' }),
+    missing.length && alertRow({ title: `有 ${missing.length} 個蝦皮商品還沒對到商品`, sub: '揀貨單不知道放哪、包好也不會扣庫存', narrowSub: false, link: '<a href="#pf-missing" data-action="goto-missing">處理 ›</a>' }),
     shopeeUi.listHint(all, sh),
     rp.alert,
   ]);

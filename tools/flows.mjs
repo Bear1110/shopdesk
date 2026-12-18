@@ -148,7 +148,7 @@ await sleep(1500);
 // 揀貨單：兩個賣場的同一個商品合成一列、標各幾件
 await go('#pick');
 const fairy = await js(`[...document.querySelectorAll('.pick-row')].find((r) => r.textContent.includes('Fairy'))?.textContent.replace(/\\s+/g, ' ')`);
-await check('揀貨單：兩個賣場的同一個商品合成一列，標出各幾件（甲店 2、乙店 1）', fairy?.includes('甲店 2') && fairy?.includes('乙店 Royal Windsor 1'), fairy);
+await check('揀貨單：兩個賣場的同一個商品合成一列，標出各幾件（甲店 2、乙店 1）', fairy?.includes('甲店 2') && fairy?.includes('乙店 1'), fairy);
 await check('揀貨單：對到的商品大字寫自己的商品名稱、小字寫蝦皮的', fairy?.includes('Fairy 洗碗精 檸檬320ml') && fairy?.includes('蝦皮：英國進口 Fairy洗碗精 320ml'), fairy);
 await click('.pick-go');
 await check('揀貨單：對到的商品點名稱旁的 › 跳到那個商品', (await js('location.hash')).startsWith('#product='));
@@ -397,13 +397,15 @@ await click('[data-action=time-edit]');
 await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(await js(`!!document.querySelector('.hour-grid')`)) && await js(`[...document.querySelectorAll('.settings-row')].some((r) => r.textContent.includes('每天 09:00、15:00（台灣時間）'))`));
 
 // 每一頁：電腦、手機都沒有左右捲動
+// 頁面裡用：這幾個元素在同一行（中線差不到 6px；連結和按鈕高度差一點點）
+const SAME_ROW = 'const sameRow = (b) => { const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6); };';
 for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   await size(w, h);
   for (const hash of ['#pick', '#orders', '#products', '#product=1', '#reprice', '#stats', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
-    if (prefix === '手機' && hash === '#orders') await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));
     if (prefix === '手機' && hash === '#orders') {
+      await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));
       await check('手機訂單頁：「開始包」是整條大按鈕、寫還沒包幾筆，標題列沒有小的', await js(`(() => { const b = [...document.querySelectorAll('#page [data-action=pack-start]')]; return b.length === 1 && b[0].classList.contains('batch-cta') && /還沒包 \\d+ 筆/.test(b[0].textContent); })()`));
       await check('手機訂單頁：訂單編號和賣場短名同一行', await js(`(() => { const t = document.querySelector('.order-card .order-top'); return !!t?.querySelector('.order-no') && !!t.querySelector('.shop-tag') && !t.textContent.includes('Royal'); })()`));
     }
@@ -413,7 +415,7 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機商品詳細：庫存標題只寫件數和批數', await js(`(() => { const m = [...document.querySelectorAll('#page .card-meta')].find((e) => e.innerText.includes('批')); return !!m && !m.innerText.includes('壓了'); })()`));
     }
     if (prefix === '手機' && hash === '#reprice') {
-      await check('手機調價申請：取消、複製、完成三顆擠得進一行（取消在左邊、像連結）', await js(`(() => { const b = [...document.querySelectorAll('.reprice-req.open .reprice-actions .btn')]; const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.length === 3 && b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6) && b[0].dataset.action === 'rp-cancel' && b[0].classList.contains('btn-ghost'); })()`));
+      await check('手機調價申請：取消、複製、完成三顆擠得進一行（取消在左邊、像連結）', await js(`(() => { ${SAME_ROW} const b = [...document.querySelectorAll('.reprice-req.open .reprice-actions .btn')]; return b.length === 3 && sameRow(b) && b[0].dataset.action === 'rp-cancel' && b[0].classList.contains('btn-ghost'); })()`));
       await check('手機調價申請：時間寫 12/18（不是 12-18）', await js(`[...document.querySelectorAll('.reprice-when')].every((e) => /\\d\\d\\/\\d\\d \\d\\d:\\d\\d/.test(e.textContent) && !/\\d\\d-\\d\\d /.test(e.textContent))`));
     }
     if (prefix === '手機' && hash === '#stats') {
@@ -425,7 +427,7 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機設定：蝦皮訂單標題寫「更新」不寫「撈取」', await js(`(() => { const t = document.querySelector('#page .card-meta')?.textContent ?? ''; return !t.includes('撈'); })()`));
     }
     if (prefix === '手機' && hash === '#products') {
-      await check('手機商品頁：標題列四顆按鈕擠得進一行（用短字）', await js(`(() => { const b = [...document.querySelectorAll('#page .card-header .header-actions > *')]; const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.length === 4 && b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6) && b.at(-1).innerText.trim() === '新增'; })()`));
+      await check('手機商品頁：標題列四顆按鈕擠得進一行（用短字）', await js(`(() => { ${SAME_ROW} const b = [...document.querySelectorAll('#page .card-header .header-actions > *')]; return b.length === 4 && sameRow(b) && b.at(-1).innerText.trim() === '新增'; })()`));
       await check('手機商品頁：提醒只留標題，小字只留有連結的', await js(`[...document.querySelectorAll('#page .alert-row > div > span')].every((e) => (getComputedStyle(e).display === 'none') === !e.querySelector('a'))`));
       await check('手機商品頁：快速篩選同一行', await js(`new Set([...document.querySelectorAll('.pf-quick .filter-chip')].map((e) => Math.round(e.getBoundingClientRect().top))).size === 1`));
     }

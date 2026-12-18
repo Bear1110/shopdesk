@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
-import { pickList, shopeeSub, quickFilters, applyFilter, shopShort } from './orders.js';
+import { pickList, shopeeSub, quickFilters, applyFilter } from './orders.js';
 import { packMark, voidMark, sentMark, pickKeyOf, itemKey } from './keys.js';
 import { productLabel } from './inventory.js';
 import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
@@ -57,7 +57,7 @@ const STATE_TAG = {
 const shopLine = (o, showShop) => (showShop && o.shop ? `<div class="order-shop">${shopTag(o.shop, null, showShop)}</div>` : '');
 const orderTags = (o) => `<div class="order-head">${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">蝦皮：已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}</div>`;
 /** 訂單卡、包貨視窗最上面：訂單編號＋賣場短名同一行（短名不會長到換行） */
-const orderTop = (o, showShop, cls = '') => `<div class="order-top ${cls}">${copyBtn(o.order_no, '訂單編號')}${showShop && o.shop ? shopTag(o.shop, null, showShop, shopShort(o.shop)) : ''}</div>`;
+const orderTop = (o, showShop, cls = '') => `<div class="order-top ${cls}">${copyBtn(o.order_no, '訂單編號')}${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}</div>`;
 const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
 /** 訂單的按鈕：清單上的「包好了」；要確認的「寄出了／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
@@ -143,9 +143,11 @@ export function renderOrders(item) {
   const count = (k) => all.filter(SCOPES[k].test).length;
   const problem = sourceProblem(m);
   const noLines = m.lines.length ? '' : noPending(m);
-  const packStart = count('todo') && !problem; // 手機上是一整條大按鈕（跟揀貨頁的「開始揀貨」一樣），電腦放在標題列
+  const todo = count('todo');
+  const mobile = isMobile();
+  const packStart = todo && !problem; // 手機上是一整條大按鈕（跟揀貨頁的「開始揀貨」一樣），電腦放在標題列
   const confirming = scope === 'gone'; // 看「要確認」（沒有要確認的了 scope 會是 todo）
-  const view = isMobile() ? 'card' : state.orderView; // 手機上清單排出來跟卡片差不多：一律卡片，不放切換
+  const view = mobile ? 'card' : state.orderView; // 手機上清單排出來跟卡片差不多：一律卡片，不放切換
   const itemName = state.orderItem && (pickList(m.lines, { products: m.products }).find((p) => p.key === state.orderItem)?.product ?? '這個商品');
   page.innerHTML = `
     <section class="card">
@@ -153,14 +155,14 @@ export function renderOrders(item) {
         <h3>${icon('clipboard')}訂單${problem ? '' : info(`一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → 你在這裡按「包好了」 → 從蝦皮的待出貨消失（寄出了）。
 揀貨和「還沒包」只看你有沒有按「包好了」；標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。
 「全部」還有之前在蝦皮出現過的（最近約一個半月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
-包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
+包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${todo} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
-          ${packStart && !isMobile() ? `<button type="button" class="btn btn-primary btn-sm" data-action="pack-start" title="${PACK_TIP}">${icon('box')}開始包</button>` : ''}
+          ${packStart && !mobile ? `<button type="button" class="btn btn-primary btn-sm" data-action="pack-start" title="${PACK_TIP}">${icon('box')}開始包</button>` : ''}
         </div>
       </div>
       ${fetchLine(m)}
-      ${packStart && isMobile() ? `<button type="button" class="btn btn-primary batch-cta" data-action="pack-start" title="${PACK_TIP}">${icon('box')}開始包<small>還沒包 ${count('todo')} 筆</small></button>` : ''}
+      ${packStart && mobile ? `<button type="button" class="btn btn-primary batch-cta" data-action="pack-start" title="${PACK_TIP}">${icon('box')}開始包<small>還沒包 ${todo} 筆</small></button>` : ''}
       ${alertsOf([
         !confirming && !problem && goneNote(m),
         confirming && alertRow({ tone: 'note', title: '一筆一筆確認後按「寄出了」或「取消了」', sub: '寄出了：對到商品的會扣庫存。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。' }),
@@ -171,7 +173,7 @@ export function renderOrders(item) {
         ${problem ? '' : `<input class="search-input" id="search" type="search" placeholder="搜尋訂單、買家、商品…" title="可以搜訂單編號、買家、商品、物流單號" value="${esc(state.q.orders)}">`}
         <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
           `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
-        ${isMobile() || problem ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
+        ${mobile || problem ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
       </div>
       ${problem || `${orderFilterChips(scoped)}
       <div id="order-list">${orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view)}</div>`}

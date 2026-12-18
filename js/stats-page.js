@@ -5,11 +5,10 @@
 import * as db from './db.js';
 import { model } from './model.js';
 import { recentSold } from './stats.js';
-import { shiftDay } from './time.js';
+import { shiftDay, shortAt } from './time.js';
 import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel } from './inventory.js';
 import { periodStats, firstDay, change } from './stats.js';
 import { esc, fmt, icon, guide, local } from './ui.js';
-import { shopShort } from './orders.js';
 import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile } from './view.js';
 
 const PERIODS = { 7: '7 天', 30: '30 天', all: '全部' };
@@ -53,7 +52,6 @@ export function renderStats() {
   // 前一段一樣長的（「全部」沒有前一段）。讀到的訂單要整段都涵蓋才比：剛開始用、前一段只有幾天的資料，會比出 ▲500% 這種假的
   const prev = days && start && start <= prevFrom ? periodStats(orders, { from: prevFrom, to: prevTo }) : null;
   const prevLabel = prev ? `${prev.from}～${prev.to}` : '';
-  const short = (d) => d.slice(5).replace('-', '/');
   const stacked = m.multiShop; // 看全部賣場、而且有好幾個：每天的長條照賣場分顏色
   const order = (shop) => m.shopNames.indexOf(shop);
   const segsOf = (d) => (stacked ? [...d.shops].sort((a, b) => order(a[0]) - order(b[0])).map(([shop, v]) => ({ v, cls: shopColor(shop, m.shopNames) })) : [{ v: d.orders }]);
@@ -68,7 +66,7 @@ export function renderStats() {
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('chart')}統計<small class="card-meta">${esc(short(from))}～${esc(short(today))} · ${s.days.length} 天</small></h3>
+        <h3>${icon('chart')}統計<small class="card-meta">${esc(shortAt(from))}～${esc(shortAt(today))} · ${s.days.length} 天</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
           <select id="stats-period" data-segmented aria-label="期間">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}" ${period === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -84,8 +82,8 @@ export function renderStats() {
         ${tile('平均一筆', s.priced ? money(avg) : '—', note([s.priced < s.orders ? `只算有價格的 ${s.priced} 筆` : '', s.cancelled ? `取消 ${s.cancelled} 筆（不算）` : ''].filter(Boolean).join('；')))}
       </div>
       <h4 class="stat-h">每天幾筆訂單</h4>
-      ${bars(s.days.map((d) => ({ label: short(d.day), title: dayTitle(d), segs: segsOf(d) })), { ticks: tick })}
-      ${stacked ? `<p class="chart-legend">${m.shopNames.map((n) => shopTag(n, null, m.shopNames, shopShort(n))).join('')}</p>` : ''}
+      ${bars(s.days.map((d) => ({ label: shortAt(d.day), title: dayTitle(d), segs: segsOf(d) })), { ticks: tick })}
+      ${stacked ? `<p class="chart-legend">${m.shopNames.map((n) => shopTag(n, null, m.shopNames)).join('')}</p>` : ''}
       ${stacked && s.shops.length > 1 ? shopTable(s, m) : ''}
       <div class="stat-cols">
         <div><h4 class="stat-h">星期幾比較多單</h4>
@@ -103,7 +101,7 @@ export function renderStats() {
 /** 各賣場：筆數、件數、營業額、佔幾成 */
 function shopTable(s, m) {
   return `<div class="table-wrap"><table class="stat-table"><thead><tr><th>賣場</th><th class="num">訂單</th><th class="num">件數</th><th class="num">營業額</th><th class="num">佔</th></tr></thead><tbody>
-    ${s.shops.map((x) => `<tr><td>${shopTag(x.shop, null, m.shopNames, shopShort(x.shop))}</td><td class="num">${fmt(x.orders, 0)}</td><td class="num">${fmt(x.units, 0)}</td><td class="num">${x.revenue ? money(x.revenue) : '—'}</td><td class="num">${fmt((x.orders / s.orders) * 100, 0)}%</td></tr>`).join('')}
+    ${s.shops.map((x) => `<tr><td>${shopTag(x.shop, null, m.shopNames)}</td><td class="num">${fmt(x.orders, 0)}</td><td class="num">${fmt(x.units, 0)}</td><td class="num">${x.revenue ? money(x.revenue) : '—'}</td><td class="num">${fmt((x.orders / s.orders) * 100, 0)}%</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -137,15 +135,16 @@ function stockHealth(today, allOrders) {
   const idle = rows.filter((r) => isIdle(r.s)).sort((a, b) => b.worth.value - a.worth.value);
   const worth = rows.reduce((n, r) => n + r.worth.value, 0);
   const item = (r, right) => `<li><a href="#product=${r.p.id}">${esc(productLabel(r.p))}</a><span>${right}</span></li>`;
+  const lists = [ // 有的才列
+    ['快賣完', low, (r) => `剩 ${fmt(r.s.qty, 0)} 件 · 約 <b>${r.left}</b> 天`],
+    ['賣不動', idle, (r) => `${fmt(r.s.qty, 0)} 件${r.worth.value ? ` · 壓 <b>${money(r.worth.value)}</b>` : ''}`],
+  ].filter(([, list]) => list.length);
   return `<section class="card">
     <div class="card-header"><h3>${icon('box')}庫存健康<small class="card-meta">${rows.filter((r) => r.s.qty > 0).length} 種有庫存${worth ? ` · 壓了 ${money(worth)}` : ''}</small></h3></div>
     ${guide('怎麼算', `全部賣場的訂單，不管上面選哪個賣場。「快賣完」：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。「賣不動」：有庫存、最近 30 天一件都沒賣，壓的錢多的在前面。`)}
-    ${low.length || idle.length ? `<div class="stat-cols">
-      ${low.length ? `<div><h4 class="stat-h">快賣完 <small>${low.length}</small></h4>
-        <ul class="stat-list">${low.slice(0, 10).map((r) => item(r, `剩 ${fmt(r.s.qty, 0)} 件 · 約 <b>${r.left}</b> 天`)).join('')}</ul></div>` : ''}
-      ${idle.length ? `<div><h4 class="stat-h">賣不動 <small>${idle.length}</small></h4>
-        <ul class="stat-list">${idle.slice(0, 10).map((r) => item(r, `${fmt(r.s.qty, 0)} 件${r.worth.value ? ` · 壓 <b>${money(r.worth.value)}</b>` : ''}`)).join('')}</ul></div>` : ''}
-    </div>` : '<p class="form-hint">目前沒有快賣完或賣不動的商品。</p>'}
+    ${lists.length ? `<div class="stat-cols">${lists.map(([title, list, text]) => `<div><h4 class="stat-h">${title} <small>${list.length}</small></h4>
+        <ul class="stat-list">${list.slice(0, 10).map((r) => item(r, text(r))).join('')}</ul></div>`).join('')}</div>`
+      : '<p class="form-hint">目前沒有快賣完或賣不動的商品。</p>'}
   </section>`;
 }
 

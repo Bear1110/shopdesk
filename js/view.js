@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
-import { shopLabel, shopShort } from './orders.js';
+import { shopShort } from './orders.js';
 import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
@@ -50,7 +50,7 @@ export function sourceMeta(m) {
 }
 
 /** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」 */
-const runLabel = (run, today) => `${run.slice(0, 10) === today ? '今天' : run.slice(5, 10).replace('-', '/')} ${run.slice(11)}`;
+const runLabel = (run, today) => `${run.slice(0, 10) === today ? '今天' : shortAt(run.slice(0, 10))} ${run.slice(11)}`;
 
 const LATE_TIP = 'AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程（或它這次的回報：筆數對不上時會整批不寫）。';
 
@@ -69,7 +69,7 @@ export function fetchLine(m) {
     return mark ? `<p class="shop-runs">${mark}</p>` : '';
   }
   return `<p class="shop-runs"><span class="text-muted">更新</span>${shops.map((s) =>
-    `<span class="${s.shop === m.shop ? 'on' : ''}">${shopTag(s.shop, null, m.shopNames, shopShort(s.shop))} ${esc(runLabel(s.run, m.today))}${lateMark(s)}</span>`).join('')}</p>`;
+    `<span class="${s.shop === m.shop ? 'on' : ''}">${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}${lateMark(s)}</span>`).join('')}</p>`;
 }
 
 /**
@@ -114,8 +114,8 @@ export const shopColor = (name, names = []) => `shop-c${names.includes(name) ? n
  * 賣場標籤：色點＋名稱（＋件數 n）。顏色照賣場在 names（current().shopNames）裡的順序，
  * 好幾個賣場混在一起時一眼分得出來（照名稱雜湊的話兩個賣場可能撞同一色）。不在 names 裡的（很久沒撈的賣場的舊訂單）灰色
  */
-export const shopTag = (name, n, names = [], label = shopLabel(name)) =>
-  `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(label)}${n == null ? '' : ` <b>${n}</b>`}</span>`;
+export const shopTag = (name, n, names = []) =>
+  `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(shopShort(name))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 
 /** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
 export function shopTabs(m) {
@@ -178,8 +178,9 @@ export const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${
 /** 按鈕的字：電腦寫長的、手機寫短的（擠得進一行） */
 export const labels = (long, short) => `<span class="lbl-long">${long}</span><span class="lbl-short">${short}</span>`;
 
-export const alertRow = ({ title, sub = '', link = '', tone = 'warn' }) =>
-  `<div class="alert-row alert-${tone}">${icon(tone === 'warn' ? 'alert' : 'info')}<div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>${link}</div>`;
+/** narrowSub false：小字只是補充說明，手機上不寫（一頁好幾條提醒時不要佔掉半個畫面） */
+export const alertRow = ({ title, sub = '', link = '', tone = 'warn', narrowSub = true }) =>
+  `<div class="alert-row alert-${tone}">${icon(tone === 'warn' ? 'alert' : 'info')}<div><b>${title}</b>${sub ? `<span${narrowSub ? '' : ' class="wide-only"'}>${sub}</span>` : ''}</div>${link}</div>`;
 
 /** 頁首的提醒們（alertRow 的 HTML，假的跳過）：包成一塊；都沒有回傳 '' */
 export function alertsOf(list) {

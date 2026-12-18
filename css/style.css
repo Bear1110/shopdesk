@@ -884,8 +884,10 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-table .order-alert { font-size: 0.8rem; }
 @media (max-width: 599px) {
   /* 訂單的快速篩選：一列左右滑，不要折成兩三列把訂單擠到下面（留細捲軸：看得出右邊還有） */
-  .filter-chips.chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; margin-right: -12px; padding-right: 12px; }
-  .filter-chips.chips-scroll .filter-chip { flex: none; }
+  .chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; margin-right: -12px; padding-right: 12px; }
+  .chips-scroll .filter-chip { flex: none; }
+  /* 提醒的小字只在電腦上（alertRow 的 narrowSub: false）：手機只留標題和「處理 ›」 */
+  .alert-row .wide-only { display: none; }
 }
 
 /* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */
@@ -977,12 +979,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .pf-quick .filter-chips { margin-bottom: 0; }
 .pf-quick .filter-chips + .filter-chips { padding-left: 12px; border-left: 1px solid var(--border-color); } /* 狀態｜提醒 中間一條線 */
 @media (max-width: 599px) {
-  /* 手機：快速篩選一列左右滑（跟訂單頁一樣），不折成兩行 */
-  .pf-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; margin-right: -12px; padding-right: 12px; }
-  .pf-quick .filter-chips { flex-wrap: nowrap; flex: none; }
-  .pf-quick .filter-chip { flex: none; }
-  /* 手機：提醒只留標題和「處理 ›」；小字裡有可以點的（蝦皮庫存的篩選連結）才留 */
-  .products-page .alert-row > div > span:not(:has(a)) { display: none; }
+  .pf-quick .filter-chips { flex-wrap: nowrap; flex: none; } /* 一列左右滑（.chips-scroll），兩組之間不折行 */
 }
 #pf-more { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-input); }
 .pf-current { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 4px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
@@ -1024,7 +1021,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .reprice-price b { color: var(--accent-hover); }
 .reprice-tip { margin: 8px 0 0; }
 .reprice-ok { color: var(--green); font-weight: 600; white-space: nowrap; }
-.reprice-ok .i, .reprice-ok svg { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
+.reprice-ok .i { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
 .reprice-why { flex-basis: 100%; padding-left: 1.6rem; color: var(--text-secondary); font-size: 0.8rem; }
 .reprice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .reprice-cancel { margin-right: auto; padding-left: 0; } /* 取消申請靠左、像連結 */
