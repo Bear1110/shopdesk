@@ -243,7 +243,7 @@ export function renderProduct(page, id) {
   const covered = new Set(onList.flatMap((x) => x.keys));
   const chips = [...onList, ...shopee.filter((k) => !covered.has(k)).map((k) => ({ label: keyLabel(k) || k.replace('｜', ' · '), keys: [k] }))];
   const dl = (k, v) => (v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '');
-  const info = [ // 有填的才列，全部空白就不畫（不然標題下面空一大塊）
+  const facts = [ // 有填的才列，全部空白就不畫（不然標題下面空一大塊）
     dl('條碼', esc(p.barcode)), dl('標籤', tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join(' ')),
     dl('備註', esc(p.note).replace(/\n/g, '<br>')),
   ].join('');
@@ -254,24 +254,25 @@ export function renderProduct(page, id) {
         <h3>${esc(productLabel(p))}<small class="card-meta">${esc(p.status || '')}</small></h3>
         <div class="header-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-product" data-id="${p.id}">${icon('pencil')}編輯</button></div>
       </div>
+      ${facts ? `<dl class="info-grid">${facts}</dl>` : ''}
       ${priceCard(p)}
       ${salesCard(p, s)}
     </section>
     <section class="card">
       <div class="card-header">
-        <h3>${icon('box')}庫存<small class="card-meta">${fmt(s.qty, 0)} 件 · ${s.lots.length} 批${worthText(p, s)}</small></h3>
+        <h3>${icon('box')}庫存<small class="card-meta">${labels(`${fmt(s.qty, 0)} 件 · ${s.lots.length} 批${worthText(p, s)}`, `${fmt(s.qty, 0)} 件 · ${s.lots.length} 批`)}</small></h3>
         <div class="header-actions"><button type="button" class="btn btn-primary btn-sm" data-action="add-lot" data-id="${p.id}">${icon('plus')}進貨</button></div>
       </div>
       ${guide('怎麼用', '先到期的排前面，先賣。改數量要選原因，會記到試算表「庫存異動」。')}
       ${s.lots.length ? `<div class="lot-list">${s.lots.map((l) => lotRow(l, today, normal)).join('')}</div>` : '<div class="empty-state">沒有庫存。按「進貨」加一批。</div>'}
     </section>
     <section class="card">
-      <div class="settings-row">
-        <div><b>對到的蝦皮商品</b><p class="form-hint">揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。</p>${shopeeUi.detailHTML(p)}
-          <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join('\n'))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div></div>
-        <button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}加上蝦皮商品</button>
+      <div class="card-header">
+        <h3>${icon('inbox')}對到的蝦皮商品${info('揀貨單靠這個知道它放哪（正常、最早到期那批的地點）。')}</h3>
+        <div class="header-actions"><button type="button" class="btn btn-outline btn-sm" data-action="link-shopee" data-id="${p.id}">${icon('plus')}${labels('加上蝦皮商品', '加上')}</button></div>
       </div>
-      ${info ? `<dl class="info-grid">${info}</dl>` : ''}
+      ${shopeeUi.detailHTML(p)}
+      <div class="filter-chips">${chips.map((c) => `<span class="filter-chip">${esc(c.label)} <button type="button" class="chip-x" data-action="unlink-shopee" data-id="${p.id}" data-keys="${esc(c.keys.join('\n'))}" aria-label="拿掉">${icon('x')}</button></span>`).join('') || '<span class="text-muted">還沒有</span>'}</div>
     </section>
     ${photoCard(p)}`;
   const file = $('#photo-file');
@@ -352,12 +353,15 @@ function lotRow(l, today, normal) {
 
 // ---------------------------------------------------------------- 視窗
 
+/** '2026-12-18 22:15' → '12/18 22:15'（價格紀錄一行放得下；完整的在 title） */
+const shortAt = (at) => String(at ?? '').replace(/^\d{4}-(\d\d)-(\d\d)/, '$1/$2');
+
 /** 商品詳細的價格：大字＋「改價格」＋最近改過的紀錄（db 的 prices 表，js/catalog.js 存商品時記） */
 function priceCard(p) {
   const big = Object.entries(PRICE_FIELDS).map(([f, x]) => // 賣價一樣大；成本是自己看的，小一點、灰一點
     `<div class="${x.sell ? 'sell' : 'cost'}"><span>${x.label}</span><b>${p[f] ? money(p[f]) : '—'}</b></div>`).join('');
   const history = catalog.priceHistory(p.id);
-  const row = (h) => `<li><span class="text-muted">${esc(h.at)}</span> ${PRICE_FIELDS[h.field]?.label ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.note ? ` <span class="price-note">${esc(h.note)}</span>` : ''}${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
+  const row = (h) => `<li><span class="text-muted" title="${esc(h.at)}">${esc(shortAt(h.at))}</span> ${PRICE_FIELDS[h.field]?.label ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.note ? ` <span class="price-note">${esc(h.note)}</span>` : ''}${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
   return `<div class="price-box">
     <div class="price-big">${big}</div>
     <div class="header-actions">

@@ -407,6 +407,11 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機訂單頁：「開始包」是整條大按鈕、寫還沒包幾筆，標題列沒有小的', await js(`(() => { const b = [...document.querySelectorAll('#page [data-action=pack-start]')]; return b.length === 1 && b[0].classList.contains('batch-cta') && /還沒包 \\d+ 筆/.test(b[0].textContent); })()`));
       await check('手機訂單頁：訂單編號和賣場短名同一行', await js(`(() => { const t = document.querySelector('.order-card .order-top'); return !!t?.querySelector('.order-no') && !!t.querySelector('.shop-tag') && !t.textContent.includes('Royal'); })()`));
     }
+    if (prefix === '手機' && hash === '#product=1') {
+      await check('手機商品詳細：備註在最上面那張卡（不在蝦皮那張）', await js(`(() => { const dl = document.querySelector('#page .info-grid'); return !!dl && dl.closest('.card') === document.querySelector('#page .card') && dl.textContent.includes('放下層'); })()`));
+      await check('手機商品詳細：價格紀錄的日期寫短的（12/18）', await js(`[...document.querySelectorAll('.price-history li > .text-muted:first-child')].every((e) => /^\\d\\d\\/\\d\\d \\d\\d:\\d\\d$/.test(e.textContent))`));
+      await check('手機商品詳細：庫存標題只寫件數和批數', await js(`(() => { const m = [...document.querySelectorAll('#page .card-meta')].find((e) => e.innerText.includes('批')); return !!m && !m.innerText.includes('壓了'); })()`));
+    }
     if (prefix === '手機' && hash === '#products') {
       await check('手機商品頁：標題列四顆按鈕擠得進一行（用短字）', await js(`(() => { const b = [...document.querySelectorAll('#page .card-header .header-actions > *')]; const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.length === 4 && b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6) && b.at(-1).innerText.trim() === '新增'; })()`));
       await check('手機商品頁：提醒只留標題，小字只留有連結的', await js(`[...document.querySelectorAll('#page .alert-row > div > span')].every((e) => (getComputedStyle(e).display === 'none') === !e.querySelector('a'))`));

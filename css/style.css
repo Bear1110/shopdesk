@@ -1044,7 +1044,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 /* 商品詳細：對到的蝦皮規格（價格、庫存），js/shopee-ui.js */
 .shopee-items { margin: 4px 0 8px; font-size: 0.85rem; }
 .shopee-items ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.price-history .price-note { padding: 0 6px; border-radius: 4px; background: var(--accent-subtle); }
+.price-history .price-note { display: inline-block; max-width: 100%; padding: 0 6px; border-radius: 4px; background: var(--accent-subtle); } /* 放不下整塊換行，不會底色斷成兩截 */
 .product-locs { font-size: 0.8rem; text-align: right; max-width: 18rem; }
 .product-qty { display: flex; flex-direction: column; align-items: flex-end; min-width: 3.5rem; }
 .product-qty b { font-size: 1.25rem; color: var(--text-heading); }
