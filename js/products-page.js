@@ -360,8 +360,9 @@ function priceCard(p) {
   const row = (h) => `<li><span class="text-muted">${esc(h.at)}</span> ${PRICE_FIELDS[h.field]?.label ?? esc(h.field)} ${h.old ? `${money(h.old)} → ` : ''}<b>${h.new ? money(h.new) : '清空'}</b>${h.note ? ` <span class="price-note">${esc(h.note)}</span>` : ''}${h.who ? ` <span class="text-muted">${esc(h.who.split('@')[0])}</span>` : ''}</li>`;
   return `<div class="price-box">
     <div class="price-big">${big}</div>
-    <div class="header-actions"><button type="button" class="btn btn-outline btn-sm" data-action="rp-new" data-id="${p.id}" title="要改蝦皮上的價格：請處理的人去改，改好我們的價格跟著改">申請調價</button>
-      <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}">${icon('pencil')}改價格</button></div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}" title="只改這裡記的價格，蝦皮上不會跟著變（蝦皮已經改好了、或記錯了的時候用）">改價格</button>
+      <button type="button" class="btn btn-primary btn-sm" data-action="rp-new" data-id="${p.id}" title="要改蝦皮上的價格：請處理的人去改，改好我們的價格跟著改">${icon('tag')}申請調價</button></div>
   </div>
   ${history.length ? `<details class="price-history"${history.length <= 3 ? ' open' : ''}><summary>價格紀錄（${history.length}）</summary><ul>${history.map(row).join('')}</ul></details>` : ''}`;
 }

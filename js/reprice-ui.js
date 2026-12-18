@@ -12,15 +12,15 @@ import { isSpecial } from './shopee-file.js';
 const money = (n) => (n ? `$${fmt(n, 2)}` : '—');
 const who = (email) => esc(String(email || '').split('@')[0] || '（沒登入）');
 const STATUS = { open: ['還沒處理', 'tag-warn'], done: ['完成', 'tag-plain'], cancelled: ['取消了', 'tag-plain'] };
-/** 「拍賣 $349 · 商城 $359」：商品現在的賣價；好幾個規格價格不一樣的寫「$88–$95」（沒填價格的不算） */
-function nowPrices(products) {
-  return SELL_FIELDS.map((f) => {
-    const vals = products.map((p) => priceNum(p[f])).filter(Boolean);
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
-    return `${PRICE_FIELDS[f].short} ${!vals.length ? '—' : lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`}`;
-  }).join(' · ');
+/** 現在的價格「$349」；好幾個規格價格不一樣的寫「$88–$95」（沒填價格的不算） */
+function nowPrice(products, f) {
+  const vals = products.map((p) => priceNum(p[f])).filter(Boolean);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  return !vals.length ? '—' : lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`;
 }
+/** 「拍賣 $349 · 商城 $359」 */
+const nowPrices = (products) => SELL_FIELDS.map((f) => `${PRICE_FIELDS[f].short} ${nowPrice(products, f)}`).join(' · ');
 
 /** 商品頁要的：標題列的「調價申請」按鈕（還沒處理的張數）＋上面的提醒（有還沒處理的才有） */
 export function listParts() {
@@ -131,10 +131,11 @@ function newModal(preset = []) {
   const drawPicked = () => {
     $('#rp-picked').innerHTML = picked.length ? `<ul class="rp-picked">${picked.map(({ products, targets, reason }, i) => `<li>
       <div class="rp-picked-row">
-        <div class="rp-picked-name">${groupName(products, i)}<span class="text-muted">現在 ${nowPrices(products)}</span></div>
-        <div class="rp-picked-inputs">${SELL_FIELDS.map((f) => `<label>${PRICE_FIELDS[f].short}改成<input type="number" step="any" min="0" inputmode="decimal" data-rp-target="${f}" data-i="${i}" value="${esc(targets[f] ?? '')}"></label>`).join('')}
-          <button type="button" class="chip-x" data-rp-remove="${i}" aria-label="拿掉">${icon('x')}</button></div>
+        <div class="rp-picked-name">${groupName(products, i)}</div>
+        <button type="button" class="chip-x" data-rp-remove="${i}" aria-label="拿掉">${icon('x')}</button>
       </div>
+      <div class="rp-prices">${SELL_FIELDS.map((f) => `<label class="rp-price-row"><span class="rp-shop">${PRICE_FIELDS[f].short}</span><span class="rp-now" title="現在的價格">${nowPrice(products, f)}</span><span class="rp-arrow" aria-hidden="true">→</span>
+        <input type="number" step="any" min="0" inputmode="decimal" placeholder="改成多少（空白不改）" data-rp-target="${f}" data-i="${i}" value="${esc(targets[f] ?? '')}"></label>`).join('')}</div>
       <input class="rp-reason" type="text" data-rp-reason data-i="${i}" value="${esc(reason)}" placeholder="原因（可以不填，例如「對手漲到 $50」，會記進價格紀錄）">
     </li>`).join('')}</ul>` : '<p class="form-hint">還沒選商品：在上面搜尋。</p>';
   };
