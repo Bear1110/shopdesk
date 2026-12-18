@@ -2,6 +2,7 @@
 // 寫入走 js/shopee.js，規則在 js/shopee-file.js。
 
 import * as db from './db.js';
+import { shortAt } from './time.js';
 import * as shopee from './shopee.js';
 import { parseShopeeFile, byVid, itemsOf } from './shopee-file.js';
 import { $, modal, esc, fmt, toast, openModal, closeModal, modalHeader, local } from './ui.js';
@@ -10,13 +11,12 @@ import { firstOf } from './lists.js';
 import { render, alertRow } from './view.js';
 
 const money = (n) => `$${fmt(n, 0)}`;
-const md = (d) => String(d ?? '').slice(5).replace('-', '/'); // 2026-12-18 → 12/18
 const SHOP_KEY = 'shopee.shop'; // 上次選的賣場（這台裝置記）
 
 /** 商品列表的標籤：蝦皮售完／蝦皮還有貨（s：productRows 的 s） */
 export function listTag(s) {
   if (!s.shopeeAlert) return '';
-  const title = `蝦皮庫存 ${fmt(s.shopee.qty, 0)}（${md(s.shopee.at)} 匯入）`;
+  const title = `蝦皮庫存 ${fmt(s.shopee.qty, 0)}（${shortAt(s.shopee.at)} 匯入）`;
   return `<span class="tag ${s.shopeeAlert === SHOPEE_ALERTS.soldOut ? 'tag-bad' : 'tag-warn'}" title="${esc(title)}">${esc(s.shopeeAlert)}</span>`;
 }
 
@@ -30,7 +30,7 @@ export function listHint(rows, ov) {
   const diffs = shops.map((s) => [s, ov.diffs[s]?.length ?? 0]).filter(([, n]) => n);
   const links = [chip(SHOPEE_ALERTS.soldOut, '在賣但蝦皮售完'), chip(SHOPEE_ALERTS.stillListed, '沒在賣但蝦皮還有貨'),
     ...diffs.map(([s, n]) => `<a href="#products" data-action="shopee-diffs" data-shop="${esc(s)}">${esc(s)}價格不一樣 ${n} 個 ›</a>`)].filter(Boolean);
-  return alertRow({ tone: 'note', title: `蝦皮庫存：${shops.map((s) => `${esc(s)} ${md(at[s])}`).join('、')} 匯入`, sub: links.join(' · ') });
+  return alertRow({ tone: 'note', title: `蝦皮庫存：${shops.map((s) => `${esc(s)} ${shortAt(at[s])}`).join('、')} 匯入`, sub: links.join(' · ') });
 }
 
 /** 商品詳細：對到的蝦皮規格（匯入過的才有）的價格、庫存 */
@@ -39,7 +39,7 @@ export function detailHTML(p) {
   if (!mine.length) return '';
   const total = mine.reduce((n, x) => n + x.stock, 0);
   return `<div class="shopee-items"><p class="form-hint">蝦皮上：庫存一共 <b>${fmt(total, 0)}</b>${total ? '' : '（買家看得到、買不了）'}</p><ul>${mine.map((x) =>
-    `<li><span class="tag tag-plain">${esc(x.shop)}</span> ${esc(x.spec || x.name)} <b>${money(x.price)}</b> · 庫存 ${fmt(x.stock, 0)} <span class="text-muted">${md(x.at)} 匯入</span></li>`).join('')}</ul></div>`;
+    `<li><span class="tag tag-plain">${esc(x.shop)}</span> ${esc(x.spec || x.name)} <b>${money(x.price)}</b> · 庫存 ${fmt(x.stock, 0)} <span class="text-muted">${shortAt(x.at)} 匯入</span></li>`).join('')}</ul></div>`;
 }
 
 // ---------------------------------------------------------------- 匯入
@@ -140,7 +140,7 @@ function diffModal(shop) {
     }
     if (!chosen.length) { closeModal(); return; }
     const at = list[0].items[0].at;
-    const n = shopee.applyPrices(chosen, shop, `對蝦皮${shop}賣場商品檔（${md(at)} 匯入）`);
+    const n = shopee.applyPrices(chosen, shop, `對蝦皮${shop}賣場商品檔（${shortAt(at)} 匯入）`);
     closeModal();
     toast(`改了 ${n} 個商品的${label}`, 'success');
     render();

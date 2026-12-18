@@ -321,7 +321,7 @@ await check('調價申請：打勾馬上記下來', (await table('price_request_
 await click('[data-action=rp-done]');
 await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(350);
 await check('調價申請：完成後商品價格改成 459、價格紀錄寫單號', (await table('catalog')).find((p) => p.id === 1)?.price_auction === 459 && (await table('prices')).some((x) => x.product_id === 1 && x.new === 459 && x.note === `調價申請 ${rq.no}`) && (await table('price_requests'))[0]?.status === 'done');
-await check('調價申請：處理過的移到下面「處理過的」，標「有調」', await js(`!document.querySelector('[data-rp-item]') && [...document.querySelectorAll('.reprice-req')].some((r) => r.textContent.includes('有調'))`));
+await check('調價申請：處理過的移到下面「處理過的」，標「有調」', await js(`!document.querySelector('[data-rp-item]') && !!document.querySelector('.reprice-req .reprice-ok[aria-label="有調"]')`));
 // 所有款：搜尋結果旁「全部 N 款」一次加進來、填一次價格、拿掉其中一款；原因記進項目和價格紀錄
 await click('[data-action=rp-new]');
 await js(`(() => { const s = document.querySelector('#rp-search'); s.value = '湯匙'; s.dispatchEvent(new Event('input')); })()`);
@@ -411,6 +411,10 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機商品詳細：備註在最上面那張卡（不在蝦皮那張）', await js(`(() => { const dl = document.querySelector('#page .info-grid'); return !!dl && dl.closest('.card') === document.querySelector('#page .card') && dl.textContent.includes('放下層'); })()`));
       await check('手機商品詳細：價格紀錄的日期寫短的（12/18）', await js(`[...document.querySelectorAll('.price-history li > .text-muted:first-child')].every((e) => /^\\d\\d\\/\\d\\d \\d\\d:\\d\\d$/.test(e.textContent))`));
       await check('手機商品詳細：庫存標題只寫件數和批數', await js(`(() => { const m = [...document.querySelectorAll('#page .card-meta')].find((e) => e.innerText.includes('批')); return !!m && !m.innerText.includes('壓了'); })()`));
+    }
+    if (prefix === '手機' && hash === '#reprice') {
+      await check('手機調價申請：取消、複製、完成三顆擠得進一行（取消在左邊、像連結）', await js(`(() => { const b = [...document.querySelectorAll('.reprice-req.open .reprice-actions .btn')]; const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.length === 3 && b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6) && b[0].dataset.action === 'rp-cancel' && b[0].classList.contains('btn-ghost'); })()`));
+      await check('手機調價申請：時間寫 12/18（不是 12-18）', await js(`[...document.querySelectorAll('.reprice-when')].every((e) => /\\d\\d\\/\\d\\d \\d\\d:\\d\\d/.test(e.textContent) && !/\\d\\d-\\d\\d /.test(e.textContent))`));
     }
     if (prefix === '手機' && hash === '#products') {
       await check('手機商品頁：標題列四顆按鈕擠得進一行（用短字）', await js(`(() => { const b = [...document.querySelectorAll('#page .card-header .header-actions > *')]; const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.length === 4 && b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6) && b.at(-1).innerText.trim() === '新增'; })()`));

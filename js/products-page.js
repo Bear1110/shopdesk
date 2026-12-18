@@ -15,6 +15,7 @@ import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
 import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels } from './view.js';
+import { shortAt } from './time.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
 import * as repriceUi from './reprice-ui.js';
@@ -352,9 +353,6 @@ function lotRow(l, today, normal) {
 }
 
 // ---------------------------------------------------------------- 視窗
-
-/** '2026-12-18 22:15' → '12/18 22:15'（價格紀錄一行放得下；完整的在 title） */
-const shortAt = (at) => String(at ?? '').replace(/^\d{4}-(\d\d)-(\d\d)/, '$1/$2');
 
 /** 商品詳細的價格：大字＋「改價格」＋最近改過的紀錄（db 的 prices 表，js/catalog.js 存商品時記） */
 function priceCard(p) {

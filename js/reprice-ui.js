@@ -7,6 +7,7 @@ import { agentPrompt, progress } from './reprice-rules.js';
 import { $, modal, esc, fmt, icon, info, toast, openModal, closeModal, modalHeader, copyText, formModal } from './ui.js';
 import { PRICE_FIELDS, SELL_FIELDS, productLabel, familyLabel, familyKey, families, priceRange, searcher } from './inventory.js';
 import { render, alertRow, labels } from './view.js';
+import { shortAt } from './time.js';
 import { isSpecial } from './shopee-file.js';
 
 const money = (n) => (n ? `$${fmt(n, 2)}` : '—');
@@ -41,25 +42,27 @@ function itemLine(it, open, showWhy) {
     return `<li><label class="inline-check"><input type="checkbox" data-rp-item="${it.id}" ${it.result === 'done' ? 'checked' : ''}>
       <span class="reprice-name">${shop} ${name}</span>${price}</label>${why}</li>`;
   }
-  const mark = it.result === 'done' ? `<span class="reprice-ok">${icon('tick')}有調</span>` : '<span class="text-muted">沒調</span>';
-  return `<li><span class="reprice-name">${shop} ${name}</span>${price}${mark}${why}</li>`;
+  // 有調：前面一個綠色 ✓；沒調：灰色標籤。放最前面，一項一行
+  const mark = it.result === 'done' ? `<span class="reprice-ok" title="有調" aria-label="有調">${icon('tick')}</span>` : '<span class="tag tag-plain">沒調</span>';
+  return `<li><span class="reprice-name">${mark} ${shop} ${name}</span>${price}${why}</li>`;
 }
 
-const doneLabel = ({ done, total }) => `${icon('tick')}完成（勾了 ${done}／${total}）`;
+const doneLabel = ({ done, total }) => `${icon('tick')}${labels(`完成（勾了 ${done}／${total}）`, `完成 ${done}／${total}`)}`;
 
 function requestHTML(r, items) {
   const open = r.status === 'open';
   const [label, cls] = STATUS[r.status] ?? [r.status, 'tag-plain'];
-  const done = r.done_at ? ` · ${r.status === 'cancelled' ? '取消' : '完成'}：${who(r.done_by)} ${esc(r.done_at.slice(5, 16))}` : '';
+  const when = (at) => esc(shortAt(String(at).slice(0, 16)));
+  const done = r.done_at ? `<span>${r.status === 'cancelled' ? '取消' : '完成'}：${who(r.done_by)} ${when(r.done_at)}</span>` : '';
   return `<article class="reprice-req ${open ? 'open' : ''}" data-rp="${r.id}">
     <div class="reprice-head"><b>調價 ${esc(r.no)}</b><span class="tag ${cls}">${label}</span>
-      <span class="text-muted">申請：${who(r.by)} ${esc(r.at.slice(5, 16))}${done}</span></div>
+      <span class="reprice-when"><span>申請：${who(r.by)} ${when(r.at)}</span>${done}</span></div>
     ${r.note ? `<p class="reprice-note">${esc(r.note).replace(/\n/g, '<br>')}</p>` : ''}
     ${open ? '<p class="form-hint reprice-tip">蝦皮上改好的打勾，都處理完按「完成」。</p>' : ''}
     <ul class="reprice-items">${items.map((it, n) => itemLine(it, open, it.reason !== items[n - 1]?.reason)).join('')}</ul>
     ${open ? `<div class="reprice-actions">
-      <button type="button" class="btn btn-outline btn-sm" data-action="rp-copy" data-id="${r.id}">${icon('copy')}複製給 AI agent</button>
-      <button type="button" class="btn btn-outline btn-sm" data-action="rp-cancel" data-id="${r.id}">取消申請</button>
+      <button type="button" class="btn btn-ghost btn-sm reprice-cancel" data-action="rp-cancel" data-id="${r.id}">取消申請</button>
+      <button type="button" class="btn btn-outline btn-sm" data-action="rp-copy" data-id="${r.id}">${icon('copy')}${labels('複製給 AI agent', '複製指令')}</button>
       <button type="button" class="btn btn-primary btn-sm" data-action="rp-done" data-id="${r.id}">${doneLabel(progress(items))}</button>
     </div>` : ''}
   </article>`;
