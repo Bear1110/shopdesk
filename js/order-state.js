@@ -11,7 +11,7 @@
 //   清掉之後狀態只能從撈取紀錄算：沒有勾選、不見超過 goneHours → shipped。所以：
 //   - 清理照「日期」比：23:59 離開的，(forgetDays - 1) 天後就會清。這段時間要涵蓋 goneHours，要確認的訂單才不會先被清掉揀貨勾選，測試有擋
 //     （按「寄出了」「取消了」會加一個新勾選、從那時重算，不受影響）
-//   - 取消了的清掉之後會變成 shipped：voidDays 要比讀進來的訂單紀錄（約兩個月）長，讀得到的都還看得出是取消的
+//   - 取消了的清掉之後會變成 shipped：voidDays 要比讀進來的訂單紀錄（約一個半月）長，讀得到的都還看得出是取消的
 
 import { shiftDay, runTime, isDate, localTime } from './time.js';
 import { parseMark, voidMark, sentMark } from './keys.js';
@@ -21,7 +21,7 @@ import { orderList } from './orders.js';
 export const LIFE = {
   goneHours: 48, // 不在清單上多久以內算「不見了、要確認」；超過就當作已經寄出
   forgetDays: 3, // 不見、最後一次打勾都超過這麼多天：清掉勾選（AI agent 偶爾漏撈一筆時不會誤判）
-  // 按了「取消了」的留這麼多天，訂單總覽才看得出是取消的。要比「訂單紀錄」每次讀的那段（約兩個月，cloud/sheets.js）長：
+  // 按了「取消了」的留這麼多天，訂單總覽才看得出是取消的。要比「訂單紀錄」每次讀的那段（約一個半月，cloud/sheets.js）長：
   // 不然讀得到、勾選卻清掉了的取消訂單會變成 shipped、算進銷量和統計
   voidDays: 60,
 };

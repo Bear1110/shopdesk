@@ -21,8 +21,9 @@ export const SHEET_IDS = Object.fromEntries(SYNCED_TABLES.map((t) => [t, SCHEMA[
   for (const t of LOG_TABS) if (used.includes(t.sheetId)) throw new Error(`「${t.title}」分頁的 sheetId 跟資料表重複了`);
 }
 
-/** 「訂單紀錄」每次同步讀最後幾列：大約兩個月（一天撈兩次、一次十幾二十列）。存在瀏覽器裡，不能太大 */
-export const TAIL_ROWS = 1500;
+/** 「訂單紀錄」每次同步讀最後幾列：約一個半月（AI agent 大約每小時撈一次、沒出貨的每次都會再寫一遍，實際一天約 80 多列）。
+ * 存在瀏覽器裡（一列約 375 字，4000 列約 150 萬字，跟照片上限一樣大），不能再調大。要比 order-state.js 的 voidDays（60 天）短 */
+export const TAIL_ROWS = 4000;
 
 // A cell holds at most 50,000 characters.
 const MAX_CELL = 49000;

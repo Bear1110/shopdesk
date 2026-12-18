@@ -149,7 +149,7 @@ export function renderOrders(item) {
       <div class="card-header">
         <h3>${icon('clipboard')}訂單${problem ? '' : info(`一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → 你在這裡按「包好了」 → 從蝦皮的待出貨消失（寄出了）。
 揀貨和「還沒包」只看你有沒有按「包好了」；標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。
-「全部」還有之前在蝦皮出現過的（最近約兩個月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
+「全部」還有之前在蝦皮出現過的（最近約一個半月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
 包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}

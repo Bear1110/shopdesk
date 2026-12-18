@@ -1,6 +1,6 @@
 // 統計頁（#stats）：一段期間（7 天／30 天／讀到的全部）的訂單、件數、營業額、每天幾筆、各賣場、星期幾、熱賣商品、庫存健康。
 // 規則在 js/stats.js（有測試）；這裡只畫。圖是 CSS 長條（沒有圖表套件），滑過看數字。
-// 訂單紀錄只讀最後一段（約兩個月，docs/decisions.md 3），「全部」就是讀到的那些。
+// 訂單紀錄只讀最後一段（約一個半月，docs/decisions.md 3），「全部」就是讀到的那些。
 
 import * as db from './db.js';
 import { model } from './model.js';
@@ -73,7 +73,7 @@ export function renderStats() {
           <select id="stats-period" data-segmented aria-label="期間">${Object.entries(PERIODS).map(([k, v]) => `<option value="${k}" ${period === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         </div>
       </div>
-      ${guide('數字怎麼算', `從試算表「訂單紀錄」算（只讀最後一段，約兩個月${start ? `：最早是 ${esc(start)}` : ''}）。哪天的訂單：看下單時間，AI agent 沒填的話用撈到的那天（只是大概）。
+      ${guide('數字怎麼算', `從試算表「訂單紀錄」算（只讀最後一段，約一個半月${start ? `：最早是 ${esc(start)}` : ''}）。哪天的訂單：看下單時間，AI agent 沒填的話用撈到的那天（只是大概）。
         取消的不算。營業額：買家實付，沒有的話各商品小計（或單價×數量）加起來；都沒有的訂單不算錢。「▲▼」是跟前一段一樣長的期間比。`)}
       ${problem || (!s.orders && !s.cancelled ? `<div class="empty-state">這段期間沒有訂單。${s.undated ? `（有 ${s.undated} 筆訂單沒有下單時間、也沒有撈取時間，不知道是哪天的，沒算）` : ''}</div>` : `
       <div class="stat-tiles">

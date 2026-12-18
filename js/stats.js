@@ -14,7 +14,7 @@ export const orderDay = (o) => o.items.map((i) => normDate(i.ordered_at) || norm
 /**
  * 每個商品賣了多少：Map 商品 id → { recent: 最近 days 天的件數, recentOrders, total: 讀到的訂單裡全部的件數, totalOrders, since: 讀到的最早一天 }。
  * 從訂單總覽（allOrders，要給 products，商品才有 productId）算，取消的不算。一筆訂單照它的下單時間算哪天賣的，
- * 沒有下單時間用撈取時間（清單上的是最新一次撈到的那天，只是大概）。訂單紀錄只讀最後一段（約兩個月），total 只到那裡。
+ * 沒有下單時間用撈取時間（清單上的是最新一次撈到的那天，只是大概）。訂單紀錄只讀最後一段（約一個半月），total 只到那裡。
  * 商品列表的「快賣完」和商品詳細都用這個，兩邊才會一樣
  */
 export function salesByProduct(orders, { today, days = 30 } = {}) {
