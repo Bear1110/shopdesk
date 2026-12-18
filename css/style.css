@@ -261,6 +261,7 @@ tr.row-skip td { opacity: 0.5; }
 .positive { color: var(--green) !important; }
 .negative { color: var(--red) !important; }
 .text-muted { color: var(--text-muted); font-size: 0.85rem; }
+.nowrap { white-space: nowrap; }
 
 .tag {
   display: inline-block;
@@ -637,6 +638,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .card { padding: 1rem; }
   .card-header { align-items: flex-start; }
   .header-actions { flex-wrap: wrap; }
+  /* 標題列的按鈕只留圖示（按鈕有 aria-label）：賣場分頁和按鈕擠得下一行 */
+  .btn-text { display: none; }
 
   /* 16px：iOS 才不會在點輸入框時放大 */
   input, select, textarea, .input-sm { font-size: max(16px, 1rem); min-width: 0; max-width: 100%; }
@@ -813,6 +816,11 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .empty-actions { justify-content: center; }
 .prompt-text { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px; color: var(--text-primary); max-height: 320px; overflow: auto; }
 
+/* 揀貨單上面：「今天要出」膠囊和摘要擠同一行（手機上第一個商品才不會掉到螢幕下半） */
+.pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; }
+.pick-bar .filter-chips, .pick-bar .pick-summary { margin: 0; }
+/* 對到的商品：蝦皮的長名稱只是參考，一行就好（列短一點，手機一個畫面看得到更多種；完整的在 title） */
+.pick-shopee { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 599px) {
   .pick-row { grid-template-columns: 24px 48px 1fr auto; gap: 8px; padding: 10px; }
   .pick-row.with-loc { grid-template-columns: 24px 2.8rem 48px 1fr auto; }
@@ -880,7 +888,7 @@ details.guide .pick-list { margin-top: 8px; }
 .batch-cta { display: flex; width: 100%; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 12px 0; padding: 14px 16px; font-size: 1.1rem; font-weight: 700; border-radius: var(--radius); }
 .batch-cta .i, .batch-cta svg { width: 20px; height: 20px; }
 .batch-cta small { font-size: 0.85rem; font-weight: 500; opacity: 0.9; }
-/* 揀貨中的「結束這批」：滑到哪裡都固定在畫面底部（手機在底部分頁列上面），滑到清單最下面時回到原位 */
+/* 「結束這批」揀的時候放在清單最後（不佔畫面）；都揀好了才固定在畫面底部（手機在底部分頁列上面），滑到清單最下面時回到原位 */
 .batch-cta-sticky { position: sticky; bottom: 16px; z-index: 5; box-shadow: var(--shadow-lg); }
 @media (max-width: 599px) {
   .batch-cta-sticky { bottom: calc(var(--tabbar-space) + 10px); }

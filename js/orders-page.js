@@ -9,7 +9,7 @@ import { pickList, shopeeSub, quickFilters, applyFilter } from './orders.js';
 import { packMark, voidMark, sentMark, pickKeyOf, itemKey } from './keys.js';
 import { productLabel } from './inventory.js';
 import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
-import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, mapMark } from './view.js';
+import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, nameWithMark } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -68,9 +68,9 @@ const orderActions = (o) => [
 const finished = (o) => o.packed || o.state === 'shipped' || o.state === 'cancelled';
 /**
  * 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣）。
- * 名稱旁的「›」「未對應」（view.mapMark）。包好了、寄出了、取消了的不標「未對應」（finished：已經沒事要做）。link false 只標不連（包貨視窗的品項本身是打勾按鈕）
+ * 名稱旁的「›」「未對應」（view.nameWithMark）。包好了、寄出了、取消了的不標「未對應」（finished：已經沒事要做）。link false 只標不連（包貨視窗的品項本身是打勾按鈕）
  */
-const itemLabel = (i, o, link = true) => `<span class="item-label">${esc(i.name || i.product)}${mapMark({ productId: i.productId, key: itemKey(i), link, flag: !finished(o) })}${i.name
+const itemLabel = (i, o, link = true) => `<span class="item-label">${nameWithMark(i.name || i.product, { productId: i.productId, key: itemKey(i), link, flag: !finished(o) })}${i.name
   ? `<span class="text-muted item-shopee">${esc(shopeeSub({ ...i, sku: i.option_sku || i.sku }))}</span>`
   : i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
 /**

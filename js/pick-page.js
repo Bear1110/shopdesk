@@ -8,7 +8,7 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, mapMark } from './view.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, nameWithMark } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -59,6 +59,8 @@ export function renderPick() {
   const problem = sourceProblem(m);
   const pct = s.units ? Math.round((s.pickedUnits / s.units) * 100) : 0;
   const active = !!m.batch;
+  // 整批（不管選了哪個賣場、今天要出）都揀好了，「結束這批」才浮在畫面底部
+  const allPicked = active && ![...m.batch.orders].some((o) => m.split.toPick.has(o)); // m.split 是全部賣場算的
   const next = active ? m.split.next : [];
   const nextOrders = new Set(next.map((l) => l.order_no)).size;
   const hint = active
@@ -70,19 +72,19 @@ export function renderPick() {
         <h3>${icon('box')}揀貨單${problem ? '' : info(hint)}<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
-          <button type="button" class="btn btn-outline btn-sm" data-action="print-pick" ${picks.length ? '' : 'disabled'}>${icon('printer')}列印</button>
+          ${headerBtn({ action: 'print-pick', ic: 'printer', label: '列印', cls: 'btn-outline', disabled: !picks.length })}
           ${refreshBtn('btn-outline')}
         </div>
       </div>
       ${fetchLine(m)}
       ${problem ? '' : goneNote(m)}
       ${active && m.split.missing.length ? `<p class="form-hint card-hint">${GONE_TAG} 這批有 ${m.split.missing.length} 筆訂單這次在蝦皮的待出貨裡沒看到（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}
-      ${problem || `${dueChip(m)}
-      <p class="pick-summary"><span><b>${s.items - s.pickedItems}</b> 種還沒揀</span><span>共 <b>${s.units}</b> 件（${s.items} 種）</span><span><b>${s.orders}</b> 筆訂單</span></p>
+      ${problem || `<div class="pick-bar">${dueChip(m)}
+      <p class="pick-summary"><span>還沒揀 <b>${s.items - s.pickedItems}</b> 種</span><span>共 <b>${s.units}</b> 件</span><span><b>${s.orders}</b> 筆訂單</span></p></div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${ordersToPick(lines, m.marks).size} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
       ${picks.length ? pickSections(picks, active, opts) : `<div class="empty-state">${emptyPick(m)}</div>`}
-      ${active ? `<button type="button" class="btn btn-primary batch-cta batch-cta-sticky" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
+      ${active ? `<button type="button" class="btn btn-primary batch-cta ${allPicked ? 'batch-cta-sticky' : ''}" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
     </section>`;
   // CSP 不允許 inline style 屬性以外的寫法也沒問題，但進度條寬度用 JS 設，避免在 HTML 裡寫 style
@@ -143,17 +145,17 @@ function endBatch() {
 /**
  * active：可以打勾；false 是預覽（還沒開始揀貨、或下一批），只能看。
  * showLoc：列上寫地點（「已揀好」那段；還沒揀的地點寫在分段標題）；noThumb：這張單都沒照片，不留照片欄
- * showShop：有好幾個賣場時標出各賣場各幾件（例：共 8 件＝甲店 6＋乙店 2）
+ * showShop：有好幾個賣場時，同一個商品兩個賣場都有訂單才標出各幾件（例：共 8 件＝甲店 6＋乙店 2）；只有一個賣場的不寫（件數就是右邊那個）
  */
 function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false } = {}) {
-  const sub = [shopeeSub(p), p.productNote].filter(Boolean).join(' · '); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」
+  const sub = shopeeSub(p); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」（只留一行、滑鼠移上去看全部，.pick-shopee）
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
   const img = noThumb ? '' : p.productId ? `<span class="pick-thumb" data-action="goto-product" data-id="${p.productId}" title="看這個商品">${thumb(p.image)}</span>` : thumb(p.image);
   return `<div class="pick-item"><button type="button" class="pick-row ${p.picked ? 'done' : ''} ${showLoc ? 'with-loc' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'aria-disabled="true"'}>
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}
     ${img}
-    <span class="pick-main"><b>${esc(p.name || p.product)}${mapMark({ productId: p.productId, key: p.key })}${shortTag(p)}</b>${sub ? `<span class="text-muted">${esc(sub)}</span>` : ''}${showShop && p.shops.length
+    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length > 1
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`

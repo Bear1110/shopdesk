@@ -202,19 +202,21 @@ export const unitsOf = (list) => list.reduce((n, x) => n + (x.qty || 0), 0);
 
 /**
  * 揀貨單照地點分段（pickList 的列，已經照地點排好）：[{ key, label, items, units }]。
- * 有地點的照原本順序；沒地點的放最後兩段：「沒有庫存」（對到商品但沒有可以出的批）、「還沒對應」（不知道放哪）
+ * 有地點的照原本順序；沒地點的放最後三段：「沒寫地點」（有庫存、批沒寫地點）、「沒有庫存」（對到商品但沒有可以出的批）、「還沒對應」（不知道放哪）
  */
 export function pickGroups(picks) {
   const byLoc = new Map();
+  const noLoc = [];
   const noStock = [];
   const unmapped = [];
   for (const p of picks) {
-    if (!p.location) (p.mapped ? noStock : unmapped).push(p);
+    if (!p.location) (!p.mapped ? unmapped : p.available > 0 ? noLoc : noStock).push(p);
     else if (byLoc.has(p.location)) byLoc.get(p.location).push(p);
     else byLoc.set(p.location, [p]);
   }
   return [
     ...[...byLoc].map(([loc, items]) => ({ key: `loc:${loc}`, label: loc, items })),
+    { key: 'no-loc', label: '沒寫地點', items: noLoc },
     { key: 'no-stock', label: '沒有庫存（找不到放哪）', items: noStock },
     { key: 'unmapped', label: '還沒對應（不知道放哪）', items: unmapped },
   ].filter((g) => g.items.length).map((g) => ({ ...g, units: unitsOf(g.items) }));

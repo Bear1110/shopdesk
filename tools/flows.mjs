@@ -193,6 +193,7 @@ await check('揀貨單：「怎麼用」收成標題旁的 ⓘ，不佔一行', 
 await click('[data-action=start-batch]');
 await click('.pick-row:not([aria-disabled])');
 await check('打勾：開始揀貨後點一列，那一列的訂單都打勾', (await table('marks')).some((m) => m.key.startsWith('pick:')));
+await check('揀貨中：「結束這批」放在清單最後、還沒揀完不浮在畫面底部', await js(`!!document.querySelector('[data-action=end-batch]') && !document.querySelector('.batch-cta-sticky')`));
 await check('揀貨單：還沒揀的照地點分段（標題寫地點、幾種幾件）', await js(`[...document.querySelectorAll('.pick-group h4')].some((h) => /A倉\\s*1 種 · 1 件/.test(h.textContent))`), await js(`[...document.querySelectorAll('.pick-group h4')].map((h) => h.textContent).join('|')`));
 await check('揀貨單：揀好的收到最下面「已揀好」', await js(`!!document.querySelector('#pick-done .pick-row.done') && !document.querySelector('.pick-group .pick-row.done')`));
 await check('揀貨單：都沒有照片時不留照片欄', await js(`document.querySelector('.pick-list').classList.contains('no-thumb') && !document.querySelector('.pick-list .thumb')`));

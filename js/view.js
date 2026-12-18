@@ -97,12 +97,14 @@ export function noPending(m) {
   return at ? `${esc(at)} 撈的時候沒有待出貨的訂單。` : '清單是空的。';
 }
 
+/** 卡片標題列的小按鈕：圖示＋文字，手機上只留圖示（.btn-text 藏起來，文字在 aria-label） */
+export const headerBtn = ({ action, ic, label, cls = 'btn-outline', disabled = false }) =>
+  `<button type="button" class="btn ${cls} btn-sm" data-action="${action}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${icon(ic)}<span class="btn-text">${label}</span></button>`;
+
 /** 卡片右上角的主要按鈕：有登入就是「重新讀取」，沒有就是「貼上清單」 */
-export const refreshBtn = (cls = 'btn-primary') => {
-  return sync.auth.getEmail()
-    ? `<button type="button" class="btn ${cls} btn-sm" data-action="sync-now">${icon('refresh')}重新讀取</button>`
-    : `<button type="button" class="btn ${cls} btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button>`;
-};
+export const refreshBtn = (cls = 'btn-primary') => (sync.auth.getEmail()
+  ? headerBtn({ action: 'sync-now', ic: 'refresh', label: '重新讀取', cls })
+  : headerBtn({ action: 'paste-list', ic: 'clipboard', label: '貼上清單', cls }));
 
 const SHOP_COLORS = 5; // css 的 .shop-c0～c4；第 6 個賣場開始重複（旁邊都寫名稱，不會看錯）
 /** 賣場顏色的 class（shop-c0～c4；不在 names 裡的 shop-cx 灰色）：標籤、統計頁的長條都用這個 */
@@ -143,16 +145,27 @@ export function goneNote(m) {
  * productId：對到的商品（沒有就算還沒對到）。link false：只標不連（本身是打勾按鈕的包貨品項）。
  * flag false：不標「未對應」（已經沒事要做的訂單：包好了、寄出了、取消了，事後對應也不會補扣庫存）；一個商品都還沒建的也不標（全部都是，標了只是吵）
  */
-export function mapMark({ productId, key, link = true, flag = true }) {
+function mapMark({ productId, key, link = true, flag = true }) {
   if (productId) return link ? ` <span class="pick-go" data-action="goto-product" data-id="${productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : '';
   if (!flag || !db.count('catalog')) return '';
   return link ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(key)}" title="到商品頁對應">未對應 ›</span>`
     : ' <span class="tag tag-warn" title="還沒對到商品：包好了不會扣庫存">未對應</span>';
 }
 
+/** 名稱的最後一個字（中日文）或最後一個詞（英文），跟後面的 › 黏在一起不換行（「未對應」標籤比較寬，照常換行，免得手機上撐出畫面） */
+const LAST_CHUNK = /([\u3000-\u9fff\uff00-\uffef]|[^\s\u3000-\u9fff\uff00-\uffef]{1,12})$/u;
+
+/** 商品名稱＋mapMark（揀貨單、訂單頁）：名稱太長換行時，› 不會自己掉到下一行 */
+export function nameWithMark(name, opts) {
+  const mark = mapMark(opts);
+  const m = opts.productId && opts.link !== false && name.match(LAST_CHUNK);
+  if (!m) return esc(name) + mark;
+  return `${esc(name.slice(0, m.index))}<span class="nowrap">${esc(m[1])}${mark}</span>`;
+}
+
 /**
  * 還在賣、卻沒填賣價的商品（inventory.needsPrice）：標「沒填價格 ›」，點了直接開「改價格」。統計的賣最多、商品列表共用；p 沒有（商品刪了）不標。
- * 跟 mapMark 一樣前面帶一個空白，接在名稱後面直接用
+ * 跟 mapMark（nameWithMark 用的）一樣前面帶一個空白，接在名稱後面直接用
  */
 export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
   ? ` <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>` : '');
