@@ -8,7 +8,7 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, shopLabel, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, nameWithMark } from './view.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf } from './view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -77,8 +77,10 @@ export function renderPick() {
         </div>
       </div>
       ${fetchLine(m)}
-      ${problem ? '' : goneNote(m)}
-      ${active && m.split.missing.length ? `<p class="form-hint card-hint">${GONE_TAG} 這批有 ${m.split.missing.length} 筆訂單這次在蝦皮的待出貨裡沒看到（可能被取消了），它們的商品不用拿：${esc(m.split.missing.join('、'))}</p>` : ''}
+      ${alertsOf([
+        !problem && goneNote(m),
+        active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單在蝦皮的待出貨裡沒看到了，商品不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
+      ])}
       ${problem || `<div class="pick-bar">${dueChip(m)}
       <p class="pick-summary"><span>還沒揀 <b>${s.items - s.pickedItems}</b> 種</span><span>共 <b>${s.units}</b> 件</span><span><b>${s.orders}</b> 筆訂單</span></p></div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>

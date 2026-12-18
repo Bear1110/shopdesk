@@ -137,7 +137,7 @@ export const goneCount = (m) => m.orders.filter((o) => o.state === 'gone').lengt
 /** 最新一次沒撈到、還沒確認的訂單：提醒確認（寄出了？取消了？），點「去確認」跳到訂單頁的「要確認」。標籤跟訂單卡上的一樣 */
 export function goneNote(m) {
   const n = goneCount(m);
-  return n ? `<p class="form-hint card-hint">${GONE_TAG} ${n} 筆訂單這次在蝦皮的待出貨裡沒看到了，要確認寄出了還是取消了。<a href="#orders" data-action="show-gone">去確認 ›</a></p>` : '';
+  return n ? alertRow({ title: `${GONE_TAG}${n} 筆訂單這次在蝦皮的待出貨裡沒看到了`, sub: '要確認寄出了還是取消了', link: '<a href="#orders" data-action="show-gone">去確認 ›</a>' }) : '';
 }
 
 /**
@@ -176,3 +176,9 @@ export const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${
 /** 頁首的提醒：一個問題一行（圖示、粗體說什麼事、小字影響），右邊連到處理的地方。tone：warn 黃底要處理、note 灰底看看就好 */
 export const alertRow = ({ title, sub = '', link = '', tone = 'warn' }) =>
   `<div class="alert-row alert-${tone}">${icon(tone === 'warn' ? 'alert' : 'info')}<div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>${link}</div>`;
+
+/** 頁首的提醒們（alertRow 的 HTML，假的跳過）：包成一塊；都沒有回傳 '' */
+export function alertsOf(list) {
+  const html = list.filter(Boolean).join('');
+  return html ? `<div class="alerts">${html}</div>` : '';
+}

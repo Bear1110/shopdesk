@@ -241,6 +241,8 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .alert-row b { color: var(--text-heading); font-weight: 600; }
 .alert-row > div > span { color: var(--text-secondary); }
 .alert-row > a { flex: none; font-weight: 600; white-space: nowrap; }
+.alert-row .tag { margin-right: 4px; }
+.alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 
 /* --- 表格 --- */
 .table-wrap { overflow-x: auto; }
@@ -318,6 +320,9 @@ textarea.mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.8re
 select option { background: var(--bg-card); color: var(--text-primary); }
 .input-sm { width: 140px; padding: 0.4rem 0.6rem; font-size: 0.85rem; }
 .search-input { max-width: 320px; margin-bottom: 12px; }
+/* 搜尋在最上面，旁邊放篩選、切換（商品頁、訂單頁，docs/ui-guidelines.md） */
+.list-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.list-toolbar .search-input { flex: 1 1 14rem; max-width: none; margin: 0; }
 
 .form-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
 .form-error { color: var(--red); font-size: 0.85rem; }
@@ -953,14 +958,15 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .products-page { max-width: 1080px; margin: 0 auto; }
 .stat-tiles.pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 599px) { .pf-stats b { font-size: 1.15rem; } }
-.pf-alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-/* 搜尋在最上面，旁邊「篩選」開進階篩選；常用的（狀態、提醒）直接一排膠囊 */
-.pf-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-.pf-toolbar .search-input { flex: 1; max-width: none; margin: 0; }
 .pf-adv { flex: none; }
 .pf-adv.on { border-color: var(--accent); color: var(--accent-hover); }
-.pf-quick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.pf-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
 .pf-quick .filter-chips { margin-bottom: 0; }
+.pf-quick .filter-chips + .filter-chips { padding-left: 12px; border-left: 1px solid var(--border-color); } /* 狀態｜提醒 中間一條線 */
+@media (max-width: 599px) {
+  .pf-quick { flex-direction: column; align-items: stretch; }
+  .pf-quick .filter-chips + .filter-chips { padding-left: 0; border-left: none; }
+}
 #pf-more { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-input); }
 .pf-current { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 4px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
 .pf-current b { color: var(--accent-hover); font-weight: 600; }

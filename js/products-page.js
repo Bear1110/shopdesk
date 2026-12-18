@@ -14,7 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
-import { scrollAfterRender, priceMark, alertRow, tile } from './view.js';
+import { scrollAfterRender, priceMark, alertRow, alertsOf, tile } from './view.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
 
@@ -96,7 +96,7 @@ function filtersHTML(groups) {
   const more = groups.filter((g) => !g.quick);
   const on = groups.filter((g) => g.options.some((o) => state.filters[g.key] === o.value));
   const moreOn = on.filter((g) => !g.quick).length;
-  return `<div class="pf-toolbar">
+  return `<div class="list-toolbar">
       <input class="search-input" id="pf-search" type="search" placeholder="搜尋名稱、品牌、條碼、地點…" value="${esc(state.q)}">
       ${more.length ? `<button type="button" class="btn btn-outline btn-sm pf-adv${moreOn ? ' on' : ''}" data-action="pf-adv" aria-expanded="${state.filtersOpen}">${icon('sliders')}篩選${moreOn ? ` <b>${moreOn}</b>` : ''}</button>` : ''}
     </div>
@@ -160,10 +160,10 @@ export function renderProducts(page) {
   const missing = unmapped(products, lines);
   const guessOf = missing.length ? guesser(products, lines) : null; // 索引每次畫面建一次，每個蝦皮商品共用
   const look = { first: photos.firsts(), defaults: { status: firstOf('status'), condition: firstOf('condition') } }; // 列表每列要的，搜尋時重用
-  const alerts = [
+  const alerts = alertsOf([
     missing.length && alertRow({ title: `有 ${missing.length} 個蝦皮商品還沒對到商品`, sub: '揀貨單不知道放哪、包好也不會扣庫存', link: '<a href="#pf-missing" data-action="goto-missing">處理 ›</a>' }),
     shopeeUi.listHint(all, sh),
-  ].filter(Boolean).join('');
+  ]);
   page.innerHTML = `<div class="products-page">
     <section class="card">
       <div class="card-header">
@@ -175,7 +175,7 @@ export function renderProducts(page) {
         </div>
       </div>
       <div class="stat-tiles pf-stats" id="pf-stats">${statTiles(rows)}</div>
-      ${alerts ? `<div class="pf-alerts">${alerts}</div>` : ''}
+      ${alerts}
       ${products.length ? filtersHTML(groups) : ''}
       <div class="pf-list-head"><span class="text-muted">共 <b id="pf-count">${fmt(rows.length, 0)}</b> 項</span>
         <select id="pf-sort" data-segmented aria-label="排序">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>

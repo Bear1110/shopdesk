@@ -9,7 +9,7 @@ import { pickList, shopeeSub, quickFilters, applyFilter } from './orders.js';
 import { packMark, voidMark, sentMark, pickKeyOf, itemKey } from './keys.js';
 import { productLabel } from './inventory.js';
 import { $, modal, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info, openModal, modalHeader } from './ui.js';
-import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, nameWithMark } from './view.js';
+import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, goneCount, goneNote, GONE_LABEL, GONE_TAG, nameWithMark, alertRow, alertsOf } from './view.js';
 
 
 const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -141,6 +141,7 @@ export function renderOrders(item) {
   const count = (k) => all.filter(SCOPES[k].test).length;
   const problem = sourceProblem(m);
   const noLines = m.lines.length ? '' : noPending(m);
+  const confirming = scope === 'gone'; // 看「要確認」（沒有要確認的了 scope 會是 todo）
   const view = isMobile() ? 'card' : state.orderView; // 手機上清單排出來跟卡片差不多：一律卡片，不放切換
   const itemName = state.orderItem && (pickList(m.lines, { products: m.products }).find((p) => p.key === state.orderItem)?.product ?? '這個商品');
   page.innerHTML = `
@@ -152,19 +153,23 @@ export function renderOrders(item) {
 包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${count('todo')} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
-          ${isMobile() ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
-          <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
-            `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
           ${count('todo') && !problem ? `<button type="button" class="btn btn-primary btn-sm" data-action="pack-start" title="一次一筆：勾完商品按包好了，自動跳下一筆">${icon('box')}開始包</button>` : ''}
         </div>
       </div>
       ${fetchLine(m)}
-      ${scope !== 'gone' && !problem ? goneNote(m) : ''}
-      ${scope === 'gone' && gone ? `<p class="form-hint card-hint">一筆一筆確認後按「寄出了」（對到商品的會扣庫存）或「取消了」。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。</p>
-        ${bulkSentRow(gone)}` : ''}
+      ${alertsOf([
+        !confirming && !problem && goneNote(m),
+        confirming && alertRow({ tone: 'note', title: '一筆一筆確認後按「寄出了」或「取消了」', sub: '寄出了：對到商品的會扣庫存。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。' }),
+      ])}
+      ${confirming ? bulkSentRow(gone) : ''}
       ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
+      <div class="list-toolbar">
+        ${problem ? '' : `<input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">`}
+        <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
+          `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
+        ${isMobile() || problem ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
+      </div>
       ${problem || `${orderFilterChips(scoped)}
-      <input class="search-input" id="search" type="search" placeholder="搜尋訂單編號、買家、商品、物流單號…" value="${esc(state.q.orders)}">
       <div id="order-list">${orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view)}</div>`}
     </section>`;
   bindShopTab();
