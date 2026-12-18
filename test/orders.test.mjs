@@ -1,7 +1,7 @@
 // 待出貨清單的規則（js/orders.js）。資料全部是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shopLabel, pickList, orderList, summary, urgency } from '../js/orders.js';
+import { shopLabel, shopShort, pickList, orderList, summary, urgency } from '../js/orders.js';
 import { normImage, mapHeaders, parseSheet, parseDelimited, normQty, HEADER_ROW } from '../js/sheet.js';
 import { parseMark, itemKey, lineKey, pickMark, packMark } from '../js/keys.js';
 import { localTime, normDate } from '../js/time.js';
@@ -290,6 +290,13 @@ test('shopLabel：沒寫的叫「沒寫賣場」；長的蝦皮賣場名只留�
   assert.equal(shopLabel('英倫風情小舖 Royal Windsor｜英國進口生活選品｜日用品・清潔・香氛'), '英倫風情小舖 Royal Windsor');
   assert.equal(shopLabel('A店 | 介紹'), 'A店');
   assert.equal(shopLabel('｜只有介紹'), '｜只有介紹'); // 第一段是空的就寫全名
+});
+
+test('shopShort：第一個詞有中文只留它，英文名留整段', () => {
+  assert.equal(shopShort('英倫風情小舖 Royal Windsor｜英國進口生活選品'), '英倫風情小舖');
+  assert.equal(shopShort('Rich Joyful Select｜美妝 × 嬰兒 × 生活選物'), 'Rich Joyful Select');
+  assert.equal(shopShort('乙店 Royal Windsor'), '乙店');
+  assert.equal(shopShort(''), '沒寫賣場');
 });
 
 test('對到自己的商品：pickList 和 withOwnItems 都帶自己的名稱、照片（自己的優先），shopeeSub 寫「蝦皮：…」', async () => {

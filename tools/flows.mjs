@@ -182,7 +182,7 @@ await check('揀貨單「今天要出」再點一次：看全部', await hasSpoo
 const headerH = () => js(`document.querySelector('.card-header').getBoundingClientRect().height`);
 const meta = () => js(`document.querySelector('.card-meta').textContent`);
 const allH = await headerH(); const allMeta = await meta();
-await check('賣場小分頁：長的賣場名只寫「｜」前面', await js(`[...document.querySelectorAll('.chart-type-btn')].some((b) => b.textContent === '乙店 Royal Windsor')`));
+await check('賣場小分頁：長的賣場名只寫短名稱（「乙店」，滑過去看全名）', await js(`[...document.querySelectorAll('.chart-type-btn')].some((b) => b.textContent === '乙店' && b.title === ${JSON.stringify(B_SHOP)})`));
 await choose('#shop-tab', '甲店');
 await sleep(350);
 await check('賣場小分頁：換賣場時標題列不會變高變矮、時間不變', (await headerH()) === allH && (await meta()) === allMeta, `${allH}/${await headerH()} ${allMeta}/${await meta()}`);
@@ -403,6 +403,11 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
     if (prefix === '手機' && hash === '#orders') await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));
+    if (prefix === '手機' && hash === '#pick') {
+      await check('手機揀貨：三格都是「還要做的」（還沒揀／還要拿／還沒揀完）', await js(`(() => { const t = [...document.querySelectorAll('.pick-stats .stat-tile')].map((e) => e.textContent); return t.length === 3 && t[0].includes('還沒揀') && t[1].includes('還要拿') && t[2].includes('還沒揀完'); })()`));
+      await check('手機揀貨：賣場分頁用短名稱（「乙店」不是「乙店 Royal Windsor」）、自己一整行；按鈕有寫字', await js(`(() => { const tabs = [...document.querySelectorAll('#page .seg-select .chart-type-btn')].map((b) => b.textContent); const btn = document.querySelector('#page .header-actions .btn-text'); return tabs.includes('乙店') && btn && getComputedStyle(btn).display !== 'none'; })()`));
+      await check('手機揀貨：更新時間那行寫「更新」、不寫「撈取」', await js(`(() => { const t = document.querySelector('#page .shop-runs')?.textContent ?? ''; return t.includes('更新') && !t.includes('撈'); })()`));
+    }
     await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);
   }
 }

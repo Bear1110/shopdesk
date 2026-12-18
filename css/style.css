@@ -657,6 +657,11 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .header-actions { flex-wrap: wrap; }
   /* 標題列的按鈕只留圖示（按鈕有 aria-label）：賣場分頁和按鈕擠得下一行 */
   .btn-text { display: none; }
+  /* 有賣場分頁的：分頁自己一整行（每個賣場一樣寬），按鈕換到下一行、寫字 */
+  .header-actions:has(.seg-select) { flex-basis: 100%; }
+  .header-actions .seg-select { flex-basis: 100%; }
+  .header-actions .seg-select .chart-type-btn { flex: 1 1 0; min-width: 0; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-actions:has(.seg-select) .btn-text { display: inline; }
 
   /* 16px：iOS 才不會在點輸入框時放大 */
   input, select, textarea, .input-sm { font-size: max(16px, 1rem); min-width: 0; max-width: 100%; }
@@ -784,7 +789,10 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 /* 揀貨單一列外面包一層：右下角「N 單」是連到訂單頁的連結，蓋在按鈕上（按鈕裡不能放連結），位置由按鈕裡的 .pick-orders-slot 留著 */
 .pick-item { position: relative; }
 .pick-orders-slot { visibility: hidden; }
-.pick-orders { position: absolute; right: 12px; bottom: 10px; font-size: 0.75rem; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.pick-orders-slot, .pick-orders { display: inline-block; padding: 2px 8px; font-size: 0.75rem; border-radius: 999px; }
+/* 小膠囊，點的範圍往外多 8px（手指點得到） */
+.pick-orders { position: absolute; right: 12px; bottom: 10px; color: var(--accent); background: var(--accent-subtle); text-decoration: none; }
+.pick-orders::after { content: ''; position: absolute; inset: -8px; }
 .order-actions { gap: 6px; flex-wrap: wrap; }
 .o-act { white-space: nowrap; text-align: right; }
 .o-act .btn + .btn, .o-act a + .btn { margin-left: 6px; }

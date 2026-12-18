@@ -57,6 +57,7 @@ export function renderPick() {
   const picks = pickList(lines, { products: m.products, marks: m.marks });
   const s = summary(picks, orderList(lines, { marks: m.marks, today: m.today }));
   const problem = sourceProblem(m);
+  const toPick = ordersToPick(lines, m.marks).size; // 還有商品沒揀的訂單（這個賣場、今天要出的範圍）
   const pct = s.units ? Math.round((s.pickedUnits / s.units) * 100) : 0;
   const active = !!m.batch;
   // 整批（不管選了哪個賣場、今天要出）都揀好了，「結束這批」才浮在畫面底部
@@ -69,7 +70,7 @@ export function renderPick() {
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('box')}揀貨單${problem ? '' : info(hint)}<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
+        <h3>${icon('box')}揀貨單${problem ? '' : info(hint)}<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · 這批共 ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
         <div class="header-actions">
           ${shopTabs(m)}
           ${headerBtn({ action: 'print-pick', ic: 'printer', label: '列印', cls: 'btn-outline', disabled: !picks.length })}
@@ -81,10 +82,10 @@ export function renderPick() {
         !problem && goneNote(m),
         active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單在蝦皮的待出貨裡沒看到了，商品不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
       ])}
-      ${problem || `<div class="stat-tiles cols-3 pick-stats">${tile('還沒揀', `${s.items - s.pickedItems}<small> 種</small>`)}${tile('共', `${s.units}<small> 件</small>`)}${tile('訂單', `${s.orders}<small> 筆</small>`)}</div>
+      ${problem || `<div class="stat-tiles cols-3 pick-stats">${tile('還沒揀', `${s.items - s.pickedItems}<small> 種</small>`)}${tile('還要拿', `${s.units - s.pickedUnits}<small> 件</small>`)}${tile('還沒揀完', `${toPick}<small> 筆訂單</small>`)}</div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
       ${dueChip(m)}
-      ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${ordersToPick(lines, m.marks).size} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
+      ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${toPick} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
       ${picks.length ? pickSections(picks, active, opts) : `<div class="empty-state">${emptyPick(m)}</div>`}
       ${active ? `<button type="button" class="btn btn-primary batch-cta ${allPicked ? 'batch-cta-sticky' : ''}" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}

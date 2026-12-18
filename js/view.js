@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
-import { shopLabel } from './orders.js';
+import { shopLabel, shopShort } from './orders.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
 import { needsPrice } from './inventory.js';
@@ -67,8 +67,8 @@ export function fetchLine(m) {
     const mark = shops[0] ? lateMark(shops[0]) : '';
     return mark ? `<p class="shop-runs">${mark}</p>` : '';
   }
-  return `<p class="shop-runs"><span class="text-muted">各賣場撈取</span>${shops.map((s) =>
-    `<span class="${s.shop === m.shop ? 'on' : ''}">${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}${lateMark(s)}</span>`).join('')}</p>`;
+  return `<p class="shop-runs"><span class="text-muted">更新</span>${shops.map((s) =>
+    `<span class="${s.shop === m.shop ? 'on' : ''}">${shopTag(s.shop, null, m.shopNames, shopShort(s.shop))} ${esc(runLabel(s.run, m.today))}${lateMark(s)}</span>`).join('')}</p>`;
 }
 
 /**
@@ -113,14 +113,14 @@ export const shopColor = (name, names = []) => `shop-c${names.includes(name) ? n
  * 賣場標籤：色點＋名稱（＋件數 n）。顏色照賣場在 names（current().shopNames）裡的順序，
  * 好幾個賣場混在一起時一眼分得出來（照名稱雜湊的話兩個賣場可能撞同一色）。不在 names 裡的（很久沒撈的賣場的舊訂單）灰色
  */
-export const shopTag = (name, n, names = []) =>
-  `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(shopLabel(name))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
+export const shopTag = (name, n, names = [], label = shopLabel(name)) =>
+  `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(label)}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 
 /** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
 export function shopTabs(m) {
   if (m.shopNames.length < 2) return '';
   return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
-    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopLabel(n))}">${esc(n)}</option>`).join('')}</select>`;
+    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopShort(n))}">${esc(n)}</option>`).join('')}</select>`;
 }
 export function bindShopTab() {
   const el = $('#shop-tab');
