@@ -88,6 +88,11 @@ export const SHOPEE_ALERTS = { soldOut: '蝦皮：售完', stillListed: '蝦皮�
 export const priceInputs = (first = {}) => Object.entries(PRICE_FIELDS).map(([name, f], i) =>
   ({ name, label: f.form, type: 'number', step: 'any', ...(f.hint ? { hint: f.hint } : {}), ...(i ? {} : first) }));
 export const priceNum = (v) => (Number(v) || null); // 空白、0、不是數字都當沒填（db 的 real 欄位存空白會變 0，畫面上 0 也是不顯示）
+/** 好幾個商品的某個價格（field）最低、最高：{ lo, hi }；都沒填價格是 null */
+export function priceRange(products, field) {
+  const vals = products.map((p) => priceNum(p[field])).filter(Boolean);
+  return vals.length ? { lo: Math.min(...vals), hi: Math.max(...vals) } : null;
+}
 /**
  * 存商品時哪些價格變了：[{ field, old, new }]（沒填是 null；存進 db 會變 0）。next 裡沒有的欄位不算（沒改到）。
  * 新商品 old 傳 {}：有填價格的記一筆「從空白改成 X」，以後看得出一開始賣多少

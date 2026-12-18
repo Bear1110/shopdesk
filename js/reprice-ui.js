@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as reprice from './reprice.js';
 import { agentPrompt, progress } from './reprice-rules.js';
 import { $, modal, esc, fmt, icon, info, toast, openModal, closeModal, modalHeader, copyText, formModal } from './ui.js';
-import { PRICE_FIELDS, SELL_FIELDS, productLabel, familyLabel, familyKey, families, priceNum, searcher } from './inventory.js';
+import { PRICE_FIELDS, SELL_FIELDS, productLabel, familyLabel, familyKey, families, priceRange, searcher } from './inventory.js';
 import { render, alertRow } from './view.js';
 import { isSpecial } from './shopee-file.js';
 
@@ -14,10 +14,9 @@ const who = (email) => esc(String(email || '').split('@')[0] || '（沒登入）
 const STATUS = { open: ['還沒處理', 'tag-warn'], done: ['完成', 'tag-plain'], cancelled: ['取消了', 'tag-plain'] };
 /** 現在的價格「$349」；好幾個規格價格不一樣的寫「$88–$95」（沒填價格的不算） */
 function nowPrice(products, f) {
-  const vals = products.map((p) => priceNum(p[f])).filter(Boolean);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  return !vals.length ? '—' : lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`;
+  const r = priceRange(products, f);
+  if (!r) return '—';
+  return r.lo === r.hi ? money(r.lo) : `${money(r.lo)}–${money(r.hi)}`;
 }
 /** 「拍賣 $349 · 商城 $359」 */
 const nowPrices = (products) => SELL_FIELDS.map((f) => `${PRICE_FIELDS[f].short} ${nowPrice(products, f)}`).join(' · ');
@@ -134,8 +133,8 @@ function newModal(preset = []) {
         <div class="rp-picked-name">${groupName(products, i)}</div>
         <button type="button" class="chip-x" data-rp-remove="${i}" aria-label="拿掉">${icon('x')}</button>
       </div>
-      <div class="rp-prices">${SELL_FIELDS.map((f) => `<label class="rp-price-row"><span class="rp-shop">${PRICE_FIELDS[f].short}</span><span class="rp-now" title="現在的價格">${nowPrice(products, f)}</span><span class="rp-arrow" aria-hidden="true">→</span>
-        <input type="number" step="any" min="0" inputmode="decimal" placeholder="改成多少（空白不改）" data-rp-target="${f}" data-i="${i}" value="${esc(targets[f] ?? '')}"></label>`).join('')}</div>
+      <div class="rp-prices"><span></span><span class="rp-col">現在</span><span></span><span class="rp-col">改成（空白不改）</span>${SELL_FIELDS.map((f) => `<label><span class="rp-shop">${PRICE_FIELDS[f].short}</span><span class="rp-now">${nowPrice(products, f)}</span><span class="rp-arrow" aria-hidden="true">→</span>
+        <input type="number" step="any" min="0" inputmode="decimal" placeholder="改成多少" data-rp-target="${f}" data-i="${i}" value="${esc(targets[f] ?? '')}"></label>`).join('')}</div>
       <input class="rp-reason" type="text" data-rp-reason data-i="${i}" value="${esc(reason)}" placeholder="原因（可以不填，例如「對手漲到 $50」，會記進價格紀錄）">
     </li>`).join('')}</ul>` : '<p class="form-hint">還沒選商品：在上面搜尋。</p>';
   };

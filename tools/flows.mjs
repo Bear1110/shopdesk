@@ -328,6 +328,7 @@ await js(`(() => { const s = document.querySelector('#rp-search'); s.value = '�
 await check('調價申請：同一個商品有好幾個規格，搜尋結果旁有「全部 3 款」', await js(`document.querySelector('[data-rp-add-all]')?.textContent.includes('全部 3 款')`));
 await click('[data-rp-add-all]');
 await check('調價申請：「全部 N 款」加成一組（一次填價格、列出每一款、現在的價格寫範圍；即期這類特殊規格不算）', await js(`(() => { const li = document.querySelector('.rp-picked li'); return document.querySelectorAll('.rp-picked li').length === 1 && li.textContent.includes('3 款') && li.querySelectorAll('[data-rp-drop]').length === 3 && li.textContent.includes('$120–$150') && !li.textContent.includes('即期'); })()`));
+await check('調價申請：每個賣場一行「現在的價格 → 改成」，價格對到自己的賣場', await js(`(() => { const g = [...document.querySelector('.rp-prices').children]; const row = (f) => document.querySelector('[data-rp-target=' + f + ']').closest('label'); const now = (f) => row(f).querySelector('.rp-now').textContent; return g[1].textContent === '現在' && now('price_auction') === '$120–$150' && now('price_mall') === '—' && g.indexOf(row('price_auction')) < g.indexOf(row('price_mall')); })()`));
 await shot('調價申請-所有款');
 await js(`[...document.querySelectorAll('.rp-specs .filter-chip')].find((c) => c.textContent.includes('中')).querySelector('[data-rp-drop]').click()`);
 await js(`(() => { const set = (sel, v) => { const t = document.querySelector(sel); t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); }; set('[data-rp-target=price_auction]', '99'); set('[data-rp-reason]', '對手降到 $100'); })()`);
@@ -340,6 +341,7 @@ await click('.reprice-req.open [data-action=rp-done]');
 await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(350);
 await check('調價申請：完成後價格紀錄寫「調價申請 單號：原因」', (await table('prices')).filter((x) => x.new === 99 && /^調價申請 \d{4}-\d{6}(-\d+)?：對手降到 \$100$/.test(x.note)).length === 2 && (await table('catalog')).find((p) => p.id === 5)?.price_auction === 130);
 await go('#product=3');
+await check('商品詳細：價格旁「改價格」在前、「申請調價」是主按鈕在後', await js(`(() => { const b = [...document.querySelectorAll('.price-box .btn')]; return b.length === 2 && b[0].dataset.action === 'edit-price' && b[1].dataset.action === 'rp-new' && b[1].classList.contains('btn-primary'); })()`));
 await click('[data-action=rp-new][data-id="3"]');
 await check('調價申請：商品詳細按「申請調價」，那個商品已經放好', await js(`document.querySelector('.rp-picked')?.textContent.includes('手作木湯匙')`));
 await js(`(() => { const t = document.querySelector('[data-rp-target=price_mall]'); t.value = '180'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);

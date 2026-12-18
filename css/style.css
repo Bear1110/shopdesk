@@ -976,7 +976,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .price-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radius-sm); background: var(--accent-subtle); }
 .price-big { display: flex; gap: 24px; flex-wrap: wrap; }
 .price-big div { display: flex; flex-direction: column; }
-.price-big span { font-size: 0.8rem; color: var(--text-secondary); }
+.price-big span, .rp-shop { font-size: 0.8rem; color: var(--text-secondary); }
 .price-big b { font-size: 1.5rem; color: var(--text-heading); line-height: 1.2; }
 .price-big .sell b { color: var(--accent-hover); }
 .price-big .cost { align-self: flex-end; }
@@ -1008,12 +1008,13 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .rp-results:empty { display: none; }
 .rp-picked { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .rp-picked li { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); }
-.rp-picked-row { display: flex; align-items: flex-start; gap: 6px 12px; }
+.rp-picked-row { display: flex; align-items: flex-start; gap: 12px; }
+.rp-picked-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rp-picked-row .chip-x { flex: none; margin-top: 2px; }
 /* 一個賣場一行：拍賣  $97  →  [改成多少]。現在的價格是填的基準，要看得清楚 */
-.rp-prices { display: grid; grid-template-columns: auto auto auto minmax(0, 12rem); align-items: center; justify-content: start; gap: 6px 10px; }
-.rp-price-row { display: contents; }
-.rp-shop { font-size: 0.8rem; color: var(--text-secondary); }
+.rp-prices { display: grid; grid-template-columns: auto auto auto minmax(6rem, 12rem); align-items: center; justify-content: start; gap: 6px 10px; }
+.rp-prices label { display: contents; }
+.rp-col { font-size: 0.75rem; color: var(--text-secondary); }
 .rp-now { font-size: 1.1rem; font-weight: 700; color: var(--text-heading); font-variant-numeric: tabular-nums; }
 .rp-arrow { color: var(--text-secondary); }
 .rp-prices input { width: 100%; }
@@ -1022,7 +1023,6 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .rp-hit { display: flex; align-items: center; gap: 6px; }
 .rp-hit .sheet-choice { flex: 1; min-width: 0; }
 .rp-hit .btn { flex: none; }
-.rp-picked-name { flex: 1 1 12rem; min-width: 0; display: flex; flex-direction: column; }
 /* 商品詳細：對到的蝦皮規格（價格、庫存），js/shopee-ui.js */
 .shopee-items { margin: 4px 0 8px; font-size: 0.85rem; }
 .shopee-items ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

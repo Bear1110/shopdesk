@@ -69,7 +69,7 @@
 | `orders.js` | 揀貨單、訂單清單、快速篩選、揀貨批次 |
 | `order-state.js` | 訂單的狀態（open／gone／shipped／cancelled）和時間門檻 `LIFE`、什麼時候清掉勾選（`shippedOrders`） |
 | `agent.js` | 給 AI agent 的：指令（`agentPrompt`、`AGENT_PROMPT_VERSION`）、撈取時間、哪一次沒進來（`missedRun`） |
-| `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位、同一個商品的所有規格（`families`，調價申請「全部 N 款」用） |
+| `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位、同一個商品的所有規格（`families`，調價申請「全部 N 款」用）、好幾個商品的價格範圍（`priceRange`） |
 | `match.js` | 猜蝦皮商品對到哪個自己的商品（打分數） |
 | `stats.js` | 統計：銷量（`salesByProduct`）、一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、熱賣 |
 | `stock-import.js` | AI 匯入的提示詞和回覆解析 |

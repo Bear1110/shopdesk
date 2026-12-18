@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as stock from '../js/stock.js';
 import * as logs from '../js/logs.js';
-import { priceChanges, needsPrice, sellPrice, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue, families, familyLabel } from '../js/inventory.js';
+import { priceChanges, needsPrice, sellPrice, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue, families, familyLabel, priceRange } from '../js/inventory.js';
 import { STOCK_LOG_TAB } from '../js/config.js';
 
 const T = '2026-12-15';
@@ -295,4 +295,11 @@ test('families：品牌＋名稱一樣的規格分在一起（不分大小寫、
   ];
   assert.deepEqual([...families(ps).values()].map((g) => g.map((p) => p.id)), [[1, 3], [2], [4]]);
   assert.equal(familyLabel(ps[0]), 'Fairy 洗碗精');
+});
+
+test('priceRange：最低、最高（沒填、0 不算）；都沒填是 null', () => {
+  const ps = [{ price_auction: 120 }, { price_auction: 0 }, { price_auction: 150 }, { price_auction: '' }];
+  assert.deepEqual(priceRange(ps, 'price_auction'), { lo: 120, hi: 150 });
+  assert.deepEqual(priceRange([{ price_auction: 97 }], 'price_auction'), { lo: 97, hi: 97 });
+  assert.equal(priceRange(ps, 'price_mall'), null);
 });
