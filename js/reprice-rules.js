@@ -18,24 +18,29 @@ export function requestNo(local, sec = '00', taken = new Set()) {
 const money = (n) => `$${Number(n).toLocaleString('zh-TW', { maximumFractionDigits: 2 })}`;
 
 /**
- * 申請表上填的 → 要改的項目。drafts：[{ product, targets: { price_auction: '399', price_mall: '' } }]，空白的不改。
- * 一個商品一個賣場一項：{ product_id, field, old（申請時的價格）, target }。
+ * 申請表上填的 → 要改的項目。drafts：[{ products: [商品…], targets: { price_auction: '399', price_mall: '' }, reason }]，
+ * 一組可以是好幾個規格（「所有款」用同一個價），空白的價格不改。
+ * 一個商品一個賣場一項：{ product_id, field, old（申請時的價格）, target, reason（這組為什麼改，可以空白） }。
  * 跟現在一樣的價格也照樣列（申請的人可能知道蝦皮上不是這個價），只是標出來。價格不是正數丟錯
  */
 export function draftItems(drafts) {
   const items = [];
-  for (const { product, targets } of drafts) {
+  for (const { products, targets, reason } of drafts) {
+    const why = String(reason ?? '').trim();
     for (const field of SELL_FIELDS) {
       const raw = String(targets?.[field] ?? '').trim().replace(/[$,，\s]/g, '');
       if (!raw) continue;
       const target = Number(raw);
-      if (!Number.isFinite(target) || target <= 0) throw new Error(`「${productLabel(product)}」的${PRICE_FIELDS[field].label}要填大於 0 的數字`);
-      items.push({ product_id: product.id, field, old: Number(product[field]) || 0, target });
+      if (!Number.isFinite(target) || target <= 0) throw new Error(`「${products.map(productLabel).join('、')}」的${PRICE_FIELDS[field].label}要填大於 0 的數字`);
+      for (const product of products) items.push({ product_id: product.id, field, old: Number(product[field]) || 0, target, reason: why });
     }
   }
   if (!items.length) throw new Error('至少填一個要改的價格');
   return items;
 }
+
+/** 價格紀錄的備註：「調價申請 單號：原因」 */
+export const priceNote = (no, reason) => `調價申請 ${no}${reason ? `：${reason}` : ''}`;
 
 /** 進度：幾項、勾了幾項有調 */
 export const progress = (items) => ({ total: items.length, done: items.filter((i) => i.result === 'done').length });
@@ -48,7 +53,7 @@ export function agentPrompt(req, items, products) {
     const p = products.get(it.product_id);
     const name = p ? productLabel(p) : '（這個商品已經刪掉了）';
     const ids = p ? optionIds(p) : [];
-    return `${n + 1}. 【${PRICE_FIELDS[it.field].short}】${name}｜${ids.length ? `蝦皮選項ID ${ids.join('、')}` : '沒有選項ID，用名稱和規格找'}｜現在 ${it.old ? money(it.old) : '（我們沒記）'} → 改成 ${money(it.target)}`;
+    return `${n + 1}. 【${PRICE_FIELDS[it.field].short}】${name}｜${ids.length ? `蝦皮選項ID ${ids.join('、')}` : '沒有選項ID，用名稱和規格找'}｜現在 ${it.old ? money(it.old) : '（我們沒記）'} → 改成 ${money(it.target)}${it.reason ? `（${it.reason}）` : ''}`;
   });
   return [
     `請到蝦皮賣家中心改價格（調價申請 ${req.no}）。`,

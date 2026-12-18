@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as catalog from './catalog.js';
 import * as auth from './cloud/auth.js';
 import { localTime, twTime } from './time.js';
-import { requestNo, draftItems } from './reprice-rules.js';
+import { requestNo, draftItems, priceNote } from './reprice-rules.js';
 
 const me = () => auth.getEmail() ?? '';
 
@@ -53,7 +53,7 @@ export function setResult(itemId, done) {
 }
 
 /**
- * 完成：有勾的改商品價格（備註「調價申請 <單號>」），沒勾的記成沒調（skip）。
+ * 完成：有勾的改商品價格（備註「調價申請 <單號>：原因」），沒勾的記成沒調（skip）。
  * 有勾、但商品已經被刪掉的照樣記「有調」（蝦皮上真的改了），只是沒有價格可以改。
  * 回傳 { applied: 改了幾項, skipped: 沒調幾項, gone: 有調但商品刪掉了幾項 }
  */
@@ -67,7 +67,7 @@ export function complete(requestId) {
       db.update('price_request_items', it.id, { result: 'skip' });
       skipped++;
     } else if (db.get('catalog', it.product_id)) {
-      catalog.savePrices(it.product_id, { [it.field]: it.target }, `調價申請 ${req.no}`);
+      catalog.savePrices(it.product_id, { [it.field]: it.target }, priceNote(req.no, it.reason));
       applied++;
     } else gone++;
   }

@@ -5,14 +5,22 @@ import * as db from './db.js';
 import * as reprice from './reprice.js';
 import { agentPrompt, progress } from './reprice-rules.js';
 import { $, modal, esc, fmt, icon, info, toast, openModal, closeModal, modalHeader, copyText, formModal } from './ui.js';
-import { PRICE_FIELDS, SELL_FIELDS, productLabel, searcher } from './inventory.js';
+import { PRICE_FIELDS, SELL_FIELDS, productLabel, familyLabel, familyKey, families, priceNum, searcher } from './inventory.js';
 import { render, alertRow } from './view.js';
+import { isSpecial } from './shopee-file.js';
 
 const money = (n) => (n ? `$${fmt(n, 2)}` : '—');
 const who = (email) => esc(String(email || '').split('@')[0] || '（沒登入）');
 const STATUS = { open: ['還沒處理', 'tag-warn'], done: ['完成', 'tag-plain'], cancelled: ['取消了', 'tag-plain'] };
-/** 「拍賣 $349 · 商城 $359」：商品現在的賣價 */
-const nowPrices = (p) => SELL_FIELDS.map((f) => `${PRICE_FIELDS[f].short} ${money(p[f])}`).join(' · ');
+/** 「拍賣 $349 · 商城 $359」：商品現在的賣價；好幾個規格價格不一樣的寫「$88–$95」（沒填價格的不算） */
+function nowPrices(products) {
+  return SELL_FIELDS.map((f) => {
+    const vals = products.map((p) => priceNum(p[f])).filter(Boolean);
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    return `${PRICE_FIELDS[f].short} ${!vals.length ? '—' : lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`}`;
+  }).join(' · ');
+}
 
 /** 商品頁要的：標題列的「調價申請」按鈕（還沒處理的張數）＋上面的提醒（有還沒處理的才有） */
 export function listParts() {
@@ -23,17 +31,19 @@ export function listParts() {
   };
 }
 
-function itemLine(it, open) {
+/** showWhy：這項的原因跟上一項不一樣才寫（同一組的每一項原因都一樣，寫一次就好） */
+function itemLine(it, open, showWhy) {
   const p = db.get('catalog', it.product_id);
   const name = p ? esc(productLabel(p)) : '<span class="text-muted">（商品已經刪掉了）</span>';
   const price = `<span class="reprice-price">${money(it.old)} → <b>${money(it.target)}</b>${it.old === it.target ? ' <span class="tag tag-plain">跟現在一樣</span>' : ''}</span>`;
   const shop = `<span class="tag tag-plain">${PRICE_FIELDS[it.field]?.short ?? esc(it.field)}</span>`;
+  const why = showWhy && it.reason ? `<span class="reprice-why">${esc(it.reason)}</span>` : '';
   if (open) {
     return `<li><label class="inline-check"><input type="checkbox" data-rp-item="${it.id}" ${it.result === 'done' ? 'checked' : ''}>
-      <span class="reprice-name">${shop} ${name}</span>${price}</label></li>`;
+      <span class="reprice-name">${shop} ${name}</span>${price}</label>${why}</li>`;
   }
   const mark = it.result === 'done' ? `<span class="reprice-ok">${icon('tick')}有調</span>` : '<span class="text-muted">沒調</span>';
-  return `<li><span class="reprice-name">${shop} ${name}</span>${price}${mark}</li>`;
+  return `<li><span class="reprice-name">${shop} ${name}</span>${price}${mark}${why}</li>`;
 }
 
 const doneLabel = ({ done, total }) => `${icon('tick')}完成（勾了 ${done}／${total}）`;
@@ -47,7 +57,7 @@ function requestHTML(r, items) {
       <span class="text-muted">申請：${who(r.by)} ${esc(r.at.slice(5, 16))}${done}</span></div>
     ${r.note ? `<p class="reprice-note">${esc(r.note).replace(/\n/g, '<br>')}</p>` : ''}
     ${open ? '<p class="form-hint reprice-tip">蝦皮上改好的打勾，都處理完按「完成」。</p>' : ''}
-    <ul class="reprice-items">${items.map((it) => itemLine(it, open)).join('')}</ul>
+    <ul class="reprice-items">${items.map((it, n) => itemLine(it, open, it.reason !== items[n - 1]?.reason)).join('')}</ul>
     ${open ? `<div class="reprice-actions">
       <button type="button" class="btn btn-outline btn-sm" data-action="rp-copy" data-id="${r.id}">${icon('copy')}複製給 AI agent</button>
       <button type="button" class="btn btn-outline btn-sm" data-action="rp-cancel" data-id="${r.id}">取消申請</button>
@@ -66,7 +76,7 @@ export function renderReprice(page) {
     <p class="back-link"><a href="#products">${icon('chevron-left')}商品</a></p>
     <section class="card">
       <div class="card-header">
-        <h3>${icon('tag')}調價申請${info('要改蝦皮上的價格時在這裡申請：選商品、填要改成多少、寫為什麼。\n處理的人按「複製給 AI agent」叫 AI agent 去蝦皮改，改好的逐項打勾、按「完成」，我們的商品價格會跟著改（價格紀錄寫「調價申請 單號」）。\n誰申請、誰完成都會記下來。')}<small class="card-meta">${open.length} 張還沒處理</small></h3>
+        <h3>${icon('tag')}調價申請${info('要改蝦皮上的價格時在這裡申請：選商品（同一個商品的所有款可以一次加、填一次價格）、填要改成多少、寫為什麼。\n處理的人按「複製給 AI agent」叫 AI agent 去蝦皮改，改好的逐項打勾、按「完成」，我們的商品價格會跟著改（價格紀錄寫「調價申請 單號：原因」）。\n誰申請、誰完成都會記下來。')}<small class="card-meta">${open.length} 張還沒處理</small></h3>
         <div class="header-actions"><button type="button" class="btn btn-primary btn-sm" data-action="rp-new">${icon('plus')}新增申請</button></div>
       </div>
       ${open.length ? `<div class="reprice-list">${open.map(html).join('')}</div>`
@@ -88,51 +98,82 @@ export function renderReprice(page) {
 
 // ---------------------------------------------------------------- 新增申請
 
+/** 一組的名稱：一個規格就是商品名稱；好幾個規格寫一次品牌名稱，規格一個一個列（可以拿掉） */
+function groupName(products, i) {
+  if (products.length === 1) return `<b>${esc(productLabel(products[0]))}</b>`;
+  return `<b>${esc(familyLabel(products[0]))}（${products.length} 款）</b>
+    <span class="rp-specs">${products.map((p, j) => `<span class="filter-chip">${esc(p.spec || '（沒有規格）')}<button type="button" class="chip-x" data-rp-drop="${j}" data-i="${i}" aria-label="拿掉這款">${icon('x')}</button></span>`).join('')}</span>`;
+}
+
 /** 申請視窗：preset 先放進去的商品（商品詳細按「申請調價」） */
 function newModal(preset = []) {
-  const rows = db.all('catalog').map((p) => ({ p, hay: [p.brand, p.name, p.spec, p.barcode, p.tags, p.note].join(' ').toLowerCase() })); // 搜尋字開視窗時算一次
-  const picked = preset.map((product) => ({ product, targets: {} })); // 就是 reprice.create 要的樣子；價格打字時直接寫進來
+  const catalog = db.all('catalog');
+  const byId = new Map(catalog.map((p) => [p.id, p])); // 都用開視窗時的這份：中途同步刪掉、改名的商品按下去也不會壞
+  const byFamily = families(catalog); // 「全部 N 款」：開視窗時分好
+  const rows = catalog.map((p) => ({ p, hay: [p.brand, p.name, p.spec, p.barcode, p.tags, p.note].join(' ').toLowerCase() })); // 搜尋字開視窗時算一次
+  // 就是 reprice.create 要的樣子：一組一個或好幾個規格（所有款同一個價）；價格、原因打字時直接寫進來
+  const picked = preset.map((product) => ({ products: [product], targets: {}, reason: '' }));
+  const pickedIds = () => new Set(picked.flatMap((g) => g.products.map((p) => p.id)));
+  /** 同一個商品還沒選的規格（包含 p 自己）。盒損、即期、出清這類特殊規格（isSpecial）是另外的價格，不算進「全部」：要改的另外加 */
+  const freeVariants = (p, chosen = pickedIds()) => byFamily.get(familyKey(p)).filter((v) => !chosen.has(v.id) && (v === p || !isSpecial(v)));
   openModal(`<div class="modal modal-wide">
     ${modalHeader('新增調價申請')}
-    <p class="form-hint modal-subtitle">選商品、填要改成多少（只填要改的賣場，空白的不改）。送出後記下你的帳號和時間，處理的人在「調價申請」看得到。</p>
+    <p class="form-hint modal-subtitle">選商品、填要改成多少（只填要改的賣場，空白的不改）。「所有款」按搜尋結果旁的「全部 N 款」，填一次價格就好（盒損、即期這類不算，要改的另外加）。送出後記下你的帳號和時間，處理的人在「調價申請」看得到。</p>
     <input class="search-input" id="rp-search" type="search" placeholder="搜尋商品名稱、品牌、條碼…" autocomplete="off">
     <div class="sheet-list rp-results" id="rp-results"></div>
     <div id="rp-picked"></div>
-    <div class="form-group"><label for="rp-note">說明（為什麼改、什麼時候要改好，可以不填）</label><textarea id="rp-note" rows="3"></textarea></div>
+    <div class="form-group"><label for="rp-note">整張的說明（主旨、什麼時候要改好，可以不填）</label><textarea id="rp-note" rows="3"></textarea></div>
     <p class="form-error"></p>
     <div class="form-actions"><span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">取消</button>
       <button type="button" class="btn btn-primary" id="rp-submit">送出申請</button>
     </div></div>`);
   const drawPicked = () => {
-    $('#rp-picked').innerHTML = picked.length ? `<ul class="rp-picked">${picked.map(({ product: p, targets }, i) => `<li>
-      <div class="rp-picked-name"><b>${esc(productLabel(p))}</b><span class="text-muted">現在 ${nowPrices(p)}</span></div>
-      <div class="rp-picked-inputs">${SELL_FIELDS.map((f) => `<label>${PRICE_FIELDS[f].short}改成<input type="number" step="any" min="0" inputmode="decimal" data-rp-target="${f}" data-i="${i}" value="${esc(targets[f] ?? '')}"></label>`).join('')}
-        <button type="button" class="chip-x" data-rp-remove="${i}" aria-label="拿掉">${icon('x')}</button></div>
+    $('#rp-picked').innerHTML = picked.length ? `<ul class="rp-picked">${picked.map(({ products, targets, reason }, i) => `<li>
+      <div class="rp-picked-row">
+        <div class="rp-picked-name">${groupName(products, i)}<span class="text-muted">現在 ${nowPrices(products)}</span></div>
+        <div class="rp-picked-inputs">${SELL_FIELDS.map((f) => `<label>${PRICE_FIELDS[f].short}改成<input type="number" step="any" min="0" inputmode="decimal" data-rp-target="${f}" data-i="${i}" value="${esc(targets[f] ?? '')}"></label>`).join('')}
+          <button type="button" class="chip-x" data-rp-remove="${i}" aria-label="拿掉">${icon('x')}</button></div>
+      </div>
+      <input class="rp-reason" type="text" data-rp-reason data-i="${i}" value="${esc(reason)}" placeholder="原因（可以不填，例如「對手漲到 $50」，會記進價格紀錄）">
     </li>`).join('')}</ul>` : '<p class="form-hint">還沒選商品：在上面搜尋。</p>';
   };
   const drawResults = () => {
     const q = $('#rp-search').value.trim();
-    const chosen = new Set(picked.map((x) => x.product.id));
+    const chosen = pickedIds();
     const hit = searcher(q);
     const hits = q ? rows.filter((r) => !chosen.has(r.p.id) && hit(r)).slice(0, 8) : [];
-    $('#rp-results').innerHTML = hits.map(({ p }) => `<button type="button" class="sheet-choice" data-rp-add="${p.id}"><b>${esc(productLabel(p))}</b><span class="text-muted">${nowPrices(p)}</span></button>`).join('')
-      || (q ? '<p class="form-hint">找不到。換個字試試。</p>' : '');
+    $('#rp-results').innerHTML = hits.map(({ p }) => {
+      const more = freeVariants(p, chosen).length;
+      return `<div class="rp-hit"><button type="button" class="sheet-choice" data-rp-add="${p.id}"><b>${esc(productLabel(p))}</b><span class="text-muted">${nowPrices([p])}</span></button>${
+        more > 1 ? `<button type="button" class="btn btn-outline btn-sm" data-rp-add-all="${p.id}">全部 ${more} 款</button>` : ''}</div>`;
+    }).join('') || (q ? '<p class="form-hint">找不到。換個字試試。</p>' : '');
+  };
+  const addGroup = (products) => {
+    picked.push({ products, targets: {}, reason: '' });
+    $('#rp-search').value = '';
+    drawResults();
+    drawPicked();
+    modal.querySelector(`[data-rp-target][data-i="${picked.length - 1}"]`)?.focus(); // 接著填價格
   };
   drawPicked();
   $('#rp-search').oninput = drawResults;
-  $('#rp-picked').oninput = (e) => { const el = e.target.closest('[data-rp-target]'); if (el) picked[el.dataset.i].targets[el.dataset.rpTarget] = el.value; };
+  $('#rp-picked').oninput = (e) => {
+    const el = e.target.closest('[data-rp-target], [data-rp-reason]');
+    if (!el) return;
+    const g = picked[el.dataset.i];
+    if ('rpReason' in el.dataset) g.reason = el.value; else g.targets[el.dataset.rpTarget] = el.value;
+  };
   modal.querySelector('.modal').onclick = (e) => {
-    const add = e.target.closest('[data-rp-add]');
-    const rm = e.target.closest('[data-rp-remove]');
-    if (add) {
-      picked.push({ product: rows.find((r) => r.p.id === Number(add.dataset.rpAdd)).p, targets: {} });
-      $('#rp-search').value = '';
-      drawResults();
+    const el = e.target.closest('[data-rp-add], [data-rp-add-all], [data-rp-remove], [data-rp-drop]');
+    const d = el?.dataset ?? {};
+    if (d.rpAdd) addGroup([byId.get(Number(d.rpAdd))]);
+    else if (d.rpAddAll) addGroup(freeVariants(byId.get(Number(d.rpAddAll))));
+    else if (d.rpRemove) {
+      picked.splice(Number(d.rpRemove), 1);
       drawPicked();
-      modal.querySelector(`[data-rp-target][data-i="${picked.length - 1}"]`)?.focus(); // 接著填價格
-    } else if (rm) {
-      picked.splice(Number(rm.dataset.rpRemove), 1);
+    } else if (d.rpDrop) { // 所有款裡拿掉一款（例如「補充瓶不變」）；只剩一款就變成單一商品
+      picked[d.i].products.splice(Number(d.rpDrop), 1);
       drawPicked();
     }
   };
@@ -156,7 +197,7 @@ function doneModal(id) {
   formModal({
     title: `完成調價 ${r.no}？`,
     fields: [],
-    extra: `<p>勾了「有調了」的 <b>${pg.done}</b> 項：我們的商品價格會改成申請的價格（價格紀錄寫「調價申請 ${esc(r.no)}」）。</p>
+    extra: `<p>勾了「有調了」的 <b>${pg.done}</b> 項：我們的商品價格會改成申請的價格（價格紀錄寫「調價申請 ${esc(r.no)}」，有寫原因的接在後面）。</p>
       ${pg.total - pg.done ? `<p>沒勾的 <b>${pg.total - pg.done}</b> 項記成「沒調」，價格不動。要再調的話重新申請。</p>` : ''}`,
     submitLabel: '完成',
     onSave() {

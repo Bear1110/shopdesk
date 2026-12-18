@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as stock from '../js/stock.js';
 import * as logs from '../js/logs.js';
-import { priceChanges, needsPrice, sellPrice, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue } from '../js/inventory.js';
+import { priceChanges, needsPrice, sellPrice, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue, families, familyLabel } from '../js/inventory.js';
 import { STOCK_LOG_TAB } from '../js/config.js';
 
 const T = '2026-12-15';
@@ -284,4 +284,15 @@ test('sellPrice／needsPrice：第一個有填的賣價；還在賣（或沒寫�
   assert.equal(needsPrice({ cost: 50 }, '在賣'), true);
   assert.equal(needsPrice({ status: '在賣', price_mall: 10 }, '在賣'), false);
   assert.equal(needsPrice({ status: '不賣了' }, '在賣'), false);
+});
+
+test('families：品牌＋名稱一樣的規格分在一起（不分大小寫、全半形、空白），照原本順序', () => {
+  const ps = [
+    { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬' },
+    { id: 2, brand: 'Woody', name: '杯墊', spec: '' },
+    { id: 3, brand: 'ＦＡＩＲＹ ', name: '洗碗 精', spec: '蘋果' },
+    { id: 4, brand: 'Fairy', name: '洗碗精 白金', spec: '原味' },
+  ];
+  assert.deepEqual([...families(ps).values()].map((g) => g.map((p) => p.id)), [[1, 3], [2], [4]]);
+  assert.equal(familyLabel(ps[0]), 'Fairy 洗碗精');
 });

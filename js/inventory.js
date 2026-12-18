@@ -34,6 +34,22 @@ export const joinKeys = (keys) => [...new Set(keys)].join('\n');
 
 /** 商品顯示名稱：品牌 名稱 規格 */
 export const productLabel = (p) => [p.brand, p.name, p.spec].filter(Boolean).join(' ');
+/** 不分規格的名稱：品牌 名稱 */
+export const familyLabel = (p) => productLabel({ ...p, spec: '' });
+
+const keyText = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+/** 同一個商品的所有規格：品牌＋名稱一樣（不分大小寫、全半形、空白） */
+export const familyKey = (p) => `${keyText(p.brand)}|${keyText(p.name)}`;
+/** familyKey → 那些規格（照 products 的順序） */
+export function families(products) {
+  const out = new Map();
+  for (const p of products) {
+    const k = familyKey(p);
+    if (!out.has(k)) out.set(k, []);
+    out.get(k).push(p);
+  }
+  return out;
+}
 
 /** 要記歷史的價格欄位（db 的 prices 表）→ 畫面上的名稱 */
 /**
@@ -71,7 +87,7 @@ export const SHOPEE_ALERTS = { soldOut: '蝦皮：售完', stillListed: '蝦皮�
 /** 價格的輸入欄（改價格、編輯商品共用）；first：加在第一欄的（例如 section） */
 export const priceInputs = (first = {}) => Object.entries(PRICE_FIELDS).map(([name, f], i) =>
   ({ name, label: f.form, type: 'number', step: 'any', ...(f.hint ? { hint: f.hint } : {}), ...(i ? {} : first) }));
-const priceNum = (v) => (Number(v) || null); // 空白、0、不是數字都當沒填（db 的 real 欄位存空白會變 0，畫面上 0 也是不顯示）
+export const priceNum = (v) => (Number(v) || null); // 空白、0、不是數字都當沒填（db 的 real 欄位存空白會變 0，畫面上 0 也是不顯示）
 /**
  * 存商品時哪些價格變了：[{ field, old, new }]（沒填是 null；存進 db 會變 0）。next 裡沒有的欄位不算（沒改到）。
  * 新商品 old 傳 {}：有填價格的記一筆「從空白改成 X」，以後看得出一開始賣多少

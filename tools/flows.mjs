@@ -117,6 +117,9 @@ const SEED = {
     { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬320ml', status: '在賣', price_auction: 299, note: '放下層', shopee: 'opt:111\nopt:222' },
     { id: 2, brand: 'Woody', name: '軟木杯墊', spec: '', status: '在賣', shopee: 'sku:CORK-1' },
     { id: 3, brand: 'Woody', name: '手作木湯匙', spec: '大', status: '在賣', shopee: '' },
+    { id: 4, brand: 'Woody', name: '手作木湯匙', spec: '小', status: '在賣', price_auction: 120, shopee: '' },
+    { id: 5, brand: 'Woody', name: '手作木湯匙', spec: '中', status: '在賣', price_auction: 130, shopee: '' },
+    { id: 6, brand: 'Woody', name: '手作木湯匙', spec: '即期', status: '在賣', price_auction: 60, shopee: '' },
   ],
   lots: [
     { id: 11, product_id: 1, location: '家裡', qty: 10, expiry: '2099-01', condition: '正常', cost: 0, moved_at: '' },
@@ -319,6 +322,23 @@ await click('[data-action=rp-done]');
 await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(350);
 await check('調價申請：完成後商品價格改成 459、價格紀錄寫單號', (await table('catalog')).find((p) => p.id === 1)?.price_auction === 459 && (await table('prices')).some((x) => x.product_id === 1 && x.new === 459 && x.note === `調價申請 ${rq.no}`) && (await table('price_requests'))[0]?.status === 'done');
 await check('調價申請：處理過的移到下面「處理過的」，標「有調」', await js(`!document.querySelector('[data-rp-item]') && [...document.querySelectorAll('.reprice-req')].some((r) => r.textContent.includes('有調'))`));
+// 所有款：搜尋結果旁「全部 N 款」一次加進來、填一次價格、拿掉其中一款；原因記進項目和價格紀錄
+await click('[data-action=rp-new]');
+await js(`(() => { const s = document.querySelector('#rp-search'); s.value = '湯匙'; s.dispatchEvent(new Event('input')); })()`);
+await check('調價申請：同一個商品有好幾個規格，搜尋結果旁有「全部 3 款」', await js(`document.querySelector('[data-rp-add-all]')?.textContent.includes('全部 3 款')`));
+await click('[data-rp-add-all]');
+await check('調價申請：「全部 N 款」加成一組（一次填價格、列出每一款、現在的價格寫範圍；即期這類特殊規格不算）', await js(`(() => { const li = document.querySelector('.rp-picked li'); return document.querySelectorAll('.rp-picked li').length === 1 && li.textContent.includes('3 款') && li.querySelectorAll('[data-rp-drop]').length === 3 && li.textContent.includes('$120–$150') && !li.textContent.includes('即期'); })()`));
+await shot('調價申請-所有款');
+await js(`[...document.querySelectorAll('.rp-specs .filter-chip')].find((c) => c.textContent.includes('中')).querySelector('[data-rp-drop]').click()`);
+await js(`(() => { const set = (sel, v) => { const t = document.querySelector(sel); t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); }; set('[data-rp-target=price_auction]', '99'); set('[data-rp-reason]', '對手降到 $100'); })()`);
+await click('#rp-submit');
+const allItems = (await table('price_request_items')).filter((i) => i.target === 99);
+await check('調價申請：拿掉一款後，剩下兩款各一項、同一個價、帶原因', allItems.length === 2 && allItems.every((i) => i.reason === '對手降到 $100') && allItems.map((i) => i.product_id).sort().join() === '3,4', JSON.stringify(allItems));
+await check('調價申請：申請單上看得到原因', await js(`[...document.querySelectorAll('.reprice-req.open .reprice-why')].some((e) => e.textContent.includes('對手降到 $100'))`));
+await js(`document.querySelectorAll('.reprice-req.open [data-rp-item]').forEach((b) => b.click())`); await sleep(200);
+await click('.reprice-req.open [data-action=rp-done]');
+await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(350);
+await check('調價申請：完成後價格紀錄寫「調價申請 單號：原因」', (await table('prices')).filter((x) => x.new === 99 && /^調價申請 \d{4}-\d{6}(-\d+)?：對手降到 \$100$/.test(x.note)).length === 2 && (await table('catalog')).find((p) => p.id === 5)?.price_auction === 130);
 await go('#product=3');
 await click('[data-action=rp-new][data-id="3"]');
 await check('調價申請：商品詳細按「申請調價」，那個商品已經放好', await js(`document.querySelector('.rp-picked')?.textContent.includes('手作木湯匙')`));

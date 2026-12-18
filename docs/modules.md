@@ -30,7 +30,7 @@
 | `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
 | `orders-page.js` | 訂單：總覽（還沒包／要確認／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、要確認的訂單（寄出了／取消了／全部當作寄出了） |
 | `products-page.js` | 商品列表與詳細：篩選、庫存批（進貨、調整、移地點）、照片、蝦皮對應（猜對應）、AI 匯入、自訂清單卡 |
-| `reprice-ui.js` | 調價申請（`#reprice`）：新增申請（搜尋商品、填價格）、處理（複製給 AI agent、逐項打勾、完成／取消）、商品頁的「還沒處理」提醒。`ACTIONS` 併進 app.js |
+| `reprice-ui.js` | 調價申請（`#reprice`）：新增申請（搜尋商品、「全部 N 款」加成一組、填價格和原因）、處理（複製給 AI agent、逐項打勾、完成／取消）、商品頁的「還沒處理」提醒。`ACTIONS` 併進 app.js |
 | `shopee-ui.js` | 商品頁的蝦皮部分：匯入蝦皮商品檔、價格差異（勾選套用）、列表的「蝦皮售完」標籤和上面那行（匯入日期、幾個要看）、商品詳細的蝦皮規格。`ACTIONS` 併進 products-page 的 |
 | `stats-page.js` | 統計：一段期間（7 天／30 天／全部）的數字卡（跟前一段比）、每天幾筆（照賣場分顏色）、各賣場、星期幾、賣最多的商品（沒填賣價的標「沒填價格」，點了直接改價格）、庫存健康（快賣完、賣不動）。圖是 CSS 長條 |
 | `settings-page.js` | 設定：給 AI agent 的指令、欄位對應、貼上清單、Google 同步、匯出／匯入、危險區 |
@@ -69,12 +69,12 @@
 | `orders.js` | 揀貨單、訂單清單、快速篩選、揀貨批次 |
 | `order-state.js` | 訂單的狀態（open／gone／shipped／cancelled）和時間門檻 `LIFE`、什麼時候清掉勾選（`shippedOrders`） |
 | `agent.js` | 給 AI agent 的：指令（`agentPrompt`、`AGENT_PROMPT_VERSION`）、撈取時間、哪一次沒進來（`missedRun`） |
-| `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位 |
+| `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位、同一個商品的所有規格（`families`，調價申請「全部 N 款」用） |
 | `match.js` | 猜蝦皮商品對到哪個自己的商品（打分數） |
 | `stats.js` | 統計：銷量（`salesByProduct`）、一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、熱賣 |
 | `stock-import.js` | AI 匯入的提示詞和回覆解析 |
 | `xlsx.js` | xlsx → 二維陣列（每個工作表一個，自己解 zip、不加套件），跟 `sheet.parseDelimited` 配成一對 |
-| `reprice-rules.js` | 調價申請：單號（`requestNo`，申請的台灣時間）、把填的價格整理成要改的項目（`draftItems`，空白不改、要大於 0）、給 AI agent 的指令（`agentPrompt`） |
+| `reprice-rules.js` | 調價申請：單號（`requestNo`，申請的台灣時間）、價格紀錄備註（`priceNote`）、把填的價格整理成要改的項目（`draftItems`，一組好幾個規格用同一個價、空白不改、要大於 0）、給 AI agent 的指令（`agentPrompt`） |
 | `shopee-file.js` | 蝦皮賣家中心商品檔：讀 csv／xlsx（`parseShopeeFile`，xlsx 用第一個有標題的工作表）、每個商品的蝦皮庫存（`shopeeStock`）、價格差異（`priceDiffs`，特殊規格 `SPECIAL` 不算）。提醒（`shopeeAlert`）在 inventory.js：篩選要用 |
 
 ## 要改什麼去哪裡
