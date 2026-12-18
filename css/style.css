@@ -987,6 +987,31 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .price-history { margin: -4px 0 12px; font-size: 0.85rem; }
 .price-history summary { cursor: pointer; color: var(--text-secondary); }
 .price-history ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+/* 調價申請（js/reprice-ui.js） */
+.reprice-list { display: flex; flex-direction: column; gap: 10px; }
+.reprice-req { padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); }
+.reprice-req.open { border-color: color-mix(in srgb, var(--yellow) 45%, var(--border-color)); }
+.reprice-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.reprice-head .text-muted { font-size: 0.8rem; }
+.reprice-note { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--bg-card); font-size: 0.88rem; }
+.reprice-items { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.reprice-items li, .reprice-items .inline-check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 4px 0; font-size: 0.9rem; }
+.reprice-items .inline-check { flex: 1; }
+.reprice-name { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.reprice-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reprice-price b { color: var(--accent-hover); }
+.reprice-tip { margin: 8px 0 0; }
+.reprice-ok { color: var(--green); font-weight: 600; white-space: nowrap; }
+.reprice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.rp-results { margin: 6px 0; }
+.rp-results:empty { display: none; }
+.rp-picked { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rp-picked li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); }
+.rp-picked-name { flex: 1 1 12rem; min-width: 0; display: flex; flex-direction: column; }
+.rp-picked-name .text-muted { font-size: 0.8rem; }
+.rp-picked-inputs { display: flex; align-items: center; gap: 8px; }
+.rp-picked-inputs label { display: flex; flex-direction: column; font-size: 0.75rem; color: var(--text-secondary); }
+.rp-picked-inputs input { width: 6.5rem; }
 /* 商品詳細：對到的蝦皮規格（價格、庫存），js/shopee-ui.js */
 .shopee-items { margin: 4px 0 8px; font-size: 0.85rem; }
 .shopee-items ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

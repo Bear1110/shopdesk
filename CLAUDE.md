@@ -96,11 +96,14 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
   一個規格一列存在 `shopee_items` 表（sheetId 10，key 選項ID），記價格、庫存、哪個賣場（拍賣／商城，匯入時選）、匯入日期；同一個賣場重新匯入，檔案裡沒有的規格刪掉。
   商品的蝦皮庫存＝對到的 `opt:` 規格庫存相加（`shopeeStock`），對到的都不在檔裡＝不知道（不是 0）。「提醒」篩選多「蝦皮：售完」（在賣但全部 0）、「蝦皮：還有貨」（沒在賣但還有）。
   價格差異（`priceDiffs`）不算盒損／即期／出清的規格（`SPECIAL`）；好幾種價格的讓使用者選；預設只勾在賣的。套用走 `catalog.savePrices`（記價格紀錄）。
+- **調價申請**（`js/reprice-rules.js` 規則、`js/reprice.js` 寫入、`js/reprice-ui.js` 畫面，`#reprice`）：要改蝦皮價格的人在網站申請（選商品、填拍賣／商城要改成多少、寫說明），
+  處理的人「複製給 AI agent」叫它去蝦皮改，回來逐項勾「有調了」（勾了馬上存，換裝置也看得到）、按「完成」：有勾的走 `catalog.savePrices`（價格紀錄備註「調價申請 <單號>」），沒勾的記成沒調。
+  `price_requests` 一張一列（單號＝申請的台灣時間到秒 1218-143205、狀態 open／done／cancelled、申請和完成的帳號、時間），`price_request_items` 一項一列（商品、哪個價格、申請時的價格、要改成多少、結果）。
 - 待做：包好時自動扣庫存（要先把蝦皮商品對好）；monthly_out 之後改用「庫存異動」裡的出貨算。
 
 ## SCHEMA 的 sheetId
 
-settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9、shopee_items 10；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904；停用：蝦皮待出貨 900、盤點歷史 905（`LOG_TABS` 裡還認得）。只能新增、不能改號或重用。
+settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9、shopee_items 10、price_requests 11、price_request_items 12；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904；停用：蝦皮待出貨 900、盤點歷史 905（`LOG_TABS` 裡還認得）。只能新增、不能改號或重用。
 
 ## 一定要遵守
 

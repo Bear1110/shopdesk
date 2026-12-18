@@ -12,6 +12,7 @@ import { page, state, current, setRender, runPendingScroll } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as productsPage from './products-page.js';
+import * as repriceUi from './reprice-ui.js';
 import { initTabbar } from './tabbar.js';
 import * as statsPage from './stats-page.js';
 import { model } from './model.js';
@@ -50,8 +51,9 @@ const PAGES = {
   settings: settingsPage.renderSettings,
   products: () => productsPage.renderProducts(page),
   product: (id) => productsPage.renderProduct(page, Number(id)),
+  reprice: () => repriceUi.renderReprice(page), // 調價申請
 };
-const TAB_OF = { product: 'products' }; // 子頁面亮哪個分頁
+const TAB_OF = { product: 'products', reprice: 'products' }; // 子頁面亮哪個分頁
 
 // 換頁時每一頁記住捲到哪：從商品詳細按「‹ 商品」回到列表，回到剛剛看的位置；進新的一頁從最上面開始。
 // 只在換頁（hashchange）時動，同步重畫不動捲動位置
@@ -79,6 +81,7 @@ const ACTIONS = {
   ...pickPage.ACTIONS,
   ...ordersPage.ACTIONS,
   ...productsPage.ACTIONS,
+  ...repriceUi.ACTIONS,
   ...settingsPage.ACTIONS,
   ...syncUi.ACTIONS,
   copy: (el) => copyText(el.dataset.text, `已複製 ${el.dataset.text}`),

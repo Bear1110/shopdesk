@@ -286,6 +286,46 @@ await check('蝦皮商品檔：點「在賣但蝦皮售完」只列那幾個', a
 await go('#product=3');
 await check('商品詳細：對到的蝦皮規格寫價格和庫存', await js(`document.querySelector('.shopee-items')?.textContent.replace(/\\s+/g, ' ').includes('$150 · 庫存 5')`), await js(`document.querySelector('.shopee-items')?.textContent`));
 
+// 調價申請：申請（選商品、填價格、寫說明）→ 處理的人逐項勾 → 完成：有勾的改商品價格、記價格紀錄
+await go('#products');
+await click('a[href="#reprice"]');
+await check('調價申請：商品頁點「調價申請」到申請頁、沒有的時候說怎麼新增', (await js('location.hash')) === '#reprice' && await js(`document.querySelector('.empty-state')?.textContent.includes('新增申請')`));
+await click('[data-action=rp-new]');
+await js(`(() => { const s = document.querySelector('#rp-search'); s.value = 'fairy'; s.dispatchEvent(new Event('input')); })()`);
+await check('調價申請：搜尋商品列出來（寫現在的價格）', await js(`[...document.querySelectorAll('[data-rp-add]')].some((b) => b.textContent.includes('洗碗精') && b.textContent.includes('$399'))`));
+await click('[data-rp-add]');
+await click('#rp-submit');
+await check('調價申請：沒填價格不能送出，錯誤寫在視窗裡', await js(`document.querySelector('dialog[open] .form-error')?.textContent.includes('至少填一個')`));
+await js(`(() => { const t = document.querySelector('[data-rp-target=price_auction]'); t.value = '459'; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#rp-note').value = '廠商漲價'; })()`);
+await click('#rp-submit');
+const rq = (await table('price_requests'))[0];
+const rqItems = await table('price_request_items');
+await check('調價申請：送出後記一張申請（單號、說明、還沒處理）和要改的項目（現在 399 → 459）', rq?.status === 'open' && rq.note === '廠商漲價' && /^\d{4}-\d{6}$/.test(rq.no) && rqItems.length === 1 && rqItems[0].old === 399 && rqItems[0].target === 459, JSON.stringify({ rq, rqItems }));
+await go('#products');
+await check('調價申請：商品頁有「還沒處理」的提醒', await js(`[...document.querySelectorAll('.alert-row')].some((a) => a.textContent.includes('1 張調價申請還沒處理'))`));
+await go('#reprice');
+await shot('調價申請');
+await js(`navigator.clipboard.writeText = (t) => { window.__copied = t; return Promise.resolve(); }`); // 無頭瀏覽器沒有焦點時讀不到剪貼簿：直接接住要複製的字
+await click('[data-action=rp-copy]');
+const copied = String(await js('window.__copied'));
+await check('調價申請：複製給 AI agent 的指令有單號、說明、賣場、選項ID、價格', copied.includes(`調價申請 ${rq.no}`) && copied.includes('廠商漲價') && copied.includes('【拍賣】Fairy 洗碗精') && copied.includes('→ 改成 $459'), copied.slice(0, 200));
+await click('[data-action=rp-cancel]');
+await check('調價申請：取消申請（記成取消了）', (await table('price_requests'))[0]?.status === 'cancelled');
+await js(`[...document.querySelectorAll('#toast-container .toast')].find((t) => t.textContent.includes('已取消調價'))?.querySelector('button')?.click()`); await sleep(350);
+await check('調價申請：取消的「復原」拿回來', (await table('price_requests'))[0]?.status === 'open' && await js(`!!document.querySelector('[data-rp-item]')`));
+await click('[data-rp-item]');
+await check('調價申請：打勾馬上記下來', (await table('price_request_items'))[0]?.result === 'done');
+await click('[data-action=rp-done]');
+await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(350);
+await check('調價申請：完成後商品價格改成 459、價格紀錄寫單號', (await table('catalog')).find((p) => p.id === 1)?.price_auction === 459 && (await table('prices')).some((x) => x.product_id === 1 && x.new === 459 && x.note === `調價申請 ${rq.no}`) && (await table('price_requests'))[0]?.status === 'done');
+await check('調價申請：處理過的移到下面「處理過的」，標「有調」', await js(`!document.querySelector('[data-rp-item]') && [...document.querySelectorAll('.reprice-req')].some((r) => r.textContent.includes('有調'))`));
+await go('#product=3');
+await click('[data-action=rp-new][data-id="3"]');
+await check('調價申請：商品詳細按「申請調價」，那個商品已經放好', await js(`document.querySelector('.rp-picked')?.textContent.includes('手作木湯匙')`));
+await js(`(() => { const t = document.querySelector('[data-rp-target=price_mall]'); t.value = '180'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await click('#rp-submit');
+await check('調價申請：送出後跳到申請頁、新的這張還沒處理（留著給手機截圖）', (await js('location.hash')) === '#reprice' && (await table('price_requests')).filter((r) => r.status === 'open').length === 1);
+
 // 包貨模式：一筆一筆、勾完才能按包好了、按了跳下一筆
 await go('#orders');
 await choose('#order-scope', 'todo');
@@ -337,7 +377,7 @@ await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(
 // 每一頁：電腦、手機都沒有左右捲動
 for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   await size(w, h);
-  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#stats', '#settings']) {
+  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#reprice', '#stats', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
     if (prefix === '手機' && hash === '#orders') await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));

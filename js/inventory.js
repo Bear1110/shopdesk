@@ -202,8 +202,8 @@ export function productRows(products, stock, today, sold = new Map(), { shopee =
   });
 }
 
-/** 搜尋字 → 每個字都要出現（不分大小寫） */
-const searcher = (query) => {
+/** 搜尋字 → 每個字都要出現在 row.hay 裡（不分大小寫；hay 要先轉小寫） */
+export const searcher = (query) => {
   const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   return (row) => words.every((w) => row.hay.includes(w));
 };

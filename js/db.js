@@ -66,6 +66,19 @@ export const SCHEMA = {
     columns: { vid: 'text', item: 'text', name: 'text', spec: 'text', sku: 'text', price: 'real', stock: 'real', shop: 'text', at: 'text' },
     defaults: {},
   },
+  // 調價申請（js/reprice.js）：一張申請一列。no：單號（申請的台灣時間到秒，1218-143205）、note：申請的人的說明、status：open／done／cancelled、
+  // by／at：誰、什麼時候申請（台灣時間）、done_by／done_at：誰、什麼時候完成或取消
+  price_requests: {
+    synced: true, sheetId: 11,
+    columns: { id: 'int', no: 'text', note: 'text', status: 'text', by: 'text', at: 'text', done_by: 'text', done_at: 'text' },
+    defaults: { status: 'open' },
+  },
+  // 調價申請的項目：哪個商品、哪個價格（拍賣價／商城價）、申請時的價格（old）、要改成多少（target）、執行的結果（''：還沒勾、done：有調、skip：沒調）
+  price_request_items: {
+    synced: true, sheetId: 12,
+    columns: { id: 'int', request_id: 'int', product_id: 'int', field: 'text', old: 'real', target: 'real', result: 'text' },
+    defaults: {},
+  },
   // 要接在試算表紀錄分頁（揀貨紀錄、庫存異動）最下面、還沒寫上去的列（js/logs.js）。會同步：哪台裝置都能送出去
   pending_log: {
     synced: true, sheetId: 6,
