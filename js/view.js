@@ -169,3 +169,10 @@ export function nameWithMark(name, opts) {
  */
 export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
   ? ` <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>` : '');
+
+/** 數字卡：label、大字、底下一行小字 */
+export const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${sub}</div>`;
+
+/** 頁首的提醒：一個問題一行（圖示、粗體說什麼事、小字影響），右邊連到處理的地方。tone：warn 黃底要處理、note 灰底看看就好 */
+export const alertRow = ({ title, sub = '', link = '', tone = 'warn' }) =>
+  `<div class="alert-row alert-${tone}">${icon(tone === 'warn' ? 'alert' : 'info')}<div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>${link}</div>`;

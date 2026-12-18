@@ -212,7 +212,12 @@ await sleep(350);
 
 // 價格：商品列表大字、改價格記紀錄
 await go('#products');
-await check('商品列表：篩選收在「篩選」裡，標題寫目前選了哪些', await js(`document.querySelector('#pf-filters summary')?.textContent.includes('在賣')`));
+await check('商品列表：搜尋在篩選上面、「目前篩選」寫選了哪些', await js(`!!(document.querySelector('#pf-search').compareDocumentPosition(document.querySelector('.pf-quick')) & Node.DOCUMENT_POSITION_FOLLOWING) && document.querySelector('.pf-current')?.textContent.includes('在賣')`));
+await check('商品列表：狀態、提醒直接看得到，品牌等收在「篩選」裡', await js(`!!document.querySelector('.pf-quick [data-group=status]') && document.querySelector('#pf-more')?.hidden`));
+await click('[data-action=pf-adv]');
+await check('商品列表：按「篩選」打開品牌、地點', await js(`!document.querySelector('#pf-more').hidden && !!document.querySelector('#pf-more [data-group=brand]')`));
+await click('[data-action=pf-adv]');
+await check('商品列表：上面三個數字（種類、件數、價值）', await js(`document.querySelectorAll('.pf-stats .stat-tile').length === 3`));
 await check('商品列表：品牌跟名稱同一行', await js(`[...document.querySelectorAll('.product-row b')].some((b) => b.textContent.trim() === 'Fairy 洗碗精')`));
 await check('商品列表：價格用大字', await js(`[...document.querySelectorAll('.product-price')].some((e) => e.textContent.includes('299'))`));
 await check('商品列表：沒填賣價的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTagOf('.product-row', '軟木杯墊')} && !${priceTagOf('.product-row', '洗碗精')}`));
@@ -272,8 +277,8 @@ await click('#sh-commit');
 await check('蝦皮商品檔：匯入後跳出價格差異，在賣的先勾好', await js(`[...document.querySelectorAll('dialog[open] tbody tr')].some((r) => r.textContent.includes('洗碗精') && r.querySelector('input[type=checkbox]')?.checked)`));
 await click('#sh-apply');
 await check('蝦皮商品檔：套用價格（Fairy 349 → 399）、記價格紀錄', (await table('catalog')).find((p) => p.id === 1)?.price_auction === 399 && (await table('prices')).some((x) => x.product_id === 1 && x.new === 399 && x.note.includes('蝦皮')));
-await check('蝦皮商品檔：在賣但蝦皮全部 0 的標「蝦皮：售完」，上面寫匯入日期', await js(`[...document.querySelectorAll('.product-row')].some((r) => r.textContent.includes('洗碗精') && r.textContent.includes('蝦皮：售完')) && !![...document.querySelectorAll('.card-hint a[data-value]')].find((a) => a.textContent.includes('蝦皮售完 1 個'))`));
-await js(`[...document.querySelectorAll('.card-hint a[data-value]')][0].click()`); await sleep(350);
+await check('蝦皮商品檔：在賣但蝦皮全部 0 的標「蝦皮：售完」，上面寫匯入日期', await js(`[...document.querySelectorAll('.product-row')].some((r) => r.textContent.includes('洗碗精') && r.textContent.includes('蝦皮：售完')) && !![...document.querySelectorAll('.alert-row a[data-value]')].find((a) => a.textContent.includes('蝦皮售完 1 個'))`));
+await js(`[...document.querySelectorAll('.alert-row a[data-value]')][0].click()`); await sleep(350);
 await check('蝦皮商品檔：點「在賣但蝦皮售完」只列那幾個', await js(`document.querySelectorAll('#pf-list .product-row').length === 1 && document.querySelector('#pf-list .product-row').textContent.includes('洗碗精')`));
 await go('#product=3');
 await check('商品詳細：對到的蝦皮規格寫價格和庫存', await js(`document.querySelector('.shopee-items')?.textContent.replace(/\\s+/g, ' ').includes('$150 · 庫存 5')`), await js(`document.querySelector('.shopee-items')?.textContent`));

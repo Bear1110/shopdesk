@@ -230,6 +230,18 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
 @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
 
+/* 頁首提醒：一個問題一行，右邊連到處理的地方 */
+/* 頁首提醒（view.alertRow）：一個問題一行，右邊連到處理的地方。warn 黃底要處理、note 灰底看看就好 */
+.alert-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.85rem; }
+.alert-row.alert-warn { background: var(--yellow-bg); }
+.alert-row.alert-note { background: var(--bg-input); }
+.alert-row > .i { margin-top: 2px; color: var(--yellow); }
+.alert-row.alert-note > .i { color: var(--text-secondary); }
+.alert-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.alert-row b { color: var(--text-heading); font-weight: 600; }
+.alert-row > div > span { color: var(--text-secondary); }
+.alert-row > a { flex: none; font-weight: 600; white-space: nowrap; }
+
 /* --- 表格 --- */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
@@ -937,10 +949,25 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .product-brand { font-weight: 500; color: var(--text-secondary); }
 .product-qty.zero b { color: var(--text-muted); }
 .product-qty small { font-size: 0.75rem; color: var(--text-muted); }
-.pf-filters { margin: 0 0 10px; }
-.pf-filters > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--text-secondary); font-size: 0.9rem; }
-.pf-filters > summary b { color: var(--accent-hover); font-weight: 600; }
-.pf-filters[open] > summary { margin-bottom: 6px; }
+/* 商品頁版面：不用撐滿寬螢幕（數量離名稱太遠） */
+.products-page { max-width: 1080px; margin: 0 auto; }
+.stat-tiles.pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 599px) { .pf-stats b { font-size: 1.15rem; } }
+.pf-alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+/* 搜尋在最上面，旁邊「篩選」開進階篩選；常用的（狀態、提醒）直接一排膠囊 */
+.pf-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.pf-toolbar .search-input { flex: 1; max-width: none; margin: 0; }
+.pf-adv { flex: none; }
+.pf-adv.on { border-color: var(--accent); color: var(--accent-hover); }
+.pf-quick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.pf-quick .filter-chips { margin-bottom: 0; }
+#pf-more { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-input); }
+.pf-current { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 4px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+.pf-current b { color: var(--accent-hover); font-weight: 600; }
+.pf-current a { margin-left: auto; }
+.pf-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 14px 0 8px; padding-top: 14px; border-top: 1px solid var(--border-color); font-size: 0.85rem; }
+.pf-list-head b { color: var(--text-heading); }
 /* 價格：常常要調、要一眼看到 */
 .product-price { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 1.05rem; font-weight: 700; color: var(--accent-hover); margin-top: 2px; }
 .product-price small { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-right: 4px; }

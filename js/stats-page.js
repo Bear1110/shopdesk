@@ -9,7 +9,7 @@ import { shiftDay } from './time.js';
 import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel } from './inventory.js';
 import { periodStats, firstDay, change } from './stats.js';
 import { esc, fmt, icon, guide, local } from './ui.js';
-import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark } from './view.js';
+import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile } from './view.js';
 
 const PERIODS = { 7: '7 天', 30: '30 天', all: '全部' };
 let period = local.get('statsPeriod', '30'); // 每台裝置自己記
@@ -24,8 +24,6 @@ function delta(now, before, label) {
   return `<small class="stat-delta ${up ? 'up' : 'down'}" title="前一段（${esc(label)}）：${fmt(before, 0)}">${up ? '▲' : '▼'} ${fmt(Math.abs(c) * 100, 0)}%</small>`;
 }
 
-/** 數字卡：label、大字、底下一行小字 */
-const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${sub}</div>`;
 
 /**
  * 長條圖（每天、星期幾）：bars [{ label, title, segs: [{ v, cls }] }]，ticks 要寫字的 x 標籤（其他留空，太擠）。

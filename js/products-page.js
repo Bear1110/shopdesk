@@ -14,7 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
-import { scrollAfterRender, priceMark } from './view.js';
+import { scrollAfterRender, priceMark, alertRow, tile } from './view.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
 
@@ -22,7 +22,7 @@ let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }), a
 export function setup(ctx) { app = ctx; }
 
 const PAGE_SIZE = 100;
-const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE, filtersOpen: matchMedia('(min-width: 900px)').matches }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）
+const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE, filtersOpen: false }; // filters：第一次畫的時候預設只看第一個商品狀態（在賣）；filtersOpen：「篩選」打開了沒
 
 // ---------------------------------------------------------------- 可以自己加的清單（讀寫在 js/lists.js）
 
@@ -82,28 +82,36 @@ function guessChips(item, guessOf) {
 }
 
 const money = (n) => (n ? `$${fmt(n, 0)}` : '');
+/** 大數字的錢：10 萬以上寫「$167.4 萬」（手機三格塞得下），滑過看完整的 */
+const bigMoney = (n) => (n >= 1e5 ? `$${fmt(Math.round(n / 1e3) / 10, 1)} 萬` : money(n));
 
 // ---------------------------------------------------------------- 商品列表（#products）
 
 /**
- * 篩選收在「篩選」裡（品牌、地點一多，膠囊會佔掉手機整個第一個畫面）：收起來時標題寫目前選了哪些。
- * 電腦預設打開、手機預設收起；之後照使用者自己開關的
+ * 篩選分兩層：常用的（狀態、提醒）直接一排膠囊；其他（庫存、品牌、地點、狀況、標籤）收在「篩選」按鈕裡，
+ * 品牌、地點一多會佔掉手機整個第一個畫面。有選的都列在「目前篩選」那行，收起來也看得到
  */
-function filterChips(groups) {
-  const on = groups.flatMap((g) => g.options.filter((o) => state.filters[g.key] === o.value).map((o) => o.label));
-  return `<details class="pf-filters" id="pf-filters"${state.filtersOpen ? ' open' : ''}><summary>${icon('filter')}篩選${on.length ? `：<b>${esc(on.join('、'))}</b>` : ''}</summary>
-    ${filterGroupsHTML(groups)}</details>`;
+function filtersHTML(groups) {
+  const quick = groups.filter((g) => g.quick);
+  const more = groups.filter((g) => !g.quick);
+  const on = groups.filter((g) => g.options.some((o) => state.filters[g.key] === o.value));
+  const moreOn = on.filter((g) => !g.quick).length;
+  return `<div class="pf-toolbar">
+      <input class="search-input" id="pf-search" type="search" placeholder="搜尋名稱、品牌、條碼、地點…" value="${esc(state.q)}">
+      ${more.length ? `<button type="button" class="btn btn-outline btn-sm pf-adv${moreOn ? ' on' : ''}" data-action="pf-adv" aria-expanded="${state.filtersOpen}">${icon('sliders')}篩選${moreOn ? ` <b>${moreOn}</b>` : ''}</button>` : ''}
+    </div>
+    <div class="pf-quick">${quick.map((g) => `<div class="filter-chips">${chipsOf(g)}</div>`).join('')}</div>
+    ${more.length ? `<div class="pf-groups" id="pf-more"${state.filtersOpen ? '' : ' hidden'}>${more.map((g) => `<div class="pf-group"><span class="pf-label">${g.label}</span><div class="filter-chips">${chipsOf(g)}</div></div>`).join('')}</div>` : ''}
+    ${on.length ? `<p class="pf-current">目前篩選：<b>${esc(on.map((g) => state.filters[g.key]).join('、'))}</b><a href="#products" data-action="pf-clear">清除篩選</a></p>` : ''}`;
 }
 
-function filterGroupsHTML(groups) {
-  return `<div class="pf-groups">${groups.map((g) => {
-    const limit = 8;
-    const opened = state.more[g.key];
-    const shown = opened ? g.options : g.options.slice(0, limit);
-    return `<div class="pf-group"><span class="pf-label">${g.label}</span><div class="filter-chips">${shown.map((o) =>
-      filterChip({ action: 'pf', label: o.label, count: o.count, on: state.filters[g.key] === o.value, data: { group: g.key, value: o.value } })).join('')}${g.options.length > limit
-      ? filterChip({ action: 'pf-more', label: opened ? '收起' : `更多 ${g.options.length - limit}`, data: { group: g.key }, cls: 'pf-more' }) : ''}</div></div>`;
-  }).join('')}</div>`;
+/** 一組的膠囊：多過 8 個收起來，「更多 N」打開 */
+function chipsOf(g) {
+  const limit = 8;
+  const opened = state.more[g.key];
+  const shown = opened ? g.options : g.options.slice(0, limit);
+  return shown.map((o) => filterChip({ action: 'pf', label: o.label, count: o.count, on: state.filters[g.key] === o.value, data: { group: g.key, value: o.value } })).join('')
+    + (g.options.length > limit ? filterChip({ action: 'pf-more', label: opened ? '收起' : `更多 ${g.options.length - limit}`, data: { group: g.key }, cls: 'pf-more' }) : '');
 }
 
 /** 地點 數量 · 地點 數量（一次走完各批） */
@@ -147,29 +155,30 @@ export function renderProducts(page) {
   const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), recentSold(app.allShops().orders, db.today()), // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
     { shopee: sh.stock, selling: firstOf('status') });
   const rows = visible(all);
-  const totalQty = rows.reduce((n, r) => n + r.s.qty, 0);
-  const worth = rows.reduce((t, r) => ({ value: t.value + r.worth.value, estimated: t.estimated + r.worth.estimated }), { value: 0, estimated: 0 });
   const groups = filterGroups(all, state.filters, state.q);
   const lines = linesToMap();
   const missing = unmapped(products, lines);
   const guessOf = missing.length ? guesser(products, lines) : null; // 索引每次畫面建一次，每個蝦皮商品共用
   const look = { first: photos.firsts(), defaults: { status: firstOf('status'), condition: firstOf('condition') } }; // 列表每列要的，搜尋時重用
-  page.innerHTML = `
+  const alerts = [
+    missing.length && alertRow({ title: `有 ${missing.length} 個蝦皮商品還沒對到商品`, sub: '揀貨單不知道放哪、包好也不會扣庫存', link: '<a href="#pf-missing" data-action="goto-missing">處理 ›</a>' }),
+    shopeeUi.listHint(all, sh),
+  ].filter(Boolean).join('');
+  page.innerHTML = `<div class="products-page">
     <section class="card">
       <div class="card-header">
-        <h3>${icon('tag')}商品<small class="card-meta">${rows.length} 種 · ${fmt(totalQty, 0)} 件${worth.value ? ` · 壓了 ${money(worth.value)}${worth.estimated ? '（部分用售價估）' : ''}` : ''}</small></h3>
+        <h3>${icon('tag')}商品${info('庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。\n上面的數字照目前的篩選和搜尋算。')}</h3>
         <div class="header-actions">
-          <select id="pf-sort" data-segmented aria-label="排序">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
           <button type="button" class="btn btn-outline btn-sm" data-action="import-shopee">${icon('upload')}蝦皮商品檔</button>
           <button type="button" class="btn btn-outline btn-sm" data-action="import-products">${icon('sparkles')}匯入</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}新增商品</button>
         </div>
       </div>
-      ${missing.length ? `<p class="form-hint card-hint"><span class="tag tag-warn">還沒對應</span> 待出貨和要確認的訂單裡有 ${missing.length} 個蝦皮商品還沒對到商品：揀貨單不知道放哪、包好也不會扣庫存。<a href="#pf-missing" data-action="goto-missing">去對應 ›</a></p>` : ''}
-      ${shopeeUi.listHint(all, sh)}
-      ${guide('怎麼用', '庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。')}
-      ${products.length ? filterChips(groups) : ''}
-      <input class="search-input" id="pf-search" type="search" placeholder="搜尋品牌、名稱、規格、條碼、地點…" value="${esc(state.q)}">
+      <div class="stat-tiles pf-stats" id="pf-stats">${statTiles(rows)}</div>
+      ${alerts ? `<div class="pf-alerts">${alerts}</div>` : ''}
+      ${products.length ? filtersHTML(groups) : ''}
+      <div class="pf-list-head"><span class="text-muted">共 <b id="pf-count">${fmt(rows.length, 0)}</b> 項</span>
+        <select id="pf-sort" data-segmented aria-label="排序">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
       <div class="product-list" id="pf-list">${listHTML(rows, products.length, look)}</div>
     </section>
     ${missing.length ? `<section class="card" id="pf-missing">
@@ -180,16 +189,29 @@ export function renderProducts(page) {
         <span></span>
         <button type="button" class="btn btn-outline btn-sm" data-action="product-from-shopee" data-key="${esc(p.key)}">${icon('plus')}建立</button>
       </div>`).join('')}</div>
-    </section>` : ''}`;
-  const filters = $('#pf-filters');
-  if (filters) filters.ontoggle = () => { state.filtersOpen = filters.open; };
+    </section>` : ''}
+  </div>`;
   $('#pf-sort').onchange = (e) => { state.sort = e.target.value; app.render(); };
-  $('#pf-search').oninput = (e) => { // 打字時只重畫列表（篩選數量等停下來、下次重畫再更新）
+  const search = $('#pf-search'); // 還沒有商品時沒有搜尋框
+  if (search) search.oninput = (e) => { // 打字時只重畫列表（篩選數量等停下來、下次重畫再更新）
     state.q = e.target.value;
     state.limit = PAGE_SIZE;
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => { $('#pf-list').innerHTML = listHTML(visible(all), products.length, look); }, 120);
+    searchTimer = setTimeout(() => {
+      const hits = visible(all);
+      $('#pf-list').innerHTML = listHTML(hits, products.length, look);
+      $('#pf-count').textContent = fmt(hits.length, 0);
+      $('#pf-stats').innerHTML = statTiles(hits);
+    }, 120);
   };
+}
+
+/** 上面三格：目前篩選和搜尋到的商品有幾種、幾件、壓了多少錢 */
+function statTiles(rows) {
+  let qty = 0, value = 0, estimated = 0;
+  for (const r of rows) { qty += r.s.qty; value += r.worth.value; estimated += r.worth.estimated; }
+  return tile('商品種類', fmt(rows.length, 0)) + tile('庫存件數', fmt(qty, 0))
+    + tile('庫存價值', value ? `<span title="${money(value)}">${bigMoney(value)}</span>` : '—', estimated ? '<span class="stat-note">部分用售價估</span>' : '');
 }
 
 /** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */
@@ -554,6 +576,8 @@ export const ACTIONS = {
     if (location.hash === '#products') app.render(); else location.hash = '#products';
   },
   'pf-only': (el) => { state.filters = { [el.dataset.group]: el.dataset.value }; state.limit = PAGE_SIZE; app.render(); }, // 只留這一個篩選（蝦皮庫存那行的連結）
+  'pf-adv': (el) => { state.filtersOpen = !state.filtersOpen; $('#pf-more').hidden = !state.filtersOpen; el.setAttribute('aria-expanded', state.filtersOpen); }, // 只開關，不用重畫
+  'pf-clear': () => { state.filters = {}; state.limit = PAGE_SIZE; app.render(); },
   pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },
   'pf-rows': () => { state.limit += PAGE_SIZE; app.render(); },
   'pf-more': (el) => { state.more[el.dataset.group] = !state.more[el.dataset.group]; app.render(); },

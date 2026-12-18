@@ -166,9 +166,10 @@ export const isIdle = (s) => s.qty > 0 && !s.sold30;
  * 篩選分組（膠囊）。每組選一個，組跟組之間是「而且」。回傳 [{ key, label, options: [{ value, label, count }] }]，
  * 數量是「其他組照目前選的、這一組改選這個」會有幾個，看得出點下去剩多少。沒有東西的選項不列（選中的例外）
  */
+/** quick：常用的，商品頁直接排出來；其他收在「篩選」裡 */
 export const FILTER_GROUPS = [
-  { key: 'status', label: '狀態', values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
-  { key: 'alert', label: '提醒', values: (p, s, today) => [
+  { key: 'status', label: '狀態', quick: true, values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
+  { key: 'alert', label: '提醒', quick: true, values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期',
     isStale(s, today) && `${STALE_DAYS} 天沒動`, isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮', s.shopeeAlert,
   ].filter(Boolean) },
@@ -231,7 +232,7 @@ export function filterGroups(rows, filters, query = '') {
     const options = [...counts].map(([value, count]) => ({ value, label: value, count }))
       .sort((a, b) => (order ? order(a.value) - order(b.value) : b.count - a.count || collator.compare(a.value, b.value)));
     if (filters[g.key] && !counts.has(filters[g.key])) options.unshift({ value: filters[g.key], label: filters[g.key], count: 0 });
-    return { key: g.key, label: g.label, options };
+    return { key: g.key, label: g.label, quick: !!g.quick, options };
   }).filter((g) => g.options.length);
 }
 

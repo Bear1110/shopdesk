@@ -7,7 +7,7 @@ import { parseShopeeFile, byVid, itemsOf } from './shopee-file.js';
 import { $, modal, esc, fmt, toast, openModal, closeModal, modalHeader, local } from './ui.js';
 import { productLabel, PRICE_FIELDS, SHOPEE_ALERTS, isSelling } from './inventory.js';
 import { firstOf } from './lists.js';
-import { render } from './view.js';
+import { render, alertRow } from './view.js';
 
 const money = (n) => `$${fmt(n, 0)}`;
 const md = (d) => String(d ?? '').slice(5).replace('-', '/'); // 2026-12-18 → 12/18
@@ -26,9 +26,11 @@ export function listHint(rows, ov) {
   const shops = Object.keys(at);
   if (!shops.length) return '';
   const count = (a) => rows.filter((r) => r.s.shopeeAlert === a).length;
-  const chip = (a, text) => { const n = count(a); return n ? ` · <a href="#products" data-action="pf-only" data-group="alert" data-value="${esc(a)}">${text} ${n} 個 ›</a>` : ''; }; // pf-only：只留這個篩選（狀態那組也拿掉，不然「沒在賣」的被「在賣」篩掉）
+  const chip = (a, text) => { const n = count(a); return n ? `<a href="#products" data-action="pf-only" data-group="alert" data-value="${esc(a)}">${text} ${n} 個 ›</a>` : ''; }; // pf-only：只留這個篩選（狀態那組也拿掉，不然「沒在賣」的被「在賣」篩掉）
   const diffs = shops.map((s) => [s, ov.diffs[s]?.length ?? 0]).filter(([, n]) => n);
-  return `<p class="form-hint card-hint">蝦皮庫存：${shops.map((s) => `${esc(s)} ${md(at[s])}`).join('、')} 匯入${chip(SHOPEE_ALERTS.soldOut, '在賣但蝦皮售完')}${chip(SHOPEE_ALERTS.stillListed, '沒在賣但蝦皮還有貨')}${diffs.map(([s, n]) => ` · <a href="#products" data-action="shopee-diffs" data-shop="${esc(s)}">${esc(s)}價格不一樣 ${n} 個 ›</a>`).join('')}</p>`;
+  const links = [chip(SHOPEE_ALERTS.soldOut, '在賣但蝦皮售完'), chip(SHOPEE_ALERTS.stillListed, '沒在賣但蝦皮還有貨'),
+    ...diffs.map(([s, n]) => `<a href="#products" data-action="shopee-diffs" data-shop="${esc(s)}">${esc(s)}價格不一樣 ${n} 個 ›</a>`)].filter(Boolean);
+  return alertRow({ tone: 'note', title: `蝦皮庫存：${shops.map((s) => `${esc(s)} ${md(at[s])}`).join('、')} 匯入`, sub: links.join(' · ') });
 }
 
 /** 商品詳細：對到的蝦皮規格（匯入過的才有）的價格、庫存 */
