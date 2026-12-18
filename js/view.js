@@ -174,6 +174,9 @@ export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
 export const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${sub}</div>`;
 
 /** 頁首的提醒：一個問題一行（圖示、粗體說什麼事、小字影響），右邊連到處理的地方。tone：warn 黃底要處理、note 灰底看看就好 */
+/** 按鈕的字：電腦寫長的、手機寫短的（擠得進一行） */
+export const labels = (long, short) => `<span class="lbl-long">${long}</span><span class="lbl-short">${short}</span>`;
+
 export const alertRow = ({ title, sub = '', link = '', tone = 'warn' }) =>
   `<div class="alert-row alert-${tone}">${icon(tone === 'warn' ? 'alert' : 'info')}<div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>${link}</div>`;
 

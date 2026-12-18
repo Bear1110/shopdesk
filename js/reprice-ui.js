@@ -6,7 +6,7 @@ import * as reprice from './reprice.js';
 import { agentPrompt, progress } from './reprice-rules.js';
 import { $, modal, esc, fmt, icon, info, toast, openModal, closeModal, modalHeader, copyText, formModal } from './ui.js';
 import { PRICE_FIELDS, SELL_FIELDS, productLabel, familyLabel, familyKey, families, priceRange, searcher } from './inventory.js';
-import { render, alertRow } from './view.js';
+import { render, alertRow, labels } from './view.js';
 import { isSpecial } from './shopee-file.js';
 
 const money = (n) => (n ? `$${fmt(n, 2)}` : '—');
@@ -25,7 +25,7 @@ const nowPrices = (products) => SELL_FIELDS.map((f) => `${PRICE_FIELDS[f].short}
 export function listParts() {
   const n = reprice.openCount();
   return {
-    button: `<a class="btn btn-outline btn-sm" href="#reprice">${icon('tag')}調價申請${n ? ` <b>${n}</b>` : ''}</a>`,
+    button: `<a class="btn btn-outline btn-sm" href="#reprice">${icon('tag')}${labels('調價申請', '調價')}${n ? ` <b>${n}</b>` : ''}</a>`,
     alert: n ? alertRow({ title: `有 ${n} 張調價申請還沒處理`, sub: '到蝦皮改好後逐項打勾、按「完成」，我們的價格會跟著改', link: '<a href="#reprice">處理 ›</a>' }) : '',
   };
 }

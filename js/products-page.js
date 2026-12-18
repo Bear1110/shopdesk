@@ -14,7 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
-import { scrollAfterRender, priceMark, alertRow, alertsOf, tile } from './view.js';
+import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels } from './view.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
 import * as repriceUi from './reprice-ui.js';
@@ -98,7 +98,7 @@ function filtersHTML(groups) {
   const on = groups.filter((g) => g.options.some((o) => state.filters[g.key] === o.value));
   const moreOn = on.filter((g) => !g.quick).length;
   return `<div class="list-toolbar">
-      <input class="search-input" id="pf-search" type="search" placeholder="搜尋名稱、品牌、條碼、地點…" value="${esc(state.q)}">
+      <input class="search-input" id="pf-search" type="search" placeholder="搜尋商品…" title="可以搜名稱、品牌、規格、條碼、標籤、備註、地點" value="${esc(state.q)}">
       ${more.length ? `<button type="button" class="btn btn-outline btn-sm pf-adv${moreOn ? ' on' : ''}" data-action="pf-adv" aria-expanded="${state.filtersOpen}">${icon('sliders')}篩選${moreOn ? ` <b>${moreOn}</b>` : ''}</button>` : ''}
     </div>
     <div class="pf-quick">${quick.map((g) => `<div class="filter-chips">${chipsOf(g)}</div>`).join('')}</div>
@@ -173,9 +173,9 @@ export function renderProducts(page) {
         <h3>${icon('tag')}商品${info('庫存一批一批記（地點、數量、到期日、狀況）。點商品看每一批、進貨、調整數量；每次改數量都會記原因。\n上面的數字照目前的篩選和搜尋算。')}</h3>
         <div class="header-actions">
           ${rp.button}
-          <button type="button" class="btn btn-outline btn-sm" data-action="import-shopee">${icon('upload')}蝦皮商品檔</button>
+          <button type="button" class="btn btn-outline btn-sm" data-action="import-shopee">${icon('upload')}${labels('蝦皮商品檔', '商品檔')}</button>
           <button type="button" class="btn btn-outline btn-sm" data-action="import-products">${icon('sparkles')}匯入</button>
-          <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}新增商品</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="new-product">${icon('plus')}${labels('新增商品', '新增')}</button>
         </div>
       </div>
       <div class="stat-tiles cols-3" id="pf-stats">${statTiles(rows)}</div>

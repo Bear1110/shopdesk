@@ -407,6 +407,11 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機訂單頁：「開始包」是整條大按鈕、寫還沒包幾筆，標題列沒有小的', await js(`(() => { const b = [...document.querySelectorAll('#page [data-action=pack-start]')]; return b.length === 1 && b[0].classList.contains('batch-cta') && /還沒包 \\d+ 筆/.test(b[0].textContent); })()`));
       await check('手機訂單頁：訂單編號和賣場短名同一行', await js(`(() => { const t = document.querySelector('.order-card .order-top'); return !!t?.querySelector('.order-no') && !!t.querySelector('.shop-tag') && !t.textContent.includes('Royal'); })()`));
     }
+    if (prefix === '手機' && hash === '#products') {
+      await check('手機商品頁：標題列四顆按鈕擠得進一行（用短字）', await js(`(() => { const b = [...document.querySelectorAll('#page .card-header .header-actions > *')]; const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.length === 4 && b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6) && b.at(-1).innerText.trim() === '新增'; })()`));
+      await check('手機商品頁：提醒只留標題，小字只留有連結的', await js(`[...document.querySelectorAll('#page .alert-row > div > span')].every((e) => (getComputedStyle(e).display === 'none') === !e.querySelector('a'))`));
+      await check('手機商品頁：快速篩選同一行', await js(`new Set([...document.querySelectorAll('.pf-quick .filter-chip')].map((e) => Math.round(e.getBoundingClientRect().top))).size === 1`));
+    }
     if (prefix === '手機' && hash === '#pick') {
       await check('手機揀貨：三格都是「還要做的」（還沒揀／還要拿／還沒揀完）', await js(`(() => { const t = [...document.querySelectorAll('.pick-stats .stat-tile')].map((e) => e.textContent); return t.length === 3 && t[0].includes('還沒揀') && t[1].includes('還要拿') && t[2].includes('還沒揀完'); })()`));
       await check('手機揀貨：賣場分頁用短名稱（「乙店」不是「乙店 Royal Windsor」）、自己一整行；按鈕有寫字', await js(`(() => { const tabs = [...document.querySelectorAll('#page .seg-select .chart-type-btn')].map((b) => b.textContent); const btn = document.querySelector('#page .header-actions .btn-text'); return tabs.includes('乙店') && btn && getComputedStyle(btn).display !== 'none'; })()`));
