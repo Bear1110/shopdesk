@@ -397,6 +397,8 @@ await check('統計：點「沒填價格」直接開改價格，填好存了標�
 await check('統計：商品排行列出全部商品，可以照營業額排', await js(`!!document.querySelector('#stats-sort') && document.querySelectorAll('.top-table tbody tr').length >= 4`));
 await choose('#stats-sort', 'revenue'); await sleep(300);
 await check('統計：照營業額排時第一名是有賣錢的（洗碗精 $598）', (await js(`document.querySelector('.top-table tbody tr')?.textContent`))?.includes('洗碗精'));
+await choose('#stats-sort', 'orders'); await sleep(300);
+await check('統計：照訂單排時最後一欄是「幾成訂單有買」，有寫百分比', await js(`document.querySelector('.top-table thead th:last-child')?.textContent === '幾成訂單有買' && /%$/.test(document.querySelector('.top-table tbody td:last-child')?.textContent.trim())`));
 await choose('#stats-sort', 'units'); await sleep(300);
 await go('#stats=buyers');
 await check('統計：有下單時間的幾點，畫「幾點下單」（24 條）', await js(`(() => { const h = [...document.querySelectorAll('.stat-h')].find((e) => e.textContent === '幾點下單'); return !!h && h.parentElement.querySelectorAll('.bar').length === 24; })()`));

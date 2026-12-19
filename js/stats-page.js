@@ -200,20 +200,21 @@ function nameCell(t, products) {
   return `<a href="#product=${p.id}">${esc(t.name)}</a>${priceMark(p)}`;
 }
 
-/** 商品排行：全部商品，照件數／營業額／訂單排，一次 20 筆往下看；「佔」是照排序那欄佔全部的幾成 */
+/** 商品排行：全部商品，照件數／營業額／訂單排，一次 20 筆往下看。最後一欄：照件數、營業額排是佔全部的幾成；照訂單排是幾成訂單有買（加起來不是 100%） */
 function topCard(s) {
   const by = choice('sort', TOP_SORTS, 'units');
   const list = sortTop(s.top, by);
   const products = catalogById();
+  const shareHead = by === 'orders' ? '幾成訂單有買' : '佔';
   const col = (k, v) => `<td class="num">${k === by ? `<b>${v}</b>` : v}</td>`;
   return card(`
     <div class="card-header">
-      <h3>${icon('tag')}商品排行${info('同一個商品兩個賣場都有賣的合成一列（對到同一個商品）。還沒對到商品的寫蝦皮的名稱。\n「佔」：照排序那欄（件數、營業額），佔這段期間全部的幾成；照訂單排時不寫（一筆訂單有好幾個商品，加起來會超過 100%）。')}<small class="card-meta">共 ${fmt(list.length, 0)} 種</small></h3>
+      <h3>${icon('tag')}商品排行${info('同一個商品兩個賣場都有賣的合成一列（對到同一個商品）。還沒對到商品的寫蝦皮的名稱。\n「佔」：照件數、營業額排時，是佔這段期間全部的幾成（加起來 100%）。\n「幾成訂單有買」：照訂單排時，這段期間的訂單有幾成買了這個商品。一筆訂單常有好幾個商品，所以加起來會超過 100%。')}<small class="card-meta">共 ${fmt(list.length, 0)} 種</small></h3>
       <div class="header-actions">${seg('stats-sort', '排序', TOP_SORTS, by)}</div>
     </div>
     ${list.length ? '' : '<p class="form-hint">這段期間沒有賣出的商品（訂單都取消了）。</p>'}
-    <div class="table-wrap"><table class="stat-table top-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">營業額</th><th class="num">訂單</th><th class="num wide-only">佔</th></tr></thead><tbody>
-      ${list.slice(0, shown.top).map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t, products)}</td>${col('units', fmt(t.units, 0))}${col('revenue', t.revenue ? money(t.revenue) : '—')}${col('orders', fmt(t.orders, 0))}<td class="num text-muted wide-only">${by === 'orders' ? '' : pct(t[by], s[by])}</td></tr>`).join('')}
+    <div class="table-wrap"><table class="stat-table top-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">營業額</th><th class="num">訂單</th><th class="num wide-only">${shareHead}</th></tr></thead><tbody>
+      ${list.slice(0, shown.top).map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t, products)}</td>${col('units', fmt(t.units, 0))}${col('revenue', t.revenue ? money(t.revenue) : '—')}${col('orders', fmt(t.orders, 0))}<td class="num text-muted wide-only">${pct(t[by], s[by])}</td></tr>`).join('')}
     </tbody></table></div>
     ${more('top', list.length)}`);
 }
