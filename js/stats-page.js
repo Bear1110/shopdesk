@@ -12,6 +12,7 @@ import { shortAt } from './time.js';
 import { productRows, stockByProduct, stockLists, LOW_DAYS, EXPIRY_DAYS, productLabel } from './inventory.js';
 import { periodStats, firstDay, change, recentSold, lastSold, ordersSince, sortTop, statsRange, idleWindow, IDLE_DAYS } from './stats.js';
 import { esc, fmt, icon, guide, info, local, optionsOf } from './ui.js';
+import { firstOf } from './lists.js';
 import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile, moreBtn, bigMoney, go } from './view.js';
 
 const VIEWS = { overview: '總覽', products: '商品', buyers: '買家', stock: '庫存' }; // 分頁：網址 #stats=products（總覽是 #stats）
@@ -246,7 +247,7 @@ function stockData(today, allOrders) {
   const since = ordersSince(allOrders);
   const w = idleWindow(since, today, Number(pref('idleDays', 30)));
   const rows = productRows(products, stockByProduct(db.all('lots'), today), today, recentSold(allOrders, today));
-  const lists = stockLists(rows, { lastSold: lastSold(allOrders), idleFrom: w.ready ? w.idleFrom : '' });
+  const lists = stockLists(rows, { lastSold: lastSold(allOrders), idleFrom: w.ready ? w.idleFrom : '', selling: firstOf('status') });
   const inStock = rows.filter((x) => x.s.qty > 0);
   const sum = (xs, k = 'value') => xs.reduce((n, x) => n + x.worth[k], 0);
   return { lists, inStock: inStock.length, worth: sum(inStock), estimated: sum(inStock, 'estimated'), w, since };
@@ -311,7 +312,7 @@ function stockCard(d) {
       ${list.slice(0, shown.stock).map((x) => `<tr><td>${productLink(x.p)}</td>${cols.map((c) => `<td class="${c.cls}">${STOCK_COLS[c.key][1](x)}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>${more('stock', list.length)}` : '';
   const idle = cur === 'idle' ? idleExtras(d) : { head: '', hint: '' };
-  const hint = idle.hint || (list.length ? '' : L.none);
+  const hint = idle.hint || (!list.length ? L.none : cur === 'worth' && d.estimated ? '沒填成本的用售價估，會比真的成本高。' : '');
   return card(`
     <div class="card-header"><h3>${icon('box')}庫存健康${info(`全部賣場的訂單，不管上面選哪個賣場。\n快賣完：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。\n賣完了：沒庫存，但最近 30 天有人買，最該補貨。\n快過期：有庫存、最早的一批 ${EXPIRY_DAYS} 天內到期（或已經過期）。\n賣不動：有庫存、最近幾天（可以選）一件都沒賣，壓的錢多的在前面。\n壓的錢：每批用進價，沒填用商品成本，再沒有用售價估。`)}<small class="card-meta">全部賣場 · ${fmt(d.inStock, 0)} 種有庫存</small></h3></div>
     <div class="stat-tiles stock-tiles">${Object.keys(STOCK_LISTS).map((k) => tileBtn(k)).join('')}</div>

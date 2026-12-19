@@ -286,6 +286,7 @@ test('stockLists：快賣完、賣完了（沒庫存但最近有人買）、快�
     row(3, { qty: 0, sold30: 4 }), // 賣完了
     row(4, { qty: 0, sold30: 9 }),
     row(5, { qty: 0 }), // 沒庫存也沒人買：哪裡都不列
+    { ...row(8, { qty: 0, sold30: 20 }), p: { id: 8, status: '不賣了' } }, // 不賣了：賣完也不用補
     row(6, { qty: 8, expiry: '2027-01-10', expiryStatus: 'soon' }, 300),
     row(7, { qty: 1, expiry: '2026-11-30', expiryStatus: 'expired' }, 10),
   ];
