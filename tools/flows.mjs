@@ -433,7 +433,7 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     }
     if (prefix === '手機' && hash === '#stats') {
       await check('手機統計：圖例和賣場表用短名稱', await js(`(() => { const t = [...document.querySelectorAll('#page .chart-legend .shop-tag, #page td .shop-tag')].map((e) => e.textContent); return t.length > 0 && !t.some((x) => x.includes('Royal')); })()`));
-      await check('手機統計：快賣完、賣不動都沒有時只寫一行', await js(`(() => { const c = [...document.querySelectorAll('#page .card')].find((e) => e.textContent.includes('庫存健康')); return !c.querySelector('.stat-h') ? c.textContent.includes('目前沒有快賣完或賣不動的商品') : !c.textContent.includes('沒有。'); })()`));
+      await check('手機統計：賣不動寫天數、每項寫上次賣哪天，訂單紀錄不夠長時說明', await js(`(() => { const c = [...document.querySelectorAll('#page .card')].find((e) => e.textContent.includes('庫存健康')); const t = c.textContent; return t.includes('天沒賣') && t.includes('訂單紀錄從') && [...c.querySelectorAll('.stat-list li span')].every((e) => /上次賣|沒賣過|剩/.test(e.textContent)); })()`));
     }
     if (prefix === '手機' && hash === '#settings') {
       await check('手機設定：Google 試算表同步緊接在蝦皮訂單下面', await js(`(() => { const h = [...document.querySelectorAll('#page .card-header h3')].map((e) => e.textContent); return h[0].includes('蝦皮訂單') && h[1].includes('Google 試算表同步'); })()`));
@@ -442,6 +442,7 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     if (prefix === '手機' && hash === '#products') {
       await check('手機商品頁：標題列四顆按鈕擠得進一行（用短字）', await js(`(() => { ${SAME_ROW} const b = [...document.querySelectorAll('#page .card-header .header-actions > *')]; return b.length === 4 && sameRow(b) && b.at(-1).innerText.trim() === '新增'; })()`));
       await check('手機商品頁：提醒只留標題，小字只留有連結的', await js(`[...document.querySelectorAll('#page .alert-row > div > span')].every((e) => (getComputedStyle(e).display === 'none') === !e.querySelector('a'))`));
+      await check('手機商品頁：沒有「90 天沒動」，改成「賣不動」', await js(`!document.querySelector('#page').textContent.includes('天沒動')`));
       await check('手機商品頁：快速篩選同一行', await js(`new Set([...document.querySelectorAll('.pf-quick .filter-chip')].map((e) => Math.round(e.getBoundingClientRect().top))).size === 1`));
     }
     if (prefix === '手機' && hash === '#pick') {

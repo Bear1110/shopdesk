@@ -14,7 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
-import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels } from './view.js';
+import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels, idleWindow } from './view.js';
 import { shortAt } from './time.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
@@ -154,8 +154,10 @@ export function renderProducts(page) {
   state.filters ??= { status: firstOf('status') };
   const products = db.all('catalog');
   const sh = shopee.overview(products); // 蝦皮庫存、匯入日期、價格差異：每次畫面算一次
-  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), recentSold(app.allShops().orders, db.today()), // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
-    { shopee: sh.stock, selling: firstOf('status') });
+  const orders = app.allShops().orders;
+  const idle = idleWindow(orders, db.today()); // 「賣不動」：統計頁選的天數沒賣
+  const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), recentSold(orders, db.today()), // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
+    { shopee: sh.stock, selling: firstOf('status'), lastSold: idle.lastSold, idleFrom: idle.idleFrom });
   const rows = visible(all);
   const groups = filterGroups(all, state.filters, state.q);
   const lines = linesToMap();

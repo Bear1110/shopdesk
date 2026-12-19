@@ -36,3 +36,14 @@ test('日期、增減', () => {
   assert.equal(change(15, 10), 0.5);
   assert.equal(change(3, 0), null);
 });
+
+test('lastSold、ordersSince：最後一次賣出那天（取消的不算）、訂單紀錄從最早一次撈取開始', async () => {
+  const { lastSold, ordersSince } = await import('../js/stats.js');
+  const o = (day, fetched, ids, state = 'open') => ({ state, items: ids.map((id) => ({ productId: id, qty: 1, ordered_at: day, fetched_at: fetched })) });
+  const orders = [o('2026-12-10', '2026-12-14 09:00', [1, 2]), o('2026-12-12', '2026-12-15 09:00', [1]), o('2026-12-16', '2026-12-16 09:00', [2], 'cancelled')];
+  const last = lastSold(orders);
+  assert.equal(last.get(1), '2026-12-12');
+  assert.equal(last.get(2), '2026-12-10');
+  assert.equal(ordersSince(orders), '2026-12-14'); // 不是最早的下單時間：12/14 以前出貨的沒撈到
+  assert.equal(ordersSince([o('2026-12-03', '', [1])]), '2026-12-03'); // 沒撈取時間用下單時間
+});

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as db from '../js/db.js';
 import * as stock from '../js/stock.js';
 import * as logs from '../js/logs.js';
-import { priceChanges, needsPrice, sellPrice, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, isStale, daysLeft, stockValue, families, familyLabel, priceRange } from '../js/inventory.js';
+import { priceChanges, needsPrice, sellPrice, expiryDate, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, matchesFilters, shopeeIndex, parseList, daysLeft, stockValue, families, familyLabel, priceRange } from '../js/inventory.js';
 import { STOCK_LOG_TAB } from '../js/config.js';
 
 const T = '2026-12-15';
@@ -39,8 +39,6 @@ test('庫存摘要：各批相加、先到期的排前面、最近到期日、�
   assert.equal(s.expiryStatus, 'expired');
   assert.deepEqual([...s.locations].sort(), ['A倉', '家裡']);
   assert.equal(stockOf(stockByProduct(LOTS, T), 2).qty, 0);
-  assert.equal(isStale(s, T), false);
-  assert.equal(isStale({ qty: 3, movedAt: '2026-01-01 00:00:00' }, T), true);
 });
 
 test('篩選：各組同時成立；數量是「這組改選這個」會剩幾個；搜尋也看地點', () => {
@@ -274,7 +272,9 @@ test('isLow／isIdle：快賣完、賣不動（統計頁和商品列表共用）
   assert.equal(isLow({}, { qty: 50, sold30: 10 }), false);
   assert.equal(isLow({}, { qty: 0, sold30: 10 }), false); // 沒庫存不算快賣完
   assert.equal(isLow({ monthly_out: 30 }, { qty: 10, sold30: 0 }), true); // 沒訂單用以前的推估
-  assert.deepEqual([isIdle({ qty: 3, sold30: 0 }), isIdle({ qty: 3, sold30: 1 }), isIdle({ qty: 0, sold30: 0 })], [true, false, false]);
+  const from = '2026-12-01'; // 這天以後沒賣算賣不動
+  assert.deepEqual([isIdle({ qty: 3, lastSold: '' }, from), isIdle({ qty: 3, lastSold: '2026-11-30' }, from), isIdle({ qty: 3, lastSold: '2026-12-01' }, from), isIdle({ qty: 0, lastSold: '' }, from)],
+    [true, true, false, false]);
 });
 
 test('sellPrice／needsPrice：第一個有填的賣價；還在賣（或沒寫狀態）又沒賣價才要補，只填成本的也算沒填', () => {

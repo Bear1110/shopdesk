@@ -37,6 +37,30 @@ export function salesByProduct(orders, { today, days = 30 } = {}) {
   return out;
 }
 
+/** 「賣不動」可以選的天數（統計頁的庫存健康；商品頁的篩選跟著用同一個） */
+export const IDLE_DAYS = [7, 14, 30, 60, 90];
+
+/** 每個商品最後一次賣出（下單）是哪天：Map 商品 id → 'YYYY-MM-DD'。取消的不算 */
+export function lastSold(orders) {
+  const out = new Map();
+  for (const o of orders) {
+    if (o.state === 'cancelled') continue;
+    const day = orderDay(o);
+    if (!day) continue;
+    for (const i of o.items) if (i.productId && !(out.get(i.productId) >= day)) out.set(i.productId, day);
+  }
+  return out;
+}
+
+/**
+ * 訂單紀錄從哪天開始看得到：最早一次撈取（沒有撈取時間用下單時間）。比這天早就出貨的訂單沒撈到，
+ * 所以「N 天沒賣」的 N 不能比這段長，不然沒撈到的都會被算成沒賣
+ */
+export function ordersSince(orders) {
+  const days = orders.flatMap((o) => o.items.map((i) => normDate(i.fetched_at))).filter(Boolean);
+  return days.length ? days.reduce((a, b) => (b < a ? b : a)) : firstDay(orders);
+}
+
 /** 每個商品最近 30 天賣了幾件：Map 商品 id → 件數（商品列表、統計頁的「快賣完」「賣不動」，給 inventory.productRows） */
 export const recentSold = (orders, today) => new Map([...salesByProduct(orders, { today })].map(([id, x]) => [id, x.recent]));
 

@@ -6,10 +6,10 @@ import * as db from './db.js';
 import { model } from './model.js';
 import { recentSold } from './stats.js';
 import { shiftDay, shortAt } from './time.js';
-import { productRows, stockByProduct, daysLeft, isLow, isIdle, LOW_DAYS, productLabel } from './inventory.js';
+import { productRows, stockByProduct, daysLeft, isLow, LOW_DAYS, productLabel } from './inventory.js';
 import { periodStats, firstDay, change } from './stats.js';
 import { esc, fmt, icon, guide, local } from './ui.js';
-import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile } from './view.js';
+import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile, idleWindow } from './view.js';
 
 const PERIODS = { 7: '7 天', 30: '30 天', all: '全部' };
 let period = local.get('statsPeriod', '30'); // 每台裝置自己記
@@ -95,6 +95,8 @@ export function renderStats() {
   for (const el of page.querySelectorAll('.seg[data-h]')) el.style.height = `${el.dataset.h}%`; // CSP：高度用 JS 設，不寫 style 屬性
   const sel = page.querySelector('#stats-period');
   if (sel) sel.onchange = () => { period = sel.value; local.set('statsPeriod', period); render(); };
+  const idleSel = page.querySelector('#idle-days');
+  if (idleSel) idleSel.onchange = () => { local.set('idleDays', idleSel.value); render(); };
   bindShopTab();
 }
 
@@ -125,26 +127,30 @@ function topTable(s) {
 
 /**
  * 庫存健康（全部賣場的訂單、不管上面選哪個）：快賣完（照最近 30 天的賣法 LOW_DAYS 天內賣完）、
- * 賣不動（有庫存、最近 30 天一件都沒賣，照壓的錢排）
+ * 賣不動（有庫存、最近 N 天一件都沒賣，N 可以選（view.idleWindow），照壓的錢排）
  */
 function stockHealth(today, allOrders) {
   const products = db.all('catalog');
   if (!products.length) return '';
-  const rows = productRows(products, stockByProduct(db.all('lots'), today), today, recentSold(allOrders, today));
+  const w = idleWindow(allOrders, today);
+  const rows = productRows(products, stockByProduct(db.all('lots'), today), today, recentSold(allOrders, today), { lastSold: w.lastSold, idleFrom: w.idleFrom });
   const low = rows.filter((r) => isLow(r.p, r.s)).map((r) => ({ ...r, left: daysLeft(r.p, r.s) })).sort((a, b) => a.left - b.left);
-  const idle = rows.filter((r) => isIdle(r.s)).sort((a, b) => b.worth.value - a.worth.value);
+  const idle = rows.filter((r) => r.s.idle).sort((a, b) => b.worth.value - a.worth.value);
   const worth = rows.reduce((n, r) => n + r.worth.value, 0);
   const item = (r, right) => `<li><a href="#product=${r.p.id}">${esc(productLabel(r.p))}</a><span>${right}</span></li>`;
-  const lists = [ // 有的才列
-    ['快賣完', low, (r) => `剩 ${fmt(r.s.qty, 0)} 件 · 約 <b>${r.left}</b> 天`],
-    ['賣不動', idle, (r) => `${fmt(r.s.qty, 0)} 件${r.worth.value ? ` · 壓 <b>${money(r.worth.value)}</b>` : ''}`],
-  ].filter(([, list]) => list.length);
+  const last = (r) => (r.s.lastSold ? `上次賣 ${shortAt(r.s.lastSold)}` : '沒賣過');
+  // 賣不動那欄的標題：幾天沒賣可以選（只列訂單紀錄涵蓋得到的）
+  const idleTitle = `賣不動 <small>${idle.length}</small>${w.options.length > 1 ? `<select id="idle-days" data-segmented aria-label="幾天沒賣">${w.options.map((d) => `<option value="${d}" ${d === w.days ? 'selected' : ''}>${d} 天</option>`).join('')}</select>` : `<small>（${w.days} 天沒賣）</small>`}`;
+  const short = w.covered < 90 ? `<p class="form-hint">訂單紀錄從 ${esc(shortAt(w.since))} 開始（${w.covered} 天），更長的天數要等紀錄累積${w.covered < w.days ? '；現在的名單會偏多（沒撈到的也算成沒賣）' : ''}。</p>` : '';
+  const lists = [ // 快賣完有的才列；賣不動一定列（要能選天數）
+    low.length && ['快賣完', low, (r) => `剩 ${fmt(r.s.qty, 0)} 件 · 約 <b>${r.left}</b> 天`, ''],
+    [idleTitle, idle, (r) => `${last(r)} · ${fmt(r.s.qty, 0)} 件${r.worth.value ? ` · 壓 <b>${money(r.worth.value)}</b>` : ''}`, short],
+  ].filter(Boolean);
   return `<section class="card">
     <div class="card-header"><h3>${icon('box')}庫存健康<small class="card-meta">${rows.filter((r) => r.s.qty > 0).length} 種有庫存${worth ? ` · 壓了 ${money(worth)}` : ''}</small></h3></div>
-    ${guide('怎麼算', `全部賣場的訂單，不管上面選哪個賣場。「快賣完」：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。「賣不動」：有庫存、最近 30 天一件都沒賣，壓的錢多的在前面。`)}
-    ${lists.length ? `<div class="stat-cols">${lists.map(([title, list, text]) => `<div><h4 class="stat-h">${title} <small>${list.length}</small></h4>
-        <ul class="stat-list">${list.slice(0, 10).map((r) => item(r, text(r))).join('')}</ul></div>`).join('')}</div>`
-      : '<p class="form-hint">目前沒有快賣完或賣不動的商品。</p>'}
+    ${guide('怎麼算', `全部賣場的訂單，不管上面選哪個賣場。「快賣完」：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。「賣不動」：有庫存、最近幾天（可以選）一件都沒賣，壓的錢多的在前面；商品頁的「賣不動」篩選用同一個天數。`)}
+    <div class="stat-cols">${lists.map(([title, list, text, hint]) => `<div><h4 class="stat-h">${title.startsWith('賣不動') ? title : `${title} <small>${list.length}</small>`}</h4>${hint}
+        ${list.length ? `<ul class="stat-list">${list.slice(0, 10).map((r) => item(r, text(r))).join('')}</ul>` : '<p class="form-hint">沒有。</p>'}</div>`).join('')}</div>
   </section>`;
 }
 
