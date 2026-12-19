@@ -1136,6 +1136,12 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-h-row .stat-h { margin: 0; }
 .stat-tiles.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (max-width: 899px) { .stat-tiles.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* 統計的分頁（總覽／商品／買家／庫存）：跟分段按鈕同一個樣子，是連結（網址 #stats=products，返回鍵回上一個分頁） */
+.stats-head .stats-tabs { display: flex; width: 100%; margin-top: 4px; }
+.stats-tabs .chart-type-btn { flex: 1 1 0; text-align: center; text-decoration: none; }
+.stat-cols.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stat-list .stat-name { min-width: 0; overflow-wrap: anywhere; color: inherit; white-space: normal; }
+.stat-see-all { display: inline-block; margin-top: 8px; font-size: 0.88rem; }
 .stats-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }
 .stats-range input { padding: 4px 8px; }
 
@@ -1169,7 +1175,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
   .stat-tiles.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .stat-tiles.cols-3 .stat-tile { padding: 8px 10px; }
   .stat-tiles.cols-3 b { font-size: 1.15rem; }
-  .stat-cols { grid-template-columns: minmax(0, 1fr); }
+  .stat-cols, .stat-cols.cols-3 { grid-template-columns: minmax(0, 1fr); }
   /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
   .stat-table .shop-tag { max-width: 9em; }
   .bars { height: 110px; }

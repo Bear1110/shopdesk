@@ -383,20 +383,25 @@ await click('dialog[open] [data-action=close-modal]');
 // 統計
 await go('#stats');
 await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`[...document.querySelectorAll('.stat-tile')].find((t) => t.firstElementChild.textContent === '訂單')?.querySelector('b').textContent.trim().startsWith('6') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
-await check('統計：營業額只算有價格的（A1 買家實付 598）、熱賣商品連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-table a[href^="#product="]')`));
+await check('統計：營業額只算有價格的（A1 買家實付 598）、總覽的「賣最多」連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-list a[href^="#product="]')`));
+await check('統計：六張數字卡（營業額、訂單、件數、平均一筆、買家、取消）', await js(`[...document.querySelectorAll('.stat-tiles.cols-6 .stat-tile > span')].map((e) => e.textContent).join(',') === '營業額,訂單,件數,平均一筆,買家,取消'`));
+await check('統計：四個分頁（總覽／商品／買家／庫存），總覽有三塊重點各自「看全部 ›」', await js(`[...document.querySelectorAll('.stats-tabs a')].map((a) => a.textContent).join(',') === '總覽,商品,買家,庫存' && document.querySelectorAll('.stat-see-all').length === 3`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
+await click('.stat-see-all[href="#stats=products"]');
+await check('統計：「看全部商品 ›」到商品分頁（網址 #stats=products、分頁亮起來）', (await js('location.hash')) === '#stats=products' && (await js(`document.querySelector('.stats-tabs .active')?.textContent`)) === '商品');
 const priceTag = priceTagOf('.stat-table tr', '軟木杯墊');
 await check('統計：賣最多的商品沒填價格的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTag} && !${priceTagOf('.stat-table tr', '洗碗精')}`));
 await js(`${priceTag}.click()`); await sleep(350);
 await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '80'; f.requestSubmit(); })()`); await sleep(400);
-await check('統計：點「沒填價格」直接開改價格，填好存了標籤就消失、還在統計頁', (await js('location.hash')) === '#stats' && !(await js(`!!${priceTag}`)));
-await check('統計：六張數字卡（營業額、訂單、件數、平均一筆、買家、取消）', await js(`[...document.querySelectorAll('.stat-tiles.cols-6 .stat-tile > span')].map((e) => e.textContent).join(',') === '營業額,訂單,件數,平均一筆,買家,取消'`));
-await check('統計：有下單時間的幾點，畫「幾點下單」（24 條）', await js(`(() => { const h = [...document.querySelectorAll('.stat-h')].find((e) => e.textContent === '幾點下單'); return !!h && h.parentElement.querySelectorAll('.bar').length === 24; })()`));
+await check('統計：點「沒填價格」直接開改價格，填好存了標籤就消失、還在統計的商品分頁', (await js('location.hash')) === '#stats=products' && !(await js(`!!${priceTag}`)));
 await check('統計：商品排行列出全部商品，可以照營業額排', await js(`!!document.querySelector('#stats-sort') && document.querySelectorAll('.top-table tbody tr').length >= 4`));
 await choose('#stats-sort', 'revenue'); await sleep(300);
 await check('統計：照營業額排時第一名是有賣錢的（洗碗精 $598）', (await js(`document.querySelector('.top-table tbody tr')?.textContent`))?.includes('洗碗精'));
 await choose('#stats-sort', 'units'); await sleep(300);
+await go('#stats=buyers');
+await check('統計：有下單時間的幾點，畫「幾點下單」（24 條）', await js(`(() => { const h = [...document.querySelectorAll('.stat-h')].find((e) => e.textContent === '幾點下單'); return !!h && h.parentElement.querySelectorAll('.bar').length === 24; })()`));
 await check('統計：買家與物流（每個買家幾筆、物流方式佔幾成）', await js(`(() => { const c = [...document.querySelectorAll('#page .card')].find((e) => e.textContent.includes('買家與物流')); return !!c && c.querySelectorAll('tbody tr').length >= 2 && c.textContent.includes('物流方式'); })()`));
+await go('#stats');
 await choose('#stats-metric', 'revenue'); await sleep(300);
 await check('統計：每天的圖換看營業額，刻度寫錢', (await js(`document.querySelector('.chart-max')?.textContent`))?.startsWith('$'));
 await choose('#stats-metric', 'orders'); await sleep(300);
@@ -429,7 +434,7 @@ await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(
 const SAME_ROW = 'const sameRow = (b) => { const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6); };';
 for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   await size(w, h);
-  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#reprice', '#stats', '#settings']) {
+  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#reprice', '#stats', '#stats=products', '#stats=buyers', '#stats=stock', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
     if (prefix === '手機' && hash === '#orders') {
@@ -448,6 +453,8 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     }
     if (prefix === '手機' && hash === '#stats') {
       await check('手機統計：圖例和賣場表用短名稱', await js(`(() => { const t = [...document.querySelectorAll('#page .chart-legend .shop-tag, #page td .shop-tag')].map((e) => e.textContent); return t.length > 0 && !t.some((x) => x.includes('Royal')); })()`));
+    }
+    if (prefix === '手機' && hash === '#stats=stock') {
       await check('手機統計：賣不動寫天數、每項寫上次賣哪天，訂單紀錄不夠長時說明', await js(`(() => { const c = [...document.querySelectorAll('#page .card')].find((e) => e.textContent.includes('庫存健康')); const t = c.textContent; return t.includes('天沒賣') && t.includes('訂單紀錄從') && [...c.querySelectorAll('.stat-list li span')].every((e) => /上次賣|沒賣過|剩/.test(e.textContent)); })()`));
     }
     if (prefix === '手機' && hash === '#settings') {
