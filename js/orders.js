@@ -225,7 +225,7 @@ export function pickGroups(picks) {
   return [
     ...[...byLoc].map(([loc, items]) => ({ key: `loc:${loc}`, label: loc, items })),
     { key: 'no-loc', label: '沒寫地點', items: noLoc },
-    { key: 'no-stock', label: '沒有庫存（找不到放哪）', items: noStock },
+    { key: 'no-stock', label: '沒有庫存', items: noStock },
     { key: 'unmapped', label: '還沒對應（不知道放哪）', items: unmapped },
   ].filter((g) => g.items.length).map((g) => ({ ...g, units: unitsOf(g.items) }));
 }
