@@ -1135,11 +1135,11 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-h-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 14px 0 6px; }
 .stat-h-row .stat-h { margin: 0; }
 .stat-tiles.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-/* 庫存分頁的數字卡就是切換鈕：選中的框起來 */
+/* 可以點的數字卡（view.tile 傳 press）：當切換鈕，選中的框起來 */
+button.stat-tile { font: inherit; text-align: left; color: inherit; border: 1px solid transparent; cursor: pointer; }
+@media (hover: hover) { button.stat-tile:hover { border-color: var(--border-color); } }
+button.stat-tile.active { border-color: var(--accent); background: var(--accent-subtle); }
 .stat-tiles.stock-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.stock-tile { font: inherit; text-align: left; color: inherit; border: 1px solid transparent; cursor: pointer; }
-@media (hover: hover) { .stock-tile:hover { border-color: var(--border-color); } }
-.stock-tile.active { border-color: var(--accent); background: var(--accent-subtle); }
 .stock-table td:first-child { width: 100%; }
 @media (max-width: 899px) { .stat-tiles.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 統計的分頁（總覽／商品／買家／庫存）：跟分段按鈕同一個樣子，是連結（網址 #stats=products，返回鍵回上一個分頁） */
@@ -1177,15 +1177,12 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-list li > span:last-child { color: var(--text-secondary); white-space: nowrap; }
 @media (max-width: 599px) {
   .stat-tiles, .stat-tiles.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* 庫存的五張切換卡：手機排成 3＋2（壓的錢佔兩格），不寫小字，清單才不會被擠到第二個畫面 */
-  .stat-tiles.stock-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .stock-tile { padding: 8px 10px; }
-  .stock-tile b { font-size: 1.15rem; }
-  .stock-tile .stat-note { display: none; }
-  .stock-tiles .stock-tile:last-child { grid-column: span 2; }
-  .stat-tiles.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .stat-tiles.cols-3 .stat-tile { padding: 8px 10px; }
-  .stat-tiles.cols-3 b { font-size: 1.15rem; }
+  /* 三格一排的小卡（商品頁上面、庫存的切換卡）。庫存五張排成 3＋2（壓的錢佔兩格），不寫小字，清單才不會被擠到第二個畫面 */
+  .stat-tiles.cols-3, .stat-tiles.stock-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .stat-tiles.cols-3 .stat-tile, .stock-tiles .stat-tile { padding: 8px 10px; }
+  .stat-tiles.cols-3 b, .stock-tiles b { font-size: 1.15rem; }
+  .stock-tiles .stat-note { display: none; }
+  .stock-tiles .stat-tile:last-child { grid-column: span 2; }
   .stat-cols, .stat-cols.cols-3 { grid-template-columns: minmax(0, 1fr); }
   /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
   .stat-table .shop-tag { max-width: 9em; }

@@ -87,10 +87,12 @@ test('statsRange：最近幾天、全部、自訂（超過今天拉回、顛倒�
 test('idleWindow：只能選訂單紀錄涵蓋得到的天數（最少 7 天），選不到的往下找', async () => {
   const { idleWindow } = await import('../js/stats.js');
   const T = '2026-12-19';
-  assert.deepEqual(idleWindow('2026-12-14', T, 30), { days: 7, options: [7], covered: 5, idleFrom: '2026-12-12' });
+  assert.deepEqual(idleWindow('2026-12-14', T, 30), { days: 7, options: [7], covered: 5, idleFrom: '2026-12-12', ready: false, readyOn: '2026-12-21' });
+  assert.equal(idleWindow('2026-11-01', T, 30).ready, true);
   assert.deepEqual(idleWindow('2026-11-01', T, 30).options, [7, 14, 30]);
   assert.equal(idleWindow('2026-11-01', T, 60).days, 30);
   assert.equal(idleWindow('', T, 30).days, 7);
+  assert.equal(idleWindow('', T, 30).ready, false);
 });
 
 test('orderHour：24 小時、上午／下午、AM／PM、ISO 的 T；沒時間 null', async () => {

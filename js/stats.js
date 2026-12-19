@@ -42,13 +42,14 @@ export const IDLE_DAYS = [7, 14, 30, 60, 90];
 
 /**
  * 「賣不動」看幾天沒賣：能選的只到訂單紀錄涵蓋的天數（since：ordersSince）：更早的沒撈到，選了會把沒撈到的都算成沒賣。
- * want：使用者選的；不能選的往下找最接近的 → { days, options, covered, idleFrom }
+ * want：使用者選的；不能選的往下找最接近的 → { days, options, covered, idleFrom, ready, readyOn }。
+ * 最少的 7 天也還沒涵蓋到（紀錄才幾天）時 ready false：不判斷賣不動（沒撈到的會全被算成沒賣），readyOn 是哪天之後可以
  */
 export function idleWindow(since, today, want) {
   const covered = since ? daysBetween(since, today) : 0;
   const options = IDLE_DAYS.filter((d, i) => i === 0 || d <= covered);
   const days = options.includes(want) ? want : options.filter((d) => d <= want).at(-1) ?? options[0];
-  return { days, options, covered, idleFrom: shiftDay(today, -days) };
+  return { days, options, covered, idleFrom: shiftDay(today, -days), ready: !!since && covered >= days, readyOn: since ? shiftDay(since, days) : '' };
 }
 
 /**

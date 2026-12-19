@@ -14,7 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
-import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels, moreBtn } from './view.js';
+import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels, moreBtn, bigMoney, go } from './view.js';
 import { shortAt } from './time.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
@@ -84,8 +84,6 @@ function guessChips(item, guessOf) {
 }
 
 const money = (n) => (n ? `$${fmt(n, 0)}` : '');
-/** 大數字的錢：10 萬以上寫「$167.4 萬」（手機三格塞得下），滑過看完整的 */
-const bigMoney = (n) => (n >= 1e5 ? `$${fmt(Math.round(n / 1e3) / 10, 1)} 萬` : money(n));
 
 // ---------------------------------------------------------------- 商品列表（#products）
 
@@ -216,7 +214,7 @@ function statTiles(rows) {
   let qty = 0, value = 0, estimated = 0;
   for (const r of rows) { qty += r.s.qty; value += r.worth.value; estimated += r.worth.estimated; }
   return tile('商品種類', fmt(rows.length, 0)) + tile('庫存件數', fmt(qty, 0))
-    + tile('庫存價值', value ? `<span title="${money(value)}">${bigMoney(value)}</span>` : '—', estimated ? '<span class="stat-note">部分用售價估</span>' : '');
+    + tile('庫存價值', value ? bigMoney(value) : '—', estimated ? '<span class="stat-note">部分用售價估</span>' : '');
 }
 
 /** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */
@@ -580,7 +578,7 @@ export const ACTIONS = {
       const row = [...document.querySelectorAll('#page [data-shopee]')].find((r) => r.dataset.shopee === key);
       if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); }
     });
-    if (location.hash === '#products') app.render(); else location.hash = '#products';
+    go('#products');
   },
   'pf-only': (el) => { state.filters = { [el.dataset.group]: el.dataset.value }; state.limit = PAGE_SIZE; app.render(); }, // 只留這一個篩選（蝦皮庫存那行的連結）
   'pf-adv': (el) => { state.filtersOpen = !state.filtersOpen; $('#pf-more').hidden = !state.filtersOpen; el.setAttribute('aria-expanded', state.filtersOpen); }, // 只開關，不用重畫

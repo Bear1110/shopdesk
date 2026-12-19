@@ -6,7 +6,7 @@ import * as reprice from './reprice.js';
 import { agentPrompt, progress } from './reprice-rules.js';
 import { $, modal, esc, fmt, icon, info, toast, openModal, closeModal, modalHeader, copyText, formModal } from './ui.js';
 import { PRICE_FIELDS, SELL_FIELDS, productLabel, familyLabel, familyKey, families, priceRange, searcher } from './inventory.js';
-import { render, alertRow, labels } from './view.js';
+import { render, alertRow, labels, go } from './view.js';
 import { shortAt } from './time.js';
 import { isSpecial } from './shopee-file.js';
 
@@ -185,7 +185,7 @@ function newModal(preset = []) {
       const req = reprice.create(picked, $('#rp-note').value);
       closeModal();
       toast(`送出調價申請 ${req.no}`, 'success');
-      if (location.hash === '#reprice') render(); else location.hash = '#reprice';
+      go('#reprice');
     } catch (err) {
       $('.form-error', modal).textContent = err.message;
     }

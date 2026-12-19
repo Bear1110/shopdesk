@@ -1,17 +1,18 @@
 // 統計頁（#stats=<分頁>）：上面選賣場、期間（7 天／30 天／讀到的全部／自訂日期），下面四個分頁共用：
 //   總覽（數字卡、每天、各賣場，加上商品／庫存／買家的重點，點「看全部 ›」到那個分頁）
-//   商品（商品排行，可以換排序、一直往下看）、買家（買家、物流、星期幾、幾點下單）、庫存（快賣完、賣不動；看全部賣場、不看期間）。
+//   商品（商品排行，可以換排序、一直往下看）、買家（買家、物流、星期幾、幾點下單）、
+//   庫存（快賣完、賣完了、快過期、賣不動、壓最多錢，數字卡切換；看全部賣場、不看期間）。
 // 總覽一頁回答「最近生意怎樣、有沒有要處理的」，細的才進分頁（清單很長時不用滑過一整排商品才看到庫存）。
 // 規則在 js/stats.js（有測試）；這裡只畫。圖是 CSS 長條（沒有圖表套件），滑過看數字。
 // 訂單紀錄只讀最後一段（約一個半月，docs/decisions.md 3），「全部」就是讀到的那些。
 
 import * as db from './db.js';
 import { model } from './model.js';
-import { shortAt, shiftDay } from './time.js';
-import { productRows, stockByProduct, stockLists, LOW_DAYS, productLabel } from './inventory.js';
+import { shortAt } from './time.js';
+import { productRows, stockByProduct, stockLists, LOW_DAYS, EXPIRY_DAYS, productLabel } from './inventory.js';
 import { periodStats, firstDay, change, recentSold, lastSold, ordersSince, sortTop, statsRange, idleWindow, IDLE_DAYS } from './stats.js';
 import { esc, fmt, icon, guide, info, local, optionsOf } from './ui.js';
-import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile, moreBtn } from './view.js';
+import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile, moreBtn, bigMoney, go } from './view.js';
 
 const VIEWS = { overview: '總覽', products: '商品', buyers: '買家', stock: '庫存' }; // 分頁：網址 #stats=products（總覽是 #stats）
 const PERIODS = { 7: '7 天', 30: '30 天', all: '全部', custom: '自訂' };
@@ -146,8 +147,8 @@ function highlights(s, stock, shop) {
   const top = s.top.slice(0, 5).map((t) => li(nameCell(t, products), `${fmt(t.units, 0)} 件`)).join('');
   const buyers = s.buyers.slice(0, 3).map((b) => li(buyerName(b), b.revenue ? money(b.revenue) : `${b.orders} 筆`)).join('');
   const stockCol = stock ? `<div><h4 class="stat-h">庫存${shop ? ' <small>全部賣場</small>' : ''}</h4><ul class="stat-list">${
-    ['low', 'out', 'expiring', 'idle'].map((k) => li(`<a href="#stats=stock" data-action="stats-stock-list" data-list="${k}">${STOCK_LISTS[k].label}</a>`,
-      k === 'idle' && !stock.ready ? '紀錄還不夠' : `${stock.lists[k].length} 項`)).join('')
+    ['low', 'out', 'expiring', 'idle'].map((k) => li(`<a href="${viewHref('stock')}" data-action="stats-stock-list" data-list="${k}">${STOCK_LISTS[k].label}</a>`,
+      k === 'idle' && !stock.w.ready ? '紀錄還不夠' : `${stock.lists[k].length} 項`)).join('')
   }</ul>${seeAll('stock', '看庫存')}</div>` : '';
   return card(`<div class="stat-cols${stock ? ' cols-3' : ''}">
       <div><h4 class="stat-h">賣最多</h4><ul class="stat-list">${top || '<li>沒有。</li>'}</ul>${seeAll('products', '看全部商品')}</div>
@@ -235,8 +236,8 @@ function buyerCard(s) {
 }
 
 /**
- * 庫存的資料（全部賣場的訂單、不管上面選哪個）：五張清單（inventory.stockLists）、壓了多少錢、賣不動看幾天。
- * 訂單紀錄還不到選的天數（ready false）就不判斷賣不動：沒撈到的會全被算成沒賣（紀錄只有幾天時幾乎全部商品都會變「賣不動」）。
+ * 庫存的資料（全部賣場的訂單、不管上面選哪個）：五張清單（inventory.stockLists）、壓了多少錢、賣不動看幾天（w，stats.idleWindow）。
+ * 訂單紀錄還不到選的天數（w.ready false）就不判斷賣不動：沒撈到的會全被算成沒賣，紀錄只有幾天時幾乎全部商品都會變「賣不動」。
  * 總覽的重點和庫存分頁共用；還沒有商品回傳 null
  */
 function stockData(today, allOrders) {
@@ -244,14 +245,14 @@ function stockData(today, allOrders) {
   if (!products.length) return null;
   const since = ordersSince(allOrders);
   const w = idleWindow(since, today, Number(pref('idleDays', 30)));
-  const ready = !!since && w.covered >= w.days;
   const rows = productRows(products, stockByProduct(db.all('lots'), today), today, recentSold(allOrders, today));
-  const lists = stockLists(rows, { lastSold: lastSold(allOrders), idleFrom: ready ? w.idleFrom : '' });
-  const sum = (xs) => xs.reduce((n, x) => n + x.worth.value, 0);
-  return { lists, inStock: rows.filter((x) => x.s.qty > 0).length, worth: sum(rows), idleWorth: sum(lists.idle), w, since, ready };
+  const lists = stockLists(rows, { lastSold: lastSold(allOrders), idleFrom: w.ready ? w.idleFrom : '' });
+  const inStock = rows.filter((x) => x.s.qty > 0);
+  const sum = (xs, k = 'value') => xs.reduce((n, x) => n + x.worth[k], 0);
+  return { lists, inStock: inStock.length, worth: sum(inStock), estimated: sum(inStock, 'estimated'), w, since };
 }
 
-/** 一格：表頭、內容；wide 只在電腦、平板顯示（手機太擠） */
+/** 一格：表頭、內容 */
 const STOCK_COLS = {
   left: ['約幾天賣完', (x) => (x.left == null ? '—' : `<b>${x.left}</b> 天`)],
   qty: ['庫存', (x) => fmt(x.s.qty, 0)],
@@ -260,47 +261,61 @@ const STOCK_COLS = {
   expiry: ['到期', (x) => `${esc(x.s.expiry.replaceAll('-', '/'))}${x.s.expiryStatus === 'expired' ? ' <span class="tag tag-bad">過期了</span>' : ''}`],
   worth: ['壓的錢', (x) => (x.worth.value ? money(x.worth.value) : '—')],
 };
-/** 庫存分頁的五張清單：數字卡就是切換鈕。cols 結尾 ? 的是 wide（手機藏起來），手機留商品＋兩欄 */
+const items = (n) => `${fmt(n, 0)} <small>項</small>`;
+/**
+ * 庫存分頁的五張清單：數字卡就是切換鈕。cols 手機也看得到（商品＋兩欄），wide 只在電腦、平板。
+ * tile(d)：數字卡的大字、小字（d：stockData）；tileLabel：卡上的字跟清單標題不一樣時寫
+ */
 const STOCK_LISTS = {
-  low: { label: '快賣完', cols: ['left', 'qty', 'sold?', 'worth?'], none: `沒有 ${LOW_DAYS} 天內會賣完的。` },
-  out: { label: '賣完了', cols: ['sold', 'last'], none: '沒有：最近 30 天有人買的商品都還有庫存。' },
-  expiring: { label: '快過期', cols: ['expiry', 'qty', 'worth?'], none: '沒有 90 天內到期的。' },
-  idle: { label: '賣不動', cols: ['last', 'worth', 'qty?'], none: '沒有。' },
-  worth: { label: '壓最多錢', cols: ['worth', 'qty', 'sold?', 'left?'], none: '還沒填成本或售價，算不出壓多少錢。' },
+  low: { label: '快賣完', cols: ['left', 'qty'], wide: ['sold', 'worth'], none: `沒有 ${LOW_DAYS} 天內會賣完的。`,
+    tile: (d) => [items(d.lists.low.length), `${LOW_DAYS} 天內會賣完`] },
+  out: { label: '賣完了', cols: ['sold', 'last'], wide: [], none: '沒有：最近 30 天有人買的商品都還有庫存。',
+    tile: (d) => [items(d.lists.out.length), '沒庫存、最近有人買'] },
+  expiring: { label: '快過期', cols: ['expiry', 'qty'], wide: ['worth'], none: `沒有 ${EXPIRY_DAYS} 天內到期的。`,
+    tile: (d) => {
+      const expired = d.lists.expiring.filter((x) => x.s.expiryStatus === 'expired').length;
+      return [items(d.lists.expiring.length), expired ? `其中 ${expired} 項過期了` : `${EXPIRY_DAYS} 天內到期`];
+    } },
+  idle: { label: '賣不動', cols: ['last', 'worth'], wide: ['qty'], none: '沒有。',
+    tile: (d) => {
+      if (!d.w.ready) return ['—', '紀錄還不夠'];
+      const worth = d.lists.idle.reduce((n, x) => n + x.worth.value, 0);
+      return [items(d.lists.idle.length), worth ? `壓 ${money(worth)}` : `${d.w.days} 天沒賣`];
+    } },
+  worth: { label: '壓最多錢', tileLabel: '壓的錢', cols: ['worth', 'qty'], wide: ['sold', 'left'], none: '還沒填成本或售價，算不出壓多少錢。',
+    tile: (d) => [d.worth ? bigMoney(d.worth) : '—', `${fmt(d.inStock, 0)} 種有庫存${d.estimated ? '，部分用售價估' : ''}`] },
 };
 
+/** 賣不動那張清單的標題右邊（選幾天）和說明 */
+function idleExtras({ w, since }) {
+  const head = w.options.length > 1 ? seg('idle-days', '幾天沒賣', Object.fromEntries(w.options.map((d) => [d, `${d} 天沒賣`])), w.days) : `<small class="text-muted">${w.days} 天沒賣</small>`;
+  let hint = '';
+  if (!since) hint = '還沒有訂單紀錄，看不出哪些賣不動。';
+  else if (!w.ready) hint = `訂單紀錄從 ${esc(shortAt(since))} 開始，才 ${w.covered} 天，還看不出哪些賣不動；${esc(shortAt(w.readyOn))} 之後就看得到 ${w.days} 天沒賣的。`;
+  else if (w.covered < IDLE_DAYS.at(-1)) hint = `更長的天數要等訂單紀錄累積（現在有 ${w.covered} 天）。`;
+  return { head, hint };
+}
+
 /** 庫存分頁：上面五張數字卡（點了切換下面的清單），下面一張全寬的表 */
-function stockCard(stock) {
-  if (!stock) return card('<div class="empty-state">還沒有商品。到「商品」頁新增或匯入。</div>');
-  const { lists, inStock, worth, idleWorth, w, since, ready } = stock;
+function stockCard(d) {
+  if (!d) return card('<div class="empty-state">還沒有商品。到「商品」頁新增或匯入。</div>');
   const cur = choice('stockList', STOCK_LISTS, 'low');
   const L = STOCK_LISTS[cur];
-  const expired = lists.expiring.filter((x) => x.s.expiryStatus === 'expired').length;
-  const tiles = {
-    low: [`${lists.low.length} <small>項</small>`, `${LOW_DAYS} 天內會賣完`],
-    out: [`${lists.out.length} <small>項</small>`, '沒庫存、最近有人買'],
-    expiring: [`${lists.expiring.length} <small>項</small>`, expired ? `其中 ${expired} 項過期了` : '90 天內到期'],
-    idle: ready ? [`${lists.idle.length} <small>項</small>`, idleWorth ? `壓 ${money(idleWorth)}` : `${w.days} 天沒賣`] : ['—', '紀錄還不夠'],
-    worth: [worth ? money(worth) : '—', `${fmt(inStock, 0)} 種有庫存`],
+  const list = d.lists[cur];
+  const tileBtn = (k, x = STOCK_LISTS[k]) => {
+    const [value, sub] = x.tile(d);
+    return tile(x.tileLabel ?? x.label, value, note(sub), { on: k === cur, attrs: `data-action="stats-stock-list" data-list="${k}"` });
   };
-  const tileBtn = (k) => `<button type="button" class="stat-tile stock-tile${k === cur ? ' active' : ''}" data-action="stats-stock-list" data-list="${k}" aria-pressed="${k === cur}">
-      <span>${k === 'worth' ? '壓的錢' : STOCK_LISTS[k].label}</span><b>${tiles[k][0]}</b>${note(tiles[k][1])}</button>`;
-  const list = lists[cur];
-  const cols = L.cols.map((c) => ({ key: c.replace('?', ''), wide: c.endsWith('?') }));
-  const cls = (c) => `num${c.wide ? ' wide-only' : ''}`;
-  const table = list.length ? `<div class="table-wrap"><table class="stat-table stock-table"><thead><tr><th>商品</th>${cols.map((c) => `<th class="${cls(c)}">${STOCK_COLS[c.key][0]}</th>`).join('')}</tr></thead><tbody>
-      ${list.slice(0, shown.stock).map((x) => `<tr><td>${productLink(x.p)}</td>${cols.map((c) => `<td class="${cls(c)}">${STOCK_COLS[c.key][1](x)}</td>`).join('')}</tr>`).join('')}
+  const cols = [...L.cols.map((key) => ({ key, cls: 'num' })), ...L.wide.map((key) => ({ key, cls: 'num wide-only' }))];
+  const table = list.length ? `<div class="table-wrap"><table class="stat-table stock-table"><thead><tr><th>商品</th>${cols.map((c) => `<th class="${c.cls}">${STOCK_COLS[c.key][0]}</th>`).join('')}</tr></thead><tbody>
+      ${list.slice(0, shown.stock).map((x) => `<tr><td>${productLink(x.p)}</td>${cols.map((c) => `<td class="${c.cls}">${STOCK_COLS[c.key][1](x)}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>${more('stock', list.length)}` : '';
-  const idleHead = cur === 'idle' && (w.options.length > 1 ? seg('idle-days', '幾天沒賣', Object.fromEntries(w.options.map((d) => [d, `${d} 天沒賣`])), w.days) : `<small class="text-muted">${w.days} 天沒賣</small>`);
-  const notReady = !since ? '還沒有訂單紀錄，看不出哪些賣不動。'
-    : `訂單紀錄從 ${esc(shortAt(since))} 開始，才 ${w.covered} 天，還看不出哪些賣不動；${esc(shortAt(shiftDay(since, w.days)))} 之後就看得到 ${w.days} 天沒賣的。`;
-  const hint = cur === 'idle' && !ready ? notReady
-    : cur === 'idle' && w.covered < IDLE_DAYS.at(-1) ? `更長的天數要等訂單紀錄累積（現在有 ${w.covered} 天）。`
-    : !list.length ? L.none : '';
+  const idle = cur === 'idle' ? idleExtras(d) : { head: '', hint: '' };
+  const hint = idle.hint || (list.length ? '' : L.none);
   return card(`
-    <div class="card-header"><h3>${icon('box')}庫存健康${info(`全部賣場的訂單，不管上面選哪個賣場。\n快賣完：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。\n賣完了：沒庫存，但最近 30 天有人買，最該補貨。\n快過期：有庫存、最早的一批 90 天內到期（或已經過期）。\n賣不動：有庫存、最近幾天（可以選）一件都沒賣，壓的錢多的在前面。\n壓的錢：每批用進價，沒填用商品成本，再沒有用售價估。`)}<small class="card-meta">全部賣場 · ${fmt(inStock, 0)} 種有庫存</small></h3></div>
-    <div class="stat-tiles stock-tiles">${Object.keys(STOCK_LISTS).map(tileBtn).join('')}</div>
-    <div class="stat-h-row"><h4 class="stat-h">${L.label} <small>${list.length} 項</small></h4>${idleHead || ''}</div>
+    <div class="card-header"><h3>${icon('box')}庫存健康${info(`全部賣場的訂單，不管上面選哪個賣場。\n快賣完：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。\n賣完了：沒庫存，但最近 30 天有人買，最該補貨。\n快過期：有庫存、最早的一批 ${EXPIRY_DAYS} 天內到期（或已經過期）。\n賣不動：有庫存、最近幾天（可以選）一件都沒賣，壓的錢多的在前面。\n壓的錢：每批用進價，沒填用商品成本，再沒有用售價估。`)}<small class="card-meta">全部賣場 · ${fmt(d.inStock, 0)} 種有庫存</small></h3></div>
+    <div class="stat-tiles stock-tiles">${Object.keys(STOCK_LISTS).map((k) => tileBtn(k)).join('')}</div>
+    <div class="stat-h-row"><h4 class="stat-h">${L.label} <small>${list.length} 項</small></h4>${idle.head}</div>
     ${hint ? `<p class="form-hint">${hint}</p>` : ''}
     ${table}`);
 }
@@ -311,6 +326,6 @@ export const ACTIONS = {
   'stats-stock-list': (el) => {
     local.set('stats.stockList', el.dataset.list);
     shown.stock = PAGE.stock;
-    if (location.hash === '#stats=stock') render(); else location.hash = '#stats=stock';
+    go(viewHref('stock'));
   },
 };

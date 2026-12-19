@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
-import { $, esc, icon, local } from './ui.js';
+import { $, esc, fmt, icon, local } from './ui.js';
 import { shopShort } from './orders.js';
 import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
@@ -25,6 +25,8 @@ let renderFn = () => {};
 /** 重畫目前的頁面（app.js 的 render） */
 export const render = () => renderFn();
 export const setRender = (fn) => { renderFn = fn; };
+/** 換到某一頁；已經在那頁就重畫（設 location.hash 一樣的值不會觸發 hashchange） */
+export const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
 
 /**
  * 畫完之後要捲到某個地方（例如揀貨單點「未對應」→ 商品頁的那一列）。不能在畫面函式裡直接捲：
@@ -179,7 +181,18 @@ export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
   ? ` <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>` : '');
 
 /** 數字卡：label、大字、底下一行小字 */
-export const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${sub}</div>`;
+/** press { on, attrs }：畫成可以點的按鈕（切換鈕，on 是選著的；attrs 放 data-action 這些） */
+export const tile = (label, value, sub = '', press = null) => {
+  const body = `<span>${label}</span><b>${value}</b>${sub}`;
+  return press
+    ? `<button type="button" class="stat-tile${press.on ? ' active' : ''}" aria-pressed="${!!press.on}" ${press.attrs}>${body}</button>`
+    : `<div class="stat-tile">${body}</div>`;
+};
+/** 數字卡上的大錢：10 萬以上寫「$167.4 萬」（手機塞得下），滑過看完整的 */
+export const bigMoney = (n) => {
+  const full = `$${fmt(n, 0)}`;
+  return n >= 1e5 ? `<span title="${full}">$${fmt(Math.round(n / 1e3) / 10, 1)} 萬</span>` : full;
+};
 
 /** 頁首的提醒：一個問題一行（圖示、粗體說什麼事、小字影響），右邊連到處理的地方。tone：warn 黃底要處理、note 灰底看看就好 */
 /** 清單下面的「再顯示 N 個（還有 M 個）」：shown 已經列出幾個、total 全部幾個、step 一次多幾個；全列出來了回傳 '' */
