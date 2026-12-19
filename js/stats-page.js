@@ -32,7 +32,7 @@ const pref = (k, def) => local.get(`stats.${k}`, OLD_KEYS[k] ? local.get(OLD_KEY
 const choice = (k, opts, def) => { const v = pref(k, def); return v in opts ? v : def; };
 const setPref = (k, v) => { local.set(`stats.${k}`, v); render(); };
 const PAGE = { top: 20, buyers: 10, low: 10, idle: 10 }; // 一次多看幾筆
-let shown = { ...PAGE }; // 「再看 N 筆」按過幾次；換期間、換賣場就收回來
+let shown = { ...PAGE }; // 「再看 N 筆」按過幾次；換期間、換賣場就收回來（換分頁不收：各分頁的清單不一樣）
 let shownKey = '';
 
 /** 「比前 7 天 +12%」：前一段沒資料就不寫 */
@@ -72,7 +72,7 @@ export function renderStats(arg) {
   const start = firstDay(orders);
   const period = choice('period', PERIODS, '30');
   const r = statsRange({ period, from: pref('from', ''), to: pref('to', '') }, today, start);
-  const key = `${view}|${m.shop}|${r.from}|${r.to}`;
+  const key = `${m.shop}|${r.from}|${r.to}`;
   if (key !== shownKey) { shown = { ...PAGE }; shownKey = key; }
   const stockOnly = view === 'stock'; // 庫存看全部賣場、不看期間：上面的選擇不放（放了也沒作用）
   const s = stockOnly ? null : periodStats(orders, { from: r.from, to: r.to });
@@ -84,7 +84,7 @@ export function renderStats(arg) {
     </div>` : '';
   const empty = problem || (s && !s.orders && !s.cancelled ? `<div class="empty-state">這段期間沒有訂單。${s.undated ? `（有 ${s.undated} 筆訂單沒有下單時間、也沒有撈取時間，不知道是哪天的，沒算）` : ''}</div>` : '');
   const body = empty && !stockOnly ? () => card(`${view === 'overview' ? HOW : ''}${empty}`) : {
-    overview: () => overviewCard(s, r, m, orders) + highlights(s, stock()),
+    overview: () => overviewCard(s, r, m, orders) + highlights(s, stock(), m.shop),
     products: () => topCard(s),
     buyers: () => buyerCard(s) + patternCard(s),
     stock: () => stockCard(stock()),
@@ -140,12 +140,12 @@ function overviewCard(s, r, m, orders) {
 }
 
 /** 總覽下面的重點：賣最多前 5、庫存要處理的、花最多的買家，各自「看全部 ›」 */
-function highlights(s, stock) {
+function highlights(s, stock, shop) {
   const li = (name, right) => `<li><span>${name}</span><span>${right}</span></li>`;
   const products = catalogById();
   const top = s.top.slice(0, 5).map((t) => li(nameCell(t, products), `${fmt(t.units, 0)} 件`)).join('');
   const buyers = s.buyers.slice(0, 3).map((b) => li(buyerName(b), b.revenue ? money(b.revenue) : `${b.orders} 筆`)).join('');
-  const stockCol = stock ? `<div><h4 class="stat-h">庫存</h4><ul class="stat-list">${[
+  const stockCol = stock ? `<div><h4 class="stat-h">庫存${shop ? ' <small>全部賣場</small>' : ''}</h4><ul class="stat-list">${[
     li('<b>快賣完</b>', `${stock.low.length} 項`),
     ...stock.low.slice(0, 2).map((x) => li(productLink(x.p), `約 ${x.left} 天`)),
     li(`<b>賣不動</b>（${stock.w.days} 天沒賣）`, `${stock.idle.length} 項${stock.idleWorth ? ` · 壓 ${money(stock.idleWorth)}` : ''}`),
@@ -211,6 +211,7 @@ function topCard(s) {
       <h3>${icon('tag')}商品排行${info('同一個商品兩個賣場都有賣的合成一列（對到同一個商品）。還沒對到商品的寫蝦皮的名稱。\n「佔」：照排序那欄（件數、營業額），佔這段期間全部的幾成；照訂單排時不寫（一筆訂單有好幾個商品，加起來會超過 100%）。')}<small class="card-meta">共 ${fmt(list.length, 0)} 種</small></h3>
       <div class="header-actions">${seg('stats-sort', '排序', TOP_SORTS, by)}</div>
     </div>
+    ${list.length ? '' : '<p class="form-hint">這段期間沒有賣出的商品（訂單都取消了）。</p>'}
     <div class="table-wrap"><table class="stat-table top-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">營業額</th><th class="num">訂單</th><th class="num wide-only">佔</th></tr></thead><tbody>
       ${list.slice(0, shown.top).map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t, products)}</td>${col('units', fmt(t.units, 0))}${col('revenue', t.revenue ? money(t.revenue) : '—')}${col('orders', fmt(t.orders, 0))}<td class="num text-muted wide-only">${by === 'orders' ? '' : pct(t[by], s[by])}</td></tr>`).join('')}
     </tbody></table></div>
