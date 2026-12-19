@@ -20,6 +20,6 @@
   </g></g>
   <path d="M520,120 l9,20 20,9 -20,9 -9,20 -9,-20 -20,-9 20,-9z" fill="#fff" opacity="0.9"/>
   <circle cx="1080" cy="520" r="8" fill="#fff" opacity="0.8"/>
-  <text x="600" y="300" font-family="PingFang TC, Noto Sans TC, sans-serif" font-weight="700" font-size="96" fill="#4a2c17">賣場小幫手</text>
+  <text x="600" y="300" font-family="PingFang TC, Noto Sans TC, sans-serif" font-weight="700" font-size="96" fill="#4a2c17">賣場小星星</text>
   <text x="604" y="380" font-family="PingFang TC, Noto Sans TC, sans-serif" font-weight="500" font-size="40" fill="#8a5a36">揀貨・包貨・庫存・統計</text>
 </svg>

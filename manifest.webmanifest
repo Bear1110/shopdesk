@@ -1,6 +1,6 @@
 {
-  "name": "賣場小幫手",
-  "short_name": "賣場小幫手",
+  "name": "賣場小星星",
+  "short_name": "賣場小星星",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

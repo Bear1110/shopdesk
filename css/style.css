@@ -759,7 +759,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .sheet-choice .text-muted { font-size: 0.8rem; }
 
 /* ============================================================
-   賣場小幫手：揀貨單、訂單卡、指令內容
+   賣場小星星：揀貨單、訂單卡、指令內容
    ============================================================ */
 .progress { height: 6px; border-radius: 3px; background: var(--bg-input); overflow: hidden; margin-bottom: 12px; }
 .progress-bar { display: block; height: 100%; width: 0; background: var(--green); transition: width var(--transition); }

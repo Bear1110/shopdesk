@@ -5,7 +5,7 @@
 export const APP_ID = 'shopdesk';
 
 // 顯示名稱：標題、試算表檔名
-export const APP_NAME = '賣場小幫手';
+export const APP_NAME = '賣場小星星';
 // 名稱改了的話，manifest.webmanifest 的 name／short_name 也要一起改（安裝成 App 時顯示的名字，那個檔案程式改不到）。
 // 主題色在 css/style.css 的 --accent（一行，其他深淺跟著算）
 export const SPREADSHEET_TITLE = `${APP_NAME} 資料`;
