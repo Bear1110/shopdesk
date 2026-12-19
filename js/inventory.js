@@ -178,6 +178,25 @@ export const isLow = (p, s) => s.qty > 0 && (daysLeft(p, s) ?? Infinity) <= LOW_
 export const isIdle = (s, last, idleFrom) => s.qty > 0 && !(last && last >= idleFrom);
 
 /**
+ * 統計頁「庫存」的五張清單（rows：productRows；lastSold：商品 id → 最後一次賣出那天；idleFrom：'' 表示訂單紀錄還不夠長、不判斷賣不動）。
+ * 每列多帶 last（上次賣）、left（約幾天賣完，daysLeft）：
+ *   low 快賣完（快的在前）、out 賣完了（沒庫存但最近 30 天有人買，最該補貨；賣得多的在前）、
+ *   expiring 快過期（有庫存、最早的批 90 天內到期或已過期；早的在前）、idle 賣不動（壓的錢多的在前）、worth 壓最多錢
+ */
+export function stockLists(rows, { lastSold = new Map(), idleFrom = '' } = {}) {
+  const all = rows.map((x) => ({ ...x, last: lastSold.get(x.p.id) ?? '', left: daysLeft(x.p, x.s) }));
+  const inStock = all.filter((x) => x.s.qty > 0);
+  const byWorth = (a, b) => b.worth.value - a.worth.value;
+  return {
+    low: inStock.filter((x) => isLow(x.p, x.s)).sort((a, b) => a.left - b.left),
+    out: all.filter((x) => x.s.qty <= 0 && x.s.sold30 > 0).sort((a, b) => b.s.sold30 - a.s.sold30),
+    expiring: inStock.filter((x) => x.s.expiryStatus).sort((a, b) => a.s.expiry.localeCompare(b.s.expiry)),
+    idle: idleFrom ? inStock.filter((x) => isIdle(x.s, x.last, idleFrom)).sort(byWorth) : [],
+    worth: inStock.filter((x) => x.worth.value > 0).sort(byWorth),
+  };
+}
+
+/**
  * 篩選分組（膠囊）。每組選一個，組跟組之間是「而且」。回傳 [{ key, label, options: [{ value, label, count }] }]，
  * 數量是「其他組照目前選的、這一組改選這個」會有幾個，看得出點下去剩多少。沒有東西的選項不列（選中的例外）
  */

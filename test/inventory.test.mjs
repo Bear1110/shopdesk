@@ -277,6 +277,30 @@ test('isLow／isIdle：快賣完（商品列表、統計頁）、賣不動（統
     [true, true, false, false]);
 });
 
+test('stockLists：快賣完、賣完了（沒庫存但最近有人買）、快過期、賣不動（紀錄不夠長不判斷）、壓最多錢', async () => {
+  const { stockLists } = await import('../js/inventory.js');
+  const row = (id, s, worth = 0) => ({ p: { id }, s: { qty: 0, sold30: 0, expiry: '', expiryStatus: '', ...s }, worth: { value: worth } });
+  const rows = [
+    row(1, { qty: 5, sold30: 10 }, 100), // 15 天賣完
+    row(2, { qty: 2, sold30: 30 }, 50), // 2 天賣完
+    row(3, { qty: 0, sold30: 4 }), // 賣完了
+    row(4, { qty: 0, sold30: 9 }),
+    row(5, { qty: 0 }), // 沒庫存也沒人買：哪裡都不列
+    row(6, { qty: 8, expiry: '2027-01-10', expiryStatus: 'soon' }, 300),
+    row(7, { qty: 1, expiry: '2026-11-30', expiryStatus: 'expired' }, 10),
+  ];
+  const ids = (xs) => xs.map((x) => x.p.id);
+  const l = stockLists(rows, { lastSold: new Map([[1, '2026-12-14'], [2, '2026-12-10'], [6, '2026-11-01']]), idleFrom: '2026-12-01' });
+  assert.deepEqual(ids(l.low), [2, 1]);
+  assert.equal(l.low[0].left, 2);
+  assert.deepEqual(ids(l.out), [4, 3]);
+  assert.deepEqual(ids(l.expiring), [7, 6]);
+  assert.deepEqual(ids(l.idle), [6, 7]); // 有庫存、12/1 以後沒賣；壓的錢多的在前
+  assert.equal(l.idle[0].last, '2026-11-01');
+  assert.deepEqual(ids(l.worth), [6, 1, 2, 7]);
+  assert.deepEqual(stockLists(rows).idle, []); // 紀錄不夠長：不判斷
+});
+
 test('sellPrice／needsPrice：第一個有填的賣價；還在賣（或沒寫狀態）又沒賣價才要補，只填成本的也算沒填', () => {
   assert.equal(sellPrice({ price_auction: 0, price_mall: '329' }), 329);
   assert.equal(sellPrice({ cost: 50 }), 0);

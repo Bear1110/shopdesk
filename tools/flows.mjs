@@ -387,6 +387,10 @@ await check('統計：營業額只算有價格的（A1 買家實付 598）、總
 await check('統計：六張數字卡（營業額、訂單、件數、平均一筆、買家、取消）', await js(`[...document.querySelectorAll('.stat-tiles.cols-6 .stat-tile > span')].map((e) => e.textContent).join(',') === '營業額,訂單,件數,平均一筆,買家,取消'`));
 await check('統計：四個分頁（總覽／商品／買家／庫存），總覽有三塊重點各自「看全部 ›」', await js(`[...document.querySelectorAll('.stats-tabs a')].map((a) => a.textContent).join(',') === '總覽,商品,買家,庫存' && document.querySelectorAll('.stat-see-all').length === 3`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
+await click('.stat-list a[data-list="expiring"]');
+await check('統計：總覽庫存欄點「快過期」直接到庫存分頁的那張清單', (await js('location.hash')) === '#stats=stock' && (await js(`document.querySelector('.stock-tile.active')?.dataset.list`)) === 'expiring');
+await click('.stock-tile[data-list="low"]');
+await go('#stats');
 await click('.stat-see-all[href="#stats=products"]');
 await check('統計：「看全部商品 ›」到商品分頁（網址 #stats=products、分頁亮起來）', (await js('location.hash')) === '#stats=products' && (await js(`document.querySelector('.stats-tabs .active')?.textContent`)) === '商品');
 const priceTag = priceTagOf('.stat-table tr', '軟木杯墊');
@@ -457,7 +461,12 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機統計：圖例和賣場表用短名稱', await js(`(() => { const t = [...document.querySelectorAll('#page .chart-legend .shop-tag, #page td .shop-tag')].map((e) => e.textContent); return t.length > 0 && !t.some((x) => x.includes('Royal')); })()`));
     }
     if (prefix === '手機' && hash === '#stats=stock') {
-      await check('手機統計：賣不動寫天數、每項寫上次賣哪天，訂單紀錄不夠長時說明', await js(`(() => { const c = [...document.querySelectorAll('#page .card')].find((e) => e.textContent.includes('庫存健康')); const t = c.textContent; return t.includes('天沒賣') && t.includes('訂單紀錄從') && [...c.querySelectorAll('.stat-list li span')].every((e) => /上次賣|沒賣過|剩/.test(e.textContent)); })()`));
+      await check('手機統計庫存：五張數字卡（快賣完、賣完了、快過期、賣不動、壓的錢），手機排成 3＋2、壓的錢佔兩格', await js(`(() => { const t = [...document.querySelectorAll('.stock-tile')]; const r = (e) => e.getBoundingClientRect(); return t.map((e) => e.querySelector('span').textContent).join(',') === '快賣完,賣完了,快過期,賣不動,壓的錢' && r(t[4]).width > r(t[0]).width * 1.8 && r(t[0]).top === r(t[2]).top; })()`));
+      await click('.stock-tile[data-list="idle"]');
+      await check('手機統計庫存：點「賣不動」，訂單紀錄不夠長時不列名單、說哪天之後看得到', await js(`(() => { const c = document.querySelector('.stock-tile[data-list="idle"]'); const t = document.querySelector('#page').textContent; return c.classList.contains('active') && t.includes('還看不出哪些賣不動') && t.includes('之後就看得到') && !document.querySelector('.stock-table'); })()`));
+      await click('.stock-tile[data-list="worth"]');
+      await check('手機統計庫存：點「壓的錢」列出壓最多錢的商品，表格不用左右滑', await js(`(() => { const w = document.querySelector('.stock-table')?.closest('.table-wrap'); return document.querySelector('#page .stat-h').textContent.startsWith('壓最多錢') && document.querySelectorAll('.stock-table tbody tr').length > 0 && w.scrollWidth <= w.clientWidth; })()`));
+      await click('.stock-tile[data-list="low"]');
     }
     if (prefix === '手機' && hash === '#settings') {
       await check('手機設定：Google 試算表同步緊接在蝦皮訂單下面', await js(`(() => { const h = [...document.querySelectorAll('#page .card-header h3')].map((e) => e.textContent); return h[0].includes('蝦皮訂單') && h[1].includes('Google 試算表同步'); })()`));
