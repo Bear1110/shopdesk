@@ -28,6 +28,10 @@ test('periodStats：期間內的筆數、件數、營業額、每天（沒單的
   assert.deepEqual(s.shops.map((x) => [x.shop, x.orders, x.revenue]), [['甲店', 2, 200], ['乙店', 1, 500]]);
   assert.equal(s.weekday[1], 2); // 2026-12-14 是星期一
   assert.deepEqual(s.top.map((t) => [t.name, t.units, t.orders]), [['木湯匙 · 大', 4, 2], ['Fairy 洗碗精', 3, 2]]);
+  // 商品分到的錢：B 實付 500，Fairy 沒價格、木湯匙沒價格 → 照件數分（1:3）；A 的 Fairy 200
+  assert.deepEqual(s.top.map((t) => Math.round(t.revenue)), [375, 325]);
+  assert.equal(Math.round(s.top.reduce((n, t) => n + t.revenue, 0)), s.revenue); // 加起來等於營業額
+  assert.equal(s.days[2].shops.get('乙店').revenue, 500);
   assert.equal(firstDay(orders), '2026-11-01');
 });
 
@@ -46,4 +50,22 @@ test('lastSold、ordersSince：最後一次賣出那天（取消的不算）、�
   assert.equal(last.get(2), '2026-12-10');
   assert.equal(ordersSince(orders), '2026-12-14'); // 不是最早的下單時間：12/14 以前出貨的沒撈到
   assert.equal(ordersSince([o('2026-12-03', '', [1])]), '2026-12-03'); // 沒撈取時間用下單時間
+});
+
+test('periodStats：買家（回頭客）、物流、幾點下單；商品排行換排序', async () => {
+  const { sortTop } = await import('../js/stats.js');
+  const at = (day, hh) => ({ ordered_at: `${day.replace(/-/g, '/')} ${hh}:05` });
+  const orders = [
+    o('A', '2026-12-14', [{ productId: 1, qty: 1, subtotal: 100, ...at('2026-12-14', '09') }], { buyer: 'amy', carrier: '7-ELEVEN' }),
+    o('B', '2026-12-15', [{ productId: 2, qty: 5, subtotal: 50, ...at('2026-12-15', '21') }], { buyer: 'amy', carrier: '蝦皮店到店' }),
+    o('C', '2026-12-15', [{ productId: 1, qty: 1, subtotal: 900, ...at('2026-12-15', '21') }], { buyer: 'bob', carrier: '蝦皮店到店' }),
+  ];
+  const s = periodStats(orders, { from: '2026-12-14', to: '2026-12-15' });
+  assert.deepEqual(s.buyers.map((b) => [b.buyer, b.orders, b.revenue, b.last]), [['bob', 1, 900, '2026-12-15'], ['amy', 2, 150, '2026-12-15']]);
+  assert.equal(s.returning, 1);
+  assert.deepEqual(s.carriers.map((c) => [c.carrier, c.orders]), [['蝦皮店到店', 2], ['7-ELEVEN', 1]]);
+  assert.deepEqual([s.hasHours, s.hours[9], s.hours[21]], [true, 1, 2]);
+  assert.deepEqual(sortTop(s.top, 'revenue').map((t) => t.key), ['prod:1', 'prod:2']);
+  assert.deepEqual(sortTop(s.top, 'units').map((t) => t.key), ['prod:2', 'prod:1']);
+  assert.equal(periodStats([o('X', '2026-12-14', [{ qty: 1 }])], { from: '2026-12-14', to: '2026-12-14' }).hasHours, false);
 });

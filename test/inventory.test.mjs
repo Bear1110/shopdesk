@@ -273,7 +273,7 @@ test('isLow／isIdle：快賣完、賣不動（統計頁和商品列表共用）
   assert.equal(isLow({}, { qty: 0, sold30: 10 }), false); // 沒庫存不算快賣完
   assert.equal(isLow({ monthly_out: 30 }, { qty: 10, sold30: 0 }), true); // 沒訂單用以前的推估
   const from = '2026-12-01'; // 這天以後沒賣算賣不動
-  assert.deepEqual([isIdle({ qty: 3, lastSold: '' }, from), isIdle({ qty: 3, lastSold: '2026-11-30' }, from), isIdle({ qty: 3, lastSold: '2026-12-01' }, from), isIdle({ qty: 0, lastSold: '' }, from)],
+  assert.deepEqual([isIdle({ qty: 3 }, '', from), isIdle({ qty: 3 }, '2026-11-30', from), isIdle({ qty: 3 }, '2026-12-01', from), isIdle({ qty: 0 }, '', from)],
     [true, true, false, false]);
 });
 

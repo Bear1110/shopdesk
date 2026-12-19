@@ -96,7 +96,7 @@ const table = (name) => js(`JSON.parse(localStorage.getItem('shopdesk.t.${name}.
 /** 台灣時間 'YYYY-MM-DD HH:MM'，hours 小時前 */
 const tw = (hoursAgo) => new Date(Date.now() - hoursAgo * 3600000 + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
 const today = tw(0).slice(0, 10);
-const H = ['撈取時間', '賣場', '訂單編號', '買家帳號', '物流方式', '商品名稱', '規格', '數量', '選項ID', '商品貨號', '最晚出貨日', '狀態', '訂單連結', '買家備註', '付款方式', '買家實付'];
+const H = ['撈取時間', '賣場', '訂單編號', '買家帳號', '物流方式', '商品名稱', '規格', '數量', '選項ID', '商品貨號', '最晚出貨日', '狀態', '訂單連結', '買家備註', '付款方式', '買家實付', '下單時間'];
 const row = (o) => H.map((h) => o[h] ?? '');
 const NOW_RUN = tw(1);
 const OLD_RUN = tw(5);
@@ -106,8 +106,8 @@ const SHEET = [H,
   row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today }),
   row({ 撈取時間: OLD_RUN, 賣場: '甲店', 訂單編號: 'G1', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1' }), // 之後沒撈到：不在清單上
   row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A1', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 2, 選項ID: '111', 最晚出貨日: today, 買家備註: '不要放發票', 付款方式: '貨到付款', 買家實付: '598' }),
-  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A2', 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1', 狀態: '已處理', 訂單連結: 'https://seller.shopee.tw/portal/sale/order/1' }),
-  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A3', 商品名稱: '手作木湯匙', 規格: '大', 數量: 1, 選項ID: '444' }), // 還沒對應：猜對應
+  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A2', 買家帳號: 'test_buyer_1', 物流方式: '蝦皮店到店', 下單時間: `${today.replace(/-/g, '/')} 21:10`, 商品名稱: '軟木杯墊', 數量: 1, 商品貨號: 'CORK-1', 狀態: '已處理', 訂單連結: 'https://seller.shopee.tw/portal/sale/order/1' }),
+  row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A3', 買家帳號: 'test_buyer_1', 物流方式: '7-ELEVEN', 下單時間: `${today.replace(/-/g, '/')} 09:30`, 商品名稱: '手作木湯匙', 規格: '大', 數量: 1, 選項ID: '444' }), // 還沒對應：猜對應
   row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B2', 商品名稱: '【現貨】派克 PARKER Jotter 原子筆 經典系列 送禮自用（Jotter款: 藍色筆水 ; 規格: M）', 規格: 'Jotter款: 藍色筆水 ; 規格: M', 數量: 1, 選項ID: '555' }), // 蝦皮常見的長名稱、還沒對應
   row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B1', 商品名稱: 'Fairy 洗碗精（乙店）', 規格: '檸檬', 數量: 1, 選項ID: '222' }),
 ];
@@ -382,7 +382,7 @@ await click('dialog[open] [data-action=close-modal]');
 
 // 統計
 await go('#stats');
-await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`document.querySelector('.stat-tile b')?.textContent.trim().startsWith('6') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
+await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`[...document.querySelectorAll('.stat-tile')].find((t) => t.firstElementChild.textContent === '訂單')?.querySelector('b').textContent.trim().startsWith('6') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
 await check('統計：營業額只算有價格的（A1 買家實付 598）、熱賣商品連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-table a[href^="#product="]')`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
 const priceTag = priceTagOf('.stat-table tr', '軟木杯墊');
@@ -390,6 +390,21 @@ await check('統計：賣最多的商品沒填價格的標「沒填價格」（�
 await js(`${priceTag}.click()`); await sleep(350);
 await js(`(() => { const f = document.querySelector('dialog[open] form'); f.querySelector('[name=price_auction]').value = '80'; f.requestSubmit(); })()`); await sleep(400);
 await check('統計：點「沒填價格」直接開改價格，填好存了標籤就消失、還在統計頁', (await js('location.hash')) === '#stats' && !(await js(`!!${priceTag}`)));
+await check('統計：六張數字卡（營業額、訂單、件數、平均一筆、買家、取消）', await js(`[...document.querySelectorAll('.stat-tiles.cols-6 .stat-tile > span')].map((e) => e.textContent).join(',') === '營業額,訂單,件數,平均一筆,買家,取消'`));
+await check('統計：有下單時間的幾點，畫「幾點下單」（24 條）', await js(`(() => { const h = [...document.querySelectorAll('.stat-h')].find((e) => e.textContent === '幾點下單'); return !!h && h.parentElement.querySelectorAll('.bar').length === 24; })()`));
+await check('統計：商品排行列出全部商品，可以照營業額排', await js(`!!document.querySelector('#stats-sort') && document.querySelectorAll('.top-table tbody tr').length >= 4`));
+await choose('#stats-sort', 'revenue'); await sleep(300);
+await check('統計：照營業額排時第一名是有賣錢的（洗碗精 $598）', (await js(`document.querySelector('.top-table tbody tr')?.textContent`))?.includes('洗碗精'));
+await choose('#stats-sort', 'units'); await sleep(300);
+await check('統計：買家與物流（每個買家幾筆、物流方式佔幾成）', await js(`(() => { const c = [...document.querySelectorAll('#page .card')].find((e) => e.textContent.includes('買家與物流')); return !!c && c.querySelectorAll('tbody tr').length >= 2 && c.textContent.includes('物流方式'); })()`));
+await choose('#stats-metric', 'revenue'); await sleep(300);
+await check('統計：每天的圖換看營業額，刻度寫錢', (await js(`document.querySelector('.chart-max')?.textContent`))?.startsWith('$'));
+await choose('#stats-metric', 'orders'); await sleep(300);
+await choose('#stats-period', 'custom'); await sleep(300);
+await check('統計：自訂日期出現起訖兩格', await js(`!!document.querySelector('#stats-from') && !!document.querySelector('#stats-to')`));
+await js(`(() => { const t = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10); const f = document.querySelector('#stats-from'); f.value = t; f.dispatchEvent(new Event('change')); })()`); await sleep(300);
+await check('統計：自訂只看今天一天，長條只有一條', await js(`document.querySelectorAll('.chart')[0].querySelectorAll('.bar').length === 1`));
+await choose('#stats-period', '30'); await sleep(300);
 
 // 設定：撈取時間
 await go('#settings');

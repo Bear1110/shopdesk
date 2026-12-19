@@ -87,21 +87,47 @@ export const weekdayOf = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
 const blank = () => ({ orders: 0, units: 0, revenue: 0 });
 const add = (acc, units, revenue) => { acc.orders++; acc.units += units; acc.revenue += revenue ?? 0; };
+/** Map 裡的累計（沒有就建一個 blank()＋extra） */
+const acc = (map, key, extra = {}) => { if (!map.has(key)) map.set(key, { ...extra, ...blank() }); return map.get(key); };
+
+/** 下單時間的幾點（'2026/12/14 09:05' → 9）；沒寫時間回傳 null */
+export const orderHour = (o) => {
+  const m = o.items.map((i) => String(i.ordered_at ?? '').match(/\s(\d{1,2}):\d{2}/)).find(Boolean);
+  return m ? Number(m[1]) : null;
+};
+
+/**
+ * 每個商品這筆分到多少錢：照小計（或單價×數量）的比例分這筆的營業額（買家實付含運費、折扣，加起來才會等於營業額）；
+ * 商品都沒價格的照件數分。這筆不知道多少錢（revenue null）的都是 0
+ */
+export function itemShares(o, revenue) {
+  if (!revenue) return o.items.map(() => 0);
+  const base = o.items.map(itemRevenue);
+  const sum = base.reduce((a, b) => a + b, 0);
+  const units = unitsOf(o.items) || o.items.length;
+  return o.items.map((i, n) => (sum ? (base[n] / sum) * revenue : ((i.qty || 1) / units) * revenue));
+}
 
 /**
  * from～to（含兩頭，'YYYY-MM-DD'）這段期間的統計。回傳：
  *   orders 筆數、units 件數、revenue 營業額（有價格的加起來）、priced 有價格的筆數、cancelled 取消的筆數、undated 沒日期（不算）的筆數
- *   days：每一天 [{ day, weekday, orders, units, shops: Map 賣場 → 筆數 }]（沒單的天也有，畫圖不會跳過）
+ *   days：每一天 [{ day, weekday, orders, units, revenue, shops: Map 賣場 → { orders, units, revenue } }]（沒單的天也有，畫圖不會跳過）
  *   shops：各賣場 [{ shop, orders, units, revenue }]（筆數多的在前）
- *   weekday：星期日～六各幾筆
- *   top：賣最多的商品（件數）[{ key, name, productId, units, orders }]，最多 limit 個
+ *   weekday：星期日～六各幾筆；hours：0～23 點各幾筆（hasHours：有沒有下單時間的幾點）
+ *   top：全部商品 [{ key, name, productId, units, orders, revenue }]（件數多的在前；畫面可以換排序、一直往下看）
+ *   buyers：買家 [{ buyer, orders, revenue, last }]（花最多的在前），returning：這段期間下單 2 次以上的買家數
+ *   carriers：物流方式 [{ carrier, orders }]（多的在前）
  */
-export function periodStats(orders, { from, to, limit = 10 } = {}) {
+export function periodStats(orders, { from, to } = {}) {
   const total = { ...blank(), priced: 0, cancelled: 0, undated: 0 };
   const byDay = new Map();
   for (let d = from; d <= to; d = shiftDay(d, 1)) byDay.set(d, { day: d, weekday: weekdayOf(d), ...blank(), shops: new Map() });
   const byShop = new Map();
   const byItem = new Map();
+  const byBuyer = new Map();
+  const byCarrier = new Map();
+  const hours = Array(24).fill(0);
+  let hasHours = false;
   for (const o of orders) {
     const day = orderDay(o);
     if (!day) { total.undated++; continue; }
@@ -114,27 +140,43 @@ export function periodStats(orders, { from, to, limit = 10 } = {}) {
     const d = byDay.get(day);
     add(d, units, revenue);
     const shop = o.shop ?? '';
-    d.shops.set(shop, (d.shops.get(shop) ?? 0) + 1);
-    if (!byShop.has(shop)) byShop.set(shop, { shop, ...blank() });
-    add(byShop.get(shop), units, revenue);
-    const seen = new Set(); // 一筆訂單同一個商品好幾列：筆數只算一次
-    for (const i of o.items) {
-      const key = i.productId ? `prod:${i.productId}` : itemKey(i);
-      if (!byItem.has(key)) byItem.set(key, { key, name: i.name || [i.product, i.variant].filter(Boolean).join(' · '), productId: i.productId ?? null, units: 0, orders: 0 });
-      const t = byItem.get(key);
-      t.units += i.qty || 0;
-      if (!seen.has(key)) { t.orders++; seen.add(key); }
+    add(acc(d.shops, shop), units, revenue);
+    add(acc(byShop, shop, { shop }), units, revenue);
+    const buyer = String(o.buyer ?? '').trim();
+    if (buyer) {
+      const b = acc(byBuyer, buyer, { buyer, last: '' });
+      add(b, units, revenue);
+      if (day > b.last) b.last = day;
     }
+    if (o.carrier) acc(byCarrier, o.carrier, { carrier: o.carrier }).orders++;
+    const hour = orderHour(o);
+    if (hour != null && hour < 24) { hours[hour]++; hasHours = true; }
+    const shares = itemShares(o, revenue);
+    const seen = new Set(); // 一筆訂單同一個商品好幾列：筆數只算一次
+    o.items.forEach((i, n) => {
+      const key = i.productId ? `prod:${i.productId}` : itemKey(i);
+      const t = acc(byItem, key, { key, name: i.name || [i.product, i.variant].filter(Boolean).join(' · '), productId: i.productId ?? null });
+      t.units += i.qty || 0;
+      t.revenue += shares[n];
+      if (!seen.has(key)) { t.orders++; seen.add(key); }
+    });
   }
   const days = [...byDay.values()];
   const weekday = [0, 0, 0, 0, 0, 0, 0];
   for (const d of days) weekday[d.weekday] += d.orders;
+  const buyers = [...byBuyer.values()].sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
   return {
-    from, to, ...total, days, weekday,
+    from, to, ...total, days, weekday, hours, hasHours,
     shops: [...byShop.values()].sort((a, b) => b.orders - a.orders),
-    top: [...byItem.values()].sort((a, b) => b.units - a.units || b.orders - a.orders).slice(0, limit),
+    top: [...byItem.values()].sort((a, b) => b.units - a.units || b.orders - a.orders),
+    buyers, returning: buyers.filter((b) => b.orders > 1).length,
+    carriers: [...byCarrier.values()].sort((a, b) => b.orders - a.orders),
   };
 }
+
+/** 商品排行可以照什麼排（畫面上的選項，key 是 top 的欄位） */
+export const TOP_SORTS = { units: '件數', revenue: '營業額', orders: '訂單' };
+export const sortTop = (top, by = 'units') => [...top].sort((a, b) => b[by] - a[by] || b.units - a.units);
 
 /** 讀到的訂單最早是哪天（「全部」的起點；沒有回傳 ''） */
 export const firstDay = (orders) => orders.reduce((m, o) => { const d = orderDay(o); return d && (!m || d < m) ? d : m; }, '');

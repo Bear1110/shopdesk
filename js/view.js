@@ -6,8 +6,7 @@ import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, icon, local } from './ui.js';
 import { shopShort } from './orders.js';
-import { shortAt, shiftDay } from './time.js';
-import { IDLE_DAYS, lastSold, ordersSince } from './stats.js';
+import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
 import { needsPrice } from './inventory.js';
@@ -183,20 +182,6 @@ export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
 export const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${sub}</div>`;
 
 /** 頁首的提醒：一個問題一行（圖示、粗體說什麼事、小字影響），右邊連到處理的地方。tone：warn 黃底要處理、note 灰底看看就好 */
-/**
- * 「賣不動」看幾天沒賣（統計頁的庫存健康選，這台裝置記；商品頁的「賣不動」篩選用同一個）。
- * 能選的只到訂單紀錄涵蓋的天數（stats.ordersSince）：更早的沒撈到，選了會把沒撈到的都算成沒賣。
- * orders：全部賣場的訂單總覽 → { days, options, since, idleFrom, lastSold }
- */
-export function idleWindow(orders, today) {
-  const since = ordersSince(orders);
-  const covered = since ? Math.round((Date.parse(today) - Date.parse(since)) / 86400000) : 0;
-  const options = IDLE_DAYS.filter((d, i) => i === 0 || d <= covered);
-  const want = Number(local.get('idleDays', 30));
-  const days = options.includes(want) ? want : options.filter((d) => d <= want).at(-1) ?? options[0];
-  return { days, options, since, covered, idleFrom: shiftDay(today, -days), lastSold: lastSold(orders) };
-}
-
 /** 按鈕的字：電腦寫長的、手機寫短的（擠得進一行） */
 export const labels = (long, short) => `<span class="lbl-long">${long}</span><span class="lbl-short">${short}</span>`;
 

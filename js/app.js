@@ -83,6 +83,7 @@ const ACTIONS = {
   ...productsPage.ACTIONS,
   ...repriceUi.ACTIONS,
   ...settingsPage.ACTIONS,
+  ...statsPage.ACTIONS,
   ...syncUi.ACTIONS,
   copy: (el) => copyText(el.dataset.text, `已複製 ${el.dataset.text}`),
   'close-modal': () => closeModal(),

@@ -173,11 +173,8 @@ export function daysLeft(p, s) {
 export const LOW_DAYS = 30;
 /** 快賣完：有庫存，照賣的速度 LOW_DAYS 天內會賣完（商品列表的提醒、統計頁的庫存健康） */
 export const isLow = (p, s) => s.qty > 0 && (daysLeft(p, s) ?? Infinity) <= LOW_DAYS;
-/**
- * 賣不動：有庫存，idleFrom（'YYYY-MM-DD'，今天往前 N 天）以後一件都沒賣。
- * s.lastSold 是最後一次賣出那天（stats.lastSold，給 productRows 的 lastSold 才有）
- */
-export const isIdle = (s, idleFrom) => s.qty > 0 && !(s.lastSold && s.lastSold >= idleFrom);
+/** 賣不動（統計頁的庫存健康）：有庫存，idleFrom（'YYYY-MM-DD'，今天往前 N 天）以後一件都沒賣。last：最後一次賣出那天（stats.lastSold） */
+export const isIdle = (s, last, idleFrom) => s.qty > 0 && !(last && last >= idleFrom);
 
 /**
  * 篩選分組（膠囊）。每組選一個，組跟組之間是「而且」。回傳 [{ key, label, options: [{ value, label, count }] }]，
@@ -188,7 +185,7 @@ export const FILTER_GROUPS = [
   { key: 'status', label: '狀態', quick: true, values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
   { key: 'alert', label: '提醒', quick: true, values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期',
-    s.idle && '賣不動', isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮', s.shopeeAlert,
+    isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮', s.shopeeAlert,
   ].filter(Boolean) },
   { key: 'qty', label: '庫存', values: (p, s) => [qtyBucket(s.qty)] },
   { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },
@@ -203,14 +200,12 @@ export const FILTER_GROUPS = [
  */
 /**
  * sold：商品 id → 最近 30 天賣了幾件（stats.salesByProduct 的 recent），算「快賣完」。
- * lastSold：商品 id → 最後一次賣出那天（stats.lastSold）；idleFrom：這天以後沒賣算「賣不動」（沒給就不標）。
  * shopee：商品 id → 蝦皮庫存（shopee-file.shopeeStock）；selling：「在賣」是哪個狀態（狀態清單第一個）
  */
-export function productRows(products, stock, today, sold = new Map(), { shopee = new Map(), selling = LIST_DEFAULTS.status[0], lastSold = new Map(), idleFrom = '' } = {}) {
+export function productRows(products, stock, today, sold = new Map(), { shopee = new Map(), selling = LIST_DEFAULTS.status[0] } = {}) {
   return products.map((p) => {
     const sh = shopee.get(p.id) ?? null;
-    const s = { ...stockOf(stock, p.id), sold30: sold.get(p.id) ?? 0, lastSold: lastSold.get(p.id) ?? '', shopee: sh, shopeeAlert: shopeeAlert(p, sh, selling) };
-    s.idle = !!idleFrom && isIdle(s, idleFrom);
+    const s = { ...stockOf(stock, p.id), sold30: sold.get(p.id) ?? 0, shopee: sh, shopeeAlert: shopeeAlert(p, sh, selling) };
     return {
       p, s,
       facets: Object.fromEntries(FILTER_GROUPS.map((g) => [g.key, g.values(p, s, today)])),

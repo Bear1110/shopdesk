@@ -1132,6 +1132,15 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-delta.down { color: var(--red); }
 .stat-note { font-size: 0.75rem; color: var(--text-muted); }
 .stat-h { margin: 14px 0 6px; font-size: 0.95rem; color: var(--text-heading); }
+/* 小標題＋旁邊的切換（每天看什麼、賣不動幾天） */
+.stat-h-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 14px 0 6px; }
+.stat-h-row .stat-h { margin: 0; }
+.stat-tiles.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 899px) { .stat-tiles.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stats-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }
+.stats-range input { padding: 4px 8px; }
+.stats-more { display: flex; margin: 10px auto 0; gap: 4px; }
+.stats-more small { color: var(--text-muted); font-weight: 400; }
 .stat-h small { font-weight: 500; color: var(--text-secondary); }
 /* minmax(0, …)：欄寬不被裡面的長商品名稱、表格撐開（撐開的話整頁變寬，手機瀏覽器會縮小、下面的分頁列跑掉） */
 .stat-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
@@ -1158,12 +1167,13 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-list li a { min-width: 0; overflow-wrap: anywhere; }
 .stat-list li span { color: var(--text-secondary); white-space: nowrap; }
 @media (max-width: 599px) {
-  .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-tiles, .stat-tiles.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-tiles.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .stat-tiles.cols-3 .stat-tile { padding: 8px 10px; }
   .stat-tiles.cols-3 b { font-size: 1.15rem; }
   .stat-cols { grid-template-columns: minmax(0, 1fr); }
   /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
   .stat-table .shop-tag { max-width: 9em; }
+  .top-table .c-share { display: none; } /* 手機擠不下：商品名稱留寬一點 */
   .bars { height: 110px; }
 }
