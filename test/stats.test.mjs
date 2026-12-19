@@ -80,6 +80,8 @@ test('statsRange：最近幾天、全部、自訂（超過今天拉回、顛倒�
   const c = statsRange({ period: 'custom', from: '2026-12-25', to: '2026-12-10' }, T, '2026-11-01');
   assert.deepEqual([c.from, c.to, c.len], ['2026-12-10', T, 10]); // 12/25 拉回今天、再對調
   assert.equal(statsRange({ period: 'custom' }, T, '').from, '2026-11-20'); // 沒設過：最近 30 天
+  assert.equal(statsRange({ period: 'custom', from: '0002-12-01', to: T }, T, '2026-11-01').from, '2026-11-01'); // 打年份打到一半：拉到紀錄開始那天
+  assert.equal(statsRange({ period: 'custom', from: '0002-12-01', to: T }, T, '').from, '2025-12-19'); // 沒紀錄：最多一年
 });
 
 test('idleWindow：只能選訂單紀錄涵蓋得到的天數（最少 7 天），選不到的往下找', async () => {
@@ -89,4 +91,16 @@ test('idleWindow：只能選訂單紀錄涵蓋得到的天數（最少 7 天）�
   assert.deepEqual(idleWindow('2026-11-01', T, 30).options, [7, 14, 30]);
   assert.equal(idleWindow('2026-11-01', T, 60).days, 30);
   assert.equal(idleWindow('', T, 30).days, 7);
+});
+
+test('orderHour：24 小時、上午／下午、AM／PM、ISO 的 T；沒時間 null', async () => {
+  const { orderHour } = await import('../js/stats.js');
+  const h = (at) => orderHour({ items: [{ ordered_at: at }] });
+  assert.deepEqual([h('2026/12/14 09:05'), h('2026/12/14 下午 9:05:00'), h('2026/12/14 上午 12:30:00'), h('2026-12-14T21:05'), h('2026/12/14 9:05 PM'), h('2026/12/14')],
+    [9, 21, 0, 21, 21, null]);
+});
+
+test('商品分到的錢：沒價格照件數分，沒寫數量的當 1 件，加起來等於這筆', () => {
+  const s = periodStats([o('A', '2026-12-14', [{ productId: 1, qty: 2 }, { productId: 2 }], { paid: '90' })], { from: '2026-12-14', to: '2026-12-14' });
+  assert.deepEqual(s.top.map((t) => Math.round(t.revenue)), [60, 30]);
 });

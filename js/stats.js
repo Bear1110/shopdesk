@@ -52,7 +52,7 @@ export function idleWindow(since, today, want) {
 }
 
 /**
- * 統計頁看哪一段：period '7'／'30'（最近幾天）、'all'（讀到的全部，從 start 開始）、'custom'（from～to，超過今天拉回、顛倒對調）。
+ * 統計頁看哪一段：period '7'／'30'（最近幾天）、'all'（讀到的全部，從 start 開始）、'custom'（from～to，顛倒對調、超過今天拉回、比 start 早的拉到 start）。
  * → { from, to, len（幾天；「全部」null）, prevFrom, prevTo（前一段一樣長的）, comparable（讀到的訂單整段涵蓋前一段才比，不然會比出 ▲500% 這種假的） }
  */
 export function statsRange({ period, from, to }, today, start) {
@@ -62,6 +62,8 @@ export function statsRange({ period, from, to }, today, start) {
     if (!from) from = shiftDay(to, -29);
     if (from > to) [from, to] = [to, from];
     if (to > today) to = today;
+    const floor = start || shiftDay(to, -365); // 比訂單紀錄早的看不到；打年份打到一半（0002-…）也不會畫幾十萬天
+    if (from < floor) from = floor;
     if (from > to) from = to;
     len = daysBetween(from, to) + 1;
   } else if (period === 'all') {
@@ -124,11 +126,19 @@ const add = (acc, units, revenue) => { acc.orders++; acc.units += units; acc.rev
 /** Map 裡的累計（沒有就建一個 blank()＋extra） */
 const acc = (map, key, extra = {}) => { if (!map.has(key)) map.set(key, { ...extra, ...blank() }); return map.get(key); };
 
-/** 下單時間的幾點（'2026/12/14 09:05' → 9）；沒寫時間回傳 null */
-const orderHour = (o) => {
-  const m = o.items.map((i) => String(i.ordered_at ?? '').match(/\s(\d{1,2}):\d{2}/)).find(Boolean);
-  return m ? Number(m[1]) : null;
-};
+/** 下單時間的幾點（'2026/12/14 09:05' → 9、'下午 9:05' → 21、'2026-12-14T21:05' → 21）；沒寫時間回傳 null */
+export function orderHour(o) {
+  for (const i of o.items) {
+    const t = String(i.ordered_at ?? '');
+    const m = t.match(/[\sT](?:(上午|下午|AM|PM)\s*)?(\d{1,2}):\d{2}/i);
+    if (!m) continue;
+    let h = Number(m[2]);
+    if (/下午|PM/i.test(t) && h < 12) h += 12; // 試算表照中文格式顯示：「2026/12/14 下午 9:05:00」
+    if (/上午|AM/i.test(t) && h === 12) h = 0;
+    return h;
+  }
+  return null;
+}
 
 /**
  * 每個商品這筆分到多少錢：照小計（或單價×數量）的比例分這筆的營業額（買家實付含運費、折扣，加起來才會等於營業額）；
@@ -138,7 +148,7 @@ function itemShares(o, revenue) {
   if (!revenue) return o.items.map(() => 0);
   const base = o.items.map(itemRevenue);
   const sum = base.reduce((a, b) => a + b, 0);
-  const units = unitsOf(o.items) || o.items.length;
+  const units = o.items.reduce((n, i) => n + (i.qty || 1), 0); // 沒寫數量的當 1 件，分子分母一樣算
   return o.items.map((i, n) => (sum ? (base[n] / sum) * revenue : ((i.qty || 1) / units) * revenue));
 }
 

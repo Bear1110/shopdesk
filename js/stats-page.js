@@ -24,7 +24,8 @@ const avg = (x) => (x.priced ? x.revenue / x.priced : 0);
 const seg = (id, label, opts, cur) => `<select id="${id}" data-segmented aria-label="${label}">${optionsOf(Object.entries(opts), cur)}</select>`;
 
 // 每台裝置自己記：期間、自訂的起訖、每天的圖看什麼、商品排行照什麼排、賣不動看幾天
-const pref = (k, def) => local.get(`stats.${k}`, def);
+const OLD_KEYS = { period: 'statsPeriod', idleDays: 'idleDays' }; // 改名前存的（還沒選過新的就用它）
+const pref = (k, def) => local.get(`stats.${k}`, OLD_KEYS[k] ? local.get(OLD_KEYS[k], def) : def);
 /** 記的值不在選項裡（改版拿掉了）就用預設 */
 const choice = (k, opts, def) => { const v = pref(k, def); return v in opts ? v : def; };
 const setPref = (k, v) => { local.set(`stats.${k}`, v); render(); };
@@ -70,9 +71,9 @@ export function renderStats() {
   const prev = r.comparable ? periodStats(orders, { from: r.prevFrom, to: r.prevTo }) : null; // 跟前一段一樣長的比
   const vs = (now, before) => (prev ? delta(now, before, `${prev.from}～${prev.to}`) : '');
   const custom = period === 'custom' ? `<div class="stats-range">
-      <label>從 <input type="date" id="stats-from" value="${r.from}" max="${today}"></label>
-      <label>到 <input type="date" id="stats-to" value="${r.to}" max="${today}"></label>
-      ${start && r.from < start ? `<small class="stat-note">訂單紀錄從 ${esc(shortAt(start))} 開始，更早的看不到</small>` : ''}
+      <label>從 <input type="date" id="stats-from" value="${r.from}"${start ? ` min="${start}"` : ''} max="${today}"></label>
+      <label>到 <input type="date" id="stats-to" value="${r.to}"${start ? ` min="${start}"` : ''} max="${today}"></label>
+      ${start ? `<small class="stat-note">訂單紀錄從 ${esc(shortAt(start))} 開始</small>` : ''}
     </div>` : '';
 
   page.innerHTML = `
@@ -160,11 +161,11 @@ function topCard(s) {
   const col = (k, v) => `<td class="num">${k === by ? `<b>${v}</b>` : v}</td>`;
   return `<section class="card">
     <div class="card-header">
-      <h3>${icon('tag')}商品排行${info('同一個商品兩個賣場都有賣的合成一列（對到同一個商品）。還沒對到商品的寫蝦皮的名稱。\n「佔」：照排序那欄，佔這段期間全部的幾成。')}<small class="card-meta">共 ${fmt(list.length, 0)} 種</small></h3>
+      <h3>${icon('tag')}商品排行${info('同一個商品兩個賣場都有賣的合成一列（對到同一個商品）。還沒對到商品的寫蝦皮的名稱。\n「佔」：照排序那欄（件數、營業額），佔這段期間全部的幾成；照訂單排時不寫（一筆訂單有好幾個商品，加起來會超過 100%）。')}<small class="card-meta">共 ${fmt(list.length, 0)} 種</small></h3>
       <div class="header-actions">${seg('stats-sort', '排序', TOP_SORTS, by)}</div>
     </div>
     <div class="table-wrap"><table class="stat-table top-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">營業額</th><th class="num">訂單</th><th class="num wide-only">佔</th></tr></thead><tbody>
-      ${list.slice(0, shown.top).map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t, products)}</td>${col('units', fmt(t.units, 0))}${col('revenue', t.revenue ? money(t.revenue) : '—')}${col('orders', fmt(t.orders, 0))}<td class="num text-muted wide-only">${pct(t[by], s[by])}</td></tr>`).join('')}
+      ${list.slice(0, shown.top).map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t, products)}</td>${col('units', fmt(t.units, 0))}${col('revenue', t.revenue ? money(t.revenue) : '—')}${col('orders', fmt(t.orders, 0))}<td class="num text-muted wide-only">${by === 'orders' ? '' : pct(t[by], s[by])}</td></tr>`).join('')}
     </tbody></table></div>
     ${more('top', list.length)}
   </section>`;
