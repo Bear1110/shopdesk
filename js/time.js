@@ -34,6 +34,8 @@ export const shortAt = (at) => String(at ?? '').replace(/^\d{4}-(\d\d)-(\d\d)/, 
 export const RUN_GAP_MS = 30 * 60000;
 
 /** day（'YYYY-MM-DD'）加 n 天（負的往前） */
+/** 'YYYY-MM-DD' 到 'YYYY-MM-DD' 差幾天（同一天 0） */
+export const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 export const shiftDay = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 /** 'YYYY-MM-DD HH:MM:SS'（UTC，db.nowSQL）→ 'YYYY-MM-DD HH:MM' 當地時間（預設台灣 +8） */

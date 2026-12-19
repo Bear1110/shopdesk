@@ -266,7 +266,7 @@ test('價格紀錄：有變的才記（空白當沒有）；新商品記一開�
   assert.equal(db.count('prices'), 0);
 });
 
-test('isLow／isIdle：快賣完、賣不動（統計頁和商品列表共用）', async () => {
+test('isLow／isIdle：快賣完（商品列表、統計頁）、賣不動（統計頁）', async () => {
   const { isLow, isIdle } = await import('../js/inventory.js');
   assert.equal(isLow({}, { qty: 5, sold30: 10 }), true); // 15 天賣完
   assert.equal(isLow({}, { qty: 50, sold30: 10 }), false);

@@ -69,3 +69,24 @@ test('periodStats：買家（回頭客）、物流、幾點下單；商品排行
   assert.deepEqual(sortTop(s.top, 'units').map((t) => t.key), ['prod:2', 'prod:1']);
   assert.equal(periodStats([o('X', '2026-12-14', [{ qty: 1 }])], { from: '2026-12-14', to: '2026-12-14' }).hasHours, false);
 });
+
+test('statsRange：最近幾天、全部、自訂（超過今天拉回、顛倒對調）；前一段整段有資料才比', async () => {
+  const { statsRange } = await import('../js/stats.js');
+  const T = '2026-12-19';
+  assert.deepEqual(statsRange({ period: '7' }, T, '2026-11-01'), { from: '2026-12-13', to: T, len: 7, prevFrom: '2026-12-06', prevTo: '2026-12-12', comparable: true });
+  assert.equal(statsRange({ period: '7' }, T, '2026-12-10').comparable, false); // 前一段沒資料
+  const all = statsRange({ period: 'all' }, T, '2026-12-01');
+  assert.deepEqual([all.from, all.len, all.comparable], ['2026-12-01', null, false]);
+  const c = statsRange({ period: 'custom', from: '2026-12-25', to: '2026-12-10' }, T, '2026-11-01');
+  assert.deepEqual([c.from, c.to, c.len], ['2026-12-10', T, 10]); // 12/25 拉回今天、再對調
+  assert.equal(statsRange({ period: 'custom' }, T, '').from, '2026-11-20'); // 沒設過：最近 30 天
+});
+
+test('idleWindow：只能選訂單紀錄涵蓋得到的天數（最少 7 天），選不到的往下找', async () => {
+  const { idleWindow } = await import('../js/stats.js');
+  const T = '2026-12-19';
+  assert.deepEqual(idleWindow('2026-12-14', T, 30), { days: 7, options: [7], covered: 5, idleFrom: '2026-12-12' });
+  assert.deepEqual(idleWindow('2026-11-01', T, 30).options, [7, 14, 30]);
+  assert.equal(idleWindow('2026-11-01', T, 60).days, 30);
+  assert.equal(idleWindow('', T, 30).days, 7);
+});

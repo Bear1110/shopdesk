@@ -5,6 +5,7 @@
 // - 庫存批（lot）：同一個商品可以有很多批：地點、數量、到期日、進貨日、進價、狀況、備註。總數＝各批相加
 // - 每次改數量都有原因，另外記一列到試算表「庫存異動」（js/stock.js）；現在的數字不靠紀錄去算
 // 狀況、原因、商品狀態、地點都是使用者可以自己加的清單（settings list.*，見 LIST_DEFAULTS）
+import { daysBetween } from './time.js';
 
 /** 中文排序（建一次重複用） */
 export const collator = new Intl.Collator('zh-Hant');
@@ -124,7 +125,7 @@ export function expiryStatus(expiry, today, warnDays = 90) {
   const d = expiryDate(expiry);
   if (!d || !today) return '';
   if (d < today) return 'expired';
-  return (Date.parse(d) - Date.parse(today)) / 86400000 <= warnDays ? 'soon' : '';
+  return daysBetween(today, d) <= warnDays ? 'soon' : '';
 }
 
 /**

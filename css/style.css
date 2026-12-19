@@ -886,8 +886,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   /* 訂單的快速篩選：一列左右滑，不要折成兩三列把訂單擠到下面（留細捲軸：看得出右邊還有） */
   .chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; margin-right: -12px; padding-right: 12px; }
   .chips-scroll .filter-chip { flex: none; }
-  /* 提醒的小字只在電腦上（alertRow 的 narrowSub: false）：手機只留標題和「處理 ›」 */
-  .alert-row .wide-only { display: none; }
+  .wide-only { display: none; } /* 只在電腦上：手機擠不下的補充（提醒的小字、商品排行的「佔」） */
 }
 
 /* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */
@@ -1084,7 +1083,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 }
 .import-summary { margin: 12px 0; display: flex; flex-direction: column; gap: 4px; }
 #imp-kind + .seg-chips, #imp-sheet, #imp-ai { margin-bottom: 10px; }
-.pf-more-rows { width: 100%; margin-top: 6px; }
+.more-rows { width: 100%; margin-top: 6px; } /* 清單下面的「再顯示」（view.moreBtn） */
 
 /* 商品照片 */
 .product-row.has-photo { grid-template-columns: 48px 1fr auto auto; }
@@ -1139,8 +1138,7 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 @media (max-width: 899px) { .stat-tiles.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .stats-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }
 .stats-range input { padding: 4px 8px; }
-.stats-more { display: flex; margin: 10px auto 0; gap: 4px; }
-.stats-more small { color: var(--text-muted); font-weight: 400; }
+
 .stat-h small { font-weight: 500; color: var(--text-secondary); }
 /* minmax(0, …)：欄寬不被裡面的長商品名稱、表格撐開（撐開的話整頁變寬，手機瀏覽器會縮小、下面的分頁列跑掉） */
 .stat-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
@@ -1174,6 +1172,5 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
   .stat-cols { grid-template-columns: minmax(0, 1fr); }
   /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
   .stat-table .shop-tag { max-width: 9em; }
-  .top-table .c-share { display: none; } /* 手機擠不下：商品名稱留寬一點 */
   .bars { height: 110px; }
 }

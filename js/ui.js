@@ -12,6 +12,8 @@ export const local = {
 };
 
 export const $ = (sel, root = document) => root.querySelector(sel);
+/** 下拉選單的選項（option 標籤）：entries [[值, 顯示的字]]，cur 是選中的值 */
+export const optionsOf = (entries, cur) => entries.map(([v, label]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`).join('');
 export const modal = document.getElementById('modal');
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

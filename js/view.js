@@ -182,6 +182,10 @@ export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
 export const tile = (label, value, sub = '') => `<div class="stat-tile"><span>${label}</span><b>${value}</b>${sub}</div>`;
 
 /** 頁首的提醒：一個問題一行（圖示、粗體說什麼事、小字影響），右邊連到處理的地方。tone：warn 黃底要處理、note 灰底看看就好 */
+/** 清單下面的「再顯示 N 個（還有 M 個）」：shown 已經列出幾個、total 全部幾個、step 一次多幾個；全列出來了回傳 '' */
+export const moreBtn = ({ action, shown, total, step, unit = '個', data = '' }) => (total > shown
+  ? `<button type="button" class="btn btn-outline more-rows" data-action="${action}"${data}>再顯示 ${Math.min(step, total - shown)} ${unit}（還有 ${total - shown} ${unit}）</button>` : '');
+
 /** 按鈕的字：電腦寫長的、手機寫短的（擠得進一行） */
 export const labels = (long, short) => `<span class="lbl-long">${long}</span><span class="lbl-short">${short}</span>`;
 

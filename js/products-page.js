@@ -14,7 +14,7 @@ import { salesByProduct, recentSold } from './stats.js';
 import { planFromAI, planSummary, IMPORT_PROMPT } from './stock-import.js';
 import { guesser, score, MIN_SCORE } from './match.js';
 import { AI_SITES, openAI, FORMAT } from './aiimport.js';
-import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels } from './view.js';
+import { scrollAfterRender, priceMark, alertRow, alertsOf, tile, labels, moreBtn } from './view.js';
 import { shortAt } from './time.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
@@ -222,9 +222,8 @@ function statTiles(rows) {
 /** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */
 function listHTML(rows, total, { first, defaults }) {
   if (rows.length) {
-    const more = rows.length - state.limit;
     return rows.slice(0, state.limit).map((r) => productRow(r, first[r.p.id], defaults)).join('')
-      + (more > 0 ? `<button type="button" class="btn btn-outline pf-more-rows" data-action="pf-rows">再顯示 ${Math.min(more, PAGE_SIZE)} 個（還有 ${more} 個）</button>` : '');
+      + moreBtn({ action: 'pf-rows', shown: state.limit, total: rows.length, step: PAGE_SIZE });
   }
   return `<div class="empty-state">${total ? '沒有符合的商品。換個篩選看看。' : '還沒有商品。按「新增商品」，或從下面「蝦皮上有、還沒建立的商品」建立。'}</div>`;
 }

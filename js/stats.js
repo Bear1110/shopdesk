@@ -6,7 +6,7 @@
 
 import { unitsOf } from './orders.js';
 import { itemKey } from './keys.js';
-import { normDate, shiftDay } from './time.js';
+import { normDate, shiftDay, daysBetween } from './time.js';
 
 /** 這筆訂單是哪天的（'YYYY-MM-DD'）：下單時間，沒有的話撈取時間（清單上的是最新一次撈到的那天，只是大概）。都沒有回傳 '' */
 export const orderDay = (o) => o.items.map((i) => normDate(i.ordered_at) || normDate(i.fetched_at)).find(Boolean) ?? '';
@@ -37,8 +37,43 @@ export function salesByProduct(orders, { today, days = 30 } = {}) {
   return out;
 }
 
-/** 「賣不動」可以選的天數（統計頁的庫存健康；商品頁的篩選跟著用同一個） */
+/** 「賣不動」可以選的天數（統計頁的庫存健康） */
 export const IDLE_DAYS = [7, 14, 30, 60, 90];
+
+/**
+ * 「賣不動」看幾天沒賣：能選的只到訂單紀錄涵蓋的天數（since：ordersSince）：更早的沒撈到，選了會把沒撈到的都算成沒賣。
+ * want：使用者選的；不能選的往下找最接近的 → { days, options, covered, idleFrom }
+ */
+export function idleWindow(since, today, want) {
+  const covered = since ? daysBetween(since, today) : 0;
+  const options = IDLE_DAYS.filter((d, i) => i === 0 || d <= covered);
+  const days = options.includes(want) ? want : options.filter((d) => d <= want).at(-1) ?? options[0];
+  return { days, options, covered, idleFrom: shiftDay(today, -days) };
+}
+
+/**
+ * 統計頁看哪一段：period '7'／'30'（最近幾天）、'all'（讀到的全部，從 start 開始）、'custom'（from～to，超過今天拉回、顛倒對調）。
+ * → { from, to, len（幾天；「全部」null）, prevFrom, prevTo（前一段一樣長的）, comparable（讀到的訂單整段涵蓋前一段才比，不然會比出 ▲500% 這種假的） }
+ */
+export function statsRange({ period, from, to }, today, start) {
+  let len = null;
+  if (period === 'custom') {
+    if (!to) to = today;
+    if (!from) from = shiftDay(to, -29);
+    if (from > to) [from, to] = [to, from];
+    if (to > today) to = today;
+    if (from > to) from = to;
+    len = daysBetween(from, to) + 1;
+  } else if (period === 'all') {
+    [from, to] = [start || today, today];
+  } else {
+    len = Number(period);
+    [from, to] = [shiftDay(today, 1 - len), today];
+  }
+  const prevTo = shiftDay(from, -1);
+  const prevFrom = len ? shiftDay(prevTo, 1 - len) : '';
+  return { from, to, len, prevFrom, prevTo, comparable: !!(len && start && start <= prevFrom) };
+}
 
 /** 每個商品最後一次賣出（下單）是哪天：Map 商品 id → 'YYYY-MM-DD'。取消的不算 */
 export function lastSold(orders) {
@@ -63,7 +98,6 @@ export function ordersSince(orders) {
 
 /** 每個商品最近 30 天賣了幾件：Map 商品 id → 件數（商品列表、統計頁的「快賣完」「賣不動」，給 inventory.productRows） */
 export const recentSold = (orders, today) => new Map([...salesByProduct(orders, { today })].map(([id, x]) => [id, x.recent]));
-
 
 /** 錢：「$1,280」「1280 元」都認得；不是正數的當沒有（0） */
 export function parseMoney(v) {
@@ -91,7 +125,7 @@ const add = (acc, units, revenue) => { acc.orders++; acc.units += units; acc.rev
 const acc = (map, key, extra = {}) => { if (!map.has(key)) map.set(key, { ...extra, ...blank() }); return map.get(key); };
 
 /** 下單時間的幾點（'2026/12/14 09:05' → 9）；沒寫時間回傳 null */
-export const orderHour = (o) => {
+const orderHour = (o) => {
   const m = o.items.map((i) => String(i.ordered_at ?? '').match(/\s(\d{1,2}):\d{2}/)).find(Boolean);
   return m ? Number(m[1]) : null;
 };
@@ -100,7 +134,7 @@ export const orderHour = (o) => {
  * 每個商品這筆分到多少錢：照小計（或單價×數量）的比例分這筆的營業額（買家實付含運費、折扣，加起來才會等於營業額）；
  * 商品都沒價格的照件數分。這筆不知道多少錢（revenue null）的都是 0
  */
-export function itemShares(o, revenue) {
+function itemShares(o, revenue) {
   if (!revenue) return o.items.map(() => 0);
   const base = o.items.map(itemRevenue);
   const sum = base.reduce((a, b) => a + b, 0);
@@ -116,7 +150,7 @@ export function itemShares(o, revenue) {
  *   weekday：星期日～六各幾筆；hours：0～23 點各幾筆（hasHours：有沒有下單時間的幾點）
  *   top：全部商品 [{ key, name, productId, units, orders, revenue }]（件數多的在前；畫面可以換排序、一直往下看）
  *   buyers：買家 [{ buyer, orders, revenue, last }]（花最多的在前），returning：這段期間下單 2 次以上的買家數
- *   carriers：物流方式 [{ carrier, orders }]（多的在前）
+ *   carriers：物流方式 [{ carrier, orders }]（多的在前），shipped：有寫物流的筆數（佔幾成照這個算）
  */
 export function periodStats(orders, { from, to } = {}) {
   const total = { ...blank(), priced: 0, cancelled: 0, undated: 0 };
@@ -171,11 +205,11 @@ export function periodStats(orders, { from, to } = {}) {
     top: [...byItem.values()].sort((a, b) => b.units - a.units || b.orders - a.orders),
     buyers, returning: buyers.filter((b) => b.orders > 1).length,
     carriers: [...byCarrier.values()].sort((a, b) => b.orders - a.orders),
+    shipped: [...byCarrier.values()].reduce((n, c) => n + c.orders, 0),
   };
 }
 
-/** 商品排行可以照什麼排（畫面上的選項，key 是 top 的欄位） */
-export const TOP_SORTS = { units: '件數', revenue: '營業額', orders: '訂單' };
+/** 商品排行換排序：by 是 top 的欄位（units／revenue／orders），一樣的照件數 */
 export const sortTop = (top, by = 'units') => [...top].sort((a, b) => b[by] - a[by] || b.units - a.units);
 
 /** 讀到的訂單最早是哪天（「全部」的起點；沒有回傳 ''） */

@@ -26,7 +26,7 @@
 | --- | --- |
 | `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
 | `tabbar.js` | 手機底部分頁列：往下滑縮成左下角一顆小圓，往上滑、點它、換頁、回到最上面展開。只切 `<html>` 的 `tabbar-collapsed`，樣式在 CSS（毛玻璃膠囊）。來自 reze-helper，改了要想想要不要改回骨架 |
-| `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序、寫短名 `orders.shopShort`）、撈取時間和「還沒進來」（`fetchLine`）、「要確認」的提醒、蝦皮商品旁的「›」「未對應」（`nameWithMark`，揀貨單和訂單共用）、沒填賣價的「沒填價格 ›」（`priceMark`，商品列表和統計共用）、提醒列（`alertRow`／`alertsOf`）、手機換短字的按鈕字（`labels`） |
+| `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序、寫短名 `orders.shopShort`）、撈取時間和「還沒進來」（`fetchLine`）、「要確認」的提醒、蝦皮商品旁的「›」「未對應」（`nameWithMark`，揀貨單和訂單共用）、沒填賣價的「沒填價格 ›」（`priceMark`，商品列表和統計共用）、提醒列（`alertRow`／`alertsOf`）、手機換短字的按鈕字（`labels`）、清單下面的「再顯示」（`moreBtn`，商品頁和統計頁共用） |
 | `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
 | `orders-page.js` | 訂單：總覽（還沒包／要確認／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、要確認的訂單（寄出了／取消了／全部當作寄出了） |
 | `products-page.js` | 商品列表與詳細：篩選、庫存批（進貨、調整、移地點）、照片、蝦皮對應（猜對應）、AI 匯入、自訂清單卡 |
@@ -63,7 +63,7 @@
 
 | 檔案 | 規則 |
 | --- | --- |
-| `time.js` | 日期、時間（台灣時間）：日期寬鬆轉換、撈取時間、同一次撈取、UTC → 台灣、畫面上的短日期（`shortAt`） |
+| `time.js` | 日期、時間（台灣時間）：日期寬鬆轉換、撈取時間、同一次撈取、UTC → 台灣、畫面上的短日期（`shortAt`）、差幾天（`daysBetween`） |
 | `keys.js` | 蝦皮商品的身分（`itemKeys`）、對到自己的商品（`infoOf`、`ownFields`）、勾選的鍵（pick:／pack:／void:／sent:／batch:） |
 | `sheet.js` | 訂單紀錄怎麼讀：欄位（`FIELDS`）和對應、每個賣場最新一次、不在清單上的訂單（`past`）、貼上的表格 |
 | `orders.js` | 揀貨單、訂單清單、快速篩選、揀貨批次 |
@@ -71,7 +71,7 @@
 | `agent.js` | 給 AI agent 的：指令（`agentPrompt`、`AGENT_PROMPT_VERSION`）、撈取時間、哪一次沒進來（`missedRun`） |
 | `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位、同一個商品的所有規格（`families`，調價申請「全部 N 款」用）、好幾個商品的價格範圍（`priceRange`） |
 | `match.js` | 猜蝦皮商品對到哪個自己的商品（打分數） |
-| `stats.js` | 統計：銷量（`salesByProduct`）、一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、熱賣 |
+| `stats.js` | 統計：銷量（`salesByProduct`）、一段期間的筆數、件數、營業額（買家實付＞小計＞單價×數量）、每天、各賣場、星期幾、幾點、商品排行、買家、物流；期間（`statsRange`）、賣不動看幾天（`idleWindow`、`lastSold`） |
 | `stock-import.js` | AI 匯入的提示詞和回覆解析 |
 | `xlsx.js` | xlsx → 二維陣列（每個工作表一個，自己解 zip、不加套件），跟 `sheet.parseDelimited` 配成一對 |
 | `reprice-rules.js` | 調價申請：單號（`requestNo`，申請的台灣時間）、價格紀錄備註（`priceNote`）、把填的價格整理成要改的項目（`draftItems`，一組好幾個規格用同一個價、空白不改、要大於 0）、給 AI agent 的指令（`agentPrompt`） |
