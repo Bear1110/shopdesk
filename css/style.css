@@ -1140,7 +1140,6 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stats-head .stats-tabs { display: flex; width: 100%; margin-top: 4px; }
 .stats-tabs .chart-type-btn { flex: 1 1 0; text-align: center; text-decoration: none; }
 .stat-cols.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.stat-list .stat-name { min-width: 0; overflow-wrap: anywhere; color: inherit; white-space: normal; }
 .stat-see-all { display: inline-block; margin-top: 8px; font-size: 0.88rem; }
 .stats-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }
 .stats-range input { padding: 4px 8px; }
@@ -1168,8 +1167,8 @@ body:has(.batch-cta-sticky) { --toast-lift: 64px; }
 .stat-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .stat-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border-color); font-size: 0.88rem; }
-.stat-list li a { min-width: 0; overflow-wrap: anywhere; }
-.stat-list li span { color: var(--text-secondary); white-space: nowrap; }
+.stat-list li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.stat-list li > span:last-child { color: var(--text-secondary); white-space: nowrap; }
 @media (max-width: 599px) {
   .stat-tiles, .stat-tiles.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-tiles.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }

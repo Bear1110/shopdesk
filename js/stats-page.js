@@ -76,19 +76,18 @@ export function renderStats(arg) {
   if (key !== shownKey) { shown = { ...PAGE }; shownKey = key; }
   const stockOnly = view === 'stock'; // 庫存看全部賣場、不看期間：上面的選擇不放（放了也沒作用）
   const s = stockOnly ? null : periodStats(orders, { from: r.from, to: r.to });
-  const allOrders = m.shop ? model().orders : orders; // 庫存看全部賣場：沒選賣場時就是同一份訂單，不用再算一次
-  const stock = view === 'overview' || stockOnly ? stockData(today, allOrders) : null;
+  const stock = () => stockData(today, m.shop ? model().orders : orders); // 庫存看全部賣場（沒選賣場時就是同一份訂單）；要畫才算
   const custom = period === 'custom' && !stockOnly ? `<div class="stats-range">
       <label>從 <input type="date" id="stats-from" value="${r.from}"${start ? ` min="${start}"` : ''} max="${today}"></label>
       <label>到 <input type="date" id="stats-to" value="${r.to}"${start ? ` min="${start}"` : ''} max="${today}"></label>
       ${start ? `<small class="stat-note">訂單紀錄從 ${esc(shortAt(start))} 開始</small>` : ''}
     </div>` : '';
   const empty = problem || (s && !s.orders && !s.cancelled ? `<div class="empty-state">這段期間沒有訂單。${s.undated ? `（有 ${s.undated} 筆訂單沒有下單時間、也沒有撈取時間，不知道是哪天的，沒算）` : ''}</div>` : '');
-  const body = {
-    overview: () => `${overviewCard(s, r, m, orders, empty)}${empty ? '' : highlights(s, stock)}`,
-    products: () => (empty ? card(empty) : topCard(s)),
-    buyers: () => (empty ? card(empty) : buyerCard(s) + patternCard(s)),
-    stock: () => stockCard(stock),
+  const body = empty && !stockOnly ? () => card(`${view === 'overview' ? HOW : ''}${empty}`) : {
+    overview: () => overviewCard(s, r, m, orders) + highlights(s, stock()),
+    products: () => topCard(s),
+    buyers: () => buyerCard(s) + patternCard(s),
+    stock: () => stockCard(stock()),
   }[view];
 
   page.innerHTML = `
@@ -114,16 +113,20 @@ export function renderStats(arg) {
 }
 
 const card = (html) => `<section class="card">${html}</section>`;
+const catalogById = () => new Map(db.all('catalog').map((p) => [p.id, p]));
+const productLink = (p) => `<a href="#product=${p.id}">${esc(productLabel(p))}</a>`;
+const buyerName = (b) => `${esc(b.buyer)}${b.orders > 1 ? ' <span class="tag tag-plain">回頭客</span>' : ''}`;
+const buyersHead = (s) => `買家 <small>${s.buyers.length} 位 · 回頭客 ${s.returning} 位</small>`;
+
+const HOW = guide('數字怎麼算', `從試算表「訂單紀錄」算（只讀最後一段，約一個半月）。哪天的訂單：看下單時間，AI agent 沒填的話用撈到的那天（只是大概）。
+  取消的不算。營業額：買家實付，沒有的話各商品小計（或單價×數量）加起來；都沒有的訂單不算錢。「▲▼」是跟前一段一樣長的期間比。
+  商品的營業額：照小計的比例分這筆訂單的實付（含運費、折扣），所以加起來等於營業額。回頭客：這段期間下單 2 次以上的買家。`);
 
 /** 總覽：數字卡（跟前一段比）、每天、各賣場 */
-function overviewCard(s, r, m, orders, empty) {
-  const guideHtml = guide('數字怎麼算', `從試算表「訂單紀錄」算（只讀最後一段，約一個半月）。哪天的訂單：看下單時間，AI agent 沒填的話用撈到的那天（只是大概）。
-        取消的不算。營業額：買家實付，沒有的話各商品小計（或單價×數量）加起來；都沒有的訂單不算錢。「▲▼」是跟前一段一樣長的期間比。
-        商品的營業額：照小計的比例分這筆訂單的實付（含運費、折扣），所以加起來等於營業額。回頭客：這段期間下單 2 次以上的買家。`);
-  if (empty) return card(`${guideHtml}${empty}`);
+function overviewCard(s, r, m, orders) {
   const prev = r.comparable ? periodStats(orders, { from: r.prevFrom, to: r.prevTo }) : null; // 跟前一段一樣長的比
   const vs = (now, before) => (prev ? delta(now, before, `${prev.from}～${prev.to}`) : '');
-  return card(`${guideHtml}
+  return card(`${HOW}
       <div class="stat-tiles cols-6">
         ${tile('營業額', s.priced ? money(s.revenue) : '—', `${s.priced ? vs(s.revenue, prev?.revenue) : ''}${note(s.priced < s.orders ? `${s.orders - s.priced} 筆沒填售價，沒算進去` : '')}`)}
         ${tile('訂單', `${fmt(s.orders, 0)} <small>筆</small>`, vs(s.orders, prev?.orders))}
@@ -138,19 +141,19 @@ function overviewCard(s, r, m, orders, empty) {
 
 /** 總覽下面的重點：賣最多前 5、庫存要處理的、花最多的買家，各自「看全部 ›」 */
 function highlights(s, stock) {
-  const li = (name, right) => `<li><span class="stat-name">${name}</span><span>${right}</span></li>`;
-  const products = new Map(db.all('catalog').map((p) => [p.id, p]));
+  const li = (name, right) => `<li><span>${name}</span><span>${right}</span></li>`;
+  const products = catalogById();
   const top = s.top.slice(0, 5).map((t) => li(nameCell(t, products), `${fmt(t.units, 0)} 件`)).join('');
-  const stockLines = stock ? [
-    li(`<b>快賣完</b>`, `${stock.low.length} 項`),
-    ...stock.low.slice(0, 2).map((x) => li(`<a href="#product=${x.p.id}">${esc(productLabel(x.p))}</a>`, `約 ${x.left} 天`)),
+  const buyers = s.buyers.slice(0, 3).map((b) => li(buyerName(b), b.revenue ? money(b.revenue) : `${b.orders} 筆`)).join('');
+  const stockCol = stock ? `<div><h4 class="stat-h">庫存</h4><ul class="stat-list">${[
+    li('<b>快賣完</b>', `${stock.low.length} 項`),
+    ...stock.low.slice(0, 2).map((x) => li(productLink(x.p), `約 ${x.left} 天`)),
     li(`<b>賣不動</b>（${stock.w.days} 天沒賣）`, `${stock.idle.length} 項${stock.idleWorth ? ` · 壓 ${money(stock.idleWorth)}` : ''}`),
-  ].join('') : '';
-  const buyers = s.buyers.slice(0, 3).map((b) => li(`${esc(b.buyer)}${b.orders > 1 ? ' <span class="tag tag-plain">回頭客</span>' : ''}`, b.revenue ? money(b.revenue) : `${b.orders} 筆`)).join('');
-  return card(`<div class="stat-cols cols-3">
+  ].join('')}</ul>${seeAll('stock', '看庫存')}</div>` : '';
+  return card(`<div class="stat-cols${stock ? ' cols-3' : ''}">
       <div><h4 class="stat-h">賣最多</h4><ul class="stat-list">${top || '<li>沒有。</li>'}</ul>${seeAll('products', '看全部商品')}</div>
-      ${stock ? `<div><h4 class="stat-h">庫存</h4><ul class="stat-list">${stockLines}</ul>${seeAll('stock', '看庫存')}</div>` : ''}
-      <div><h4 class="stat-h">買家 <small>${s.buyers.length} 位 · 回頭客 ${s.returning} 位</small></h4><ul class="stat-list">${buyers || '<li>訂單沒有買家帳號。</li>'}</ul>${seeAll('buyers', '看買家')}</div>
+      ${stockCol}
+      <div><h4 class="stat-h">${buyersHead(s)}</h4><ul class="stat-list">${buyers || '<li>訂單沒有買家帳號。</li>'}</ul>${seeAll('buyers', '看買家')}</div>
     </div>`);
 }
 
@@ -201,9 +204,9 @@ function nameCell(t, products) {
 function topCard(s) {
   const by = choice('sort', TOP_SORTS, 'units');
   const list = sortTop(s.top, by);
-  const products = new Map(db.all('catalog').map((p) => [p.id, p]));
+  const products = catalogById();
   const col = (k, v) => `<td class="num">${k === by ? `<b>${v}</b>` : v}</td>`;
-  return `<section class="card">
+  return card(`
     <div class="card-header">
       <h3>${icon('tag')}商品排行${info('同一個商品兩個賣場都有賣的合成一列（對到同一個商品）。還沒對到商品的寫蝦皮的名稱。\n「佔」：照排序那欄（件數、營業額），佔這段期間全部的幾成；照訂單排時不寫（一筆訂單有好幾個商品，加起來會超過 100%）。')}<small class="card-meta">共 ${fmt(list.length, 0)} 種</small></h3>
       <div class="header-actions">${seg('stats-sort', '排序', TOP_SORTS, by)}</div>
@@ -211,25 +214,23 @@ function topCard(s) {
     <div class="table-wrap"><table class="stat-table top-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">營業額</th><th class="num">訂單</th><th class="num wide-only">佔</th></tr></thead><tbody>
       ${list.slice(0, shown.top).map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t, products)}</td>${col('units', fmt(t.units, 0))}${col('revenue', t.revenue ? money(t.revenue) : '—')}${col('orders', fmt(t.orders, 0))}<td class="num text-muted wide-only">${by === 'orders' ? '' : pct(t[by], s[by])}</td></tr>`).join('')}
     </tbody></table></div>
-    ${more('top', list.length)}
-  </section>`;
+    ${more('top', list.length)}`);
 }
 
 /** 買家（花最多的在前，回頭客標出來）＋物流方式 */
 function buyerCard(s) {
   if (!s.buyers.length && !s.carriers.length) return card('<p class="form-hint">訂單沒有買家帳號、物流方式。</p>');
-  const buyers = s.buyers.length ? `<div><h4 class="stat-h">買家 <small>${s.buyers.length} 位 · 回頭客 ${s.returning} 位</small></h4>
+  const buyers = s.buyers.length ? `<div><h4 class="stat-h">${buyersHead(s)}</h4>
     <div class="table-wrap"><table class="stat-table"><thead><tr><th>買家</th><th class="num">訂單</th><th class="num">花了</th><th class="num">最近</th></tr></thead><tbody>
-      ${s.buyers.slice(0, shown.buyers).map((b) => `<tr><td>${esc(b.buyer)}${b.orders > 1 ? ' <span class="tag tag-plain">回頭客</span>' : ''}</td><td class="num">${fmt(b.orders, 0)}</td><td class="num">${b.revenue ? money(b.revenue) : '—'}</td><td class="num">${esc(shortAt(b.last))}</td></tr>`).join('')}
+      ${s.buyers.slice(0, shown.buyers).map((b) => `<tr><td>${buyerName(b)}</td><td class="num">${fmt(b.orders, 0)}</td><td class="num">${b.revenue ? money(b.revenue) : '—'}</td><td class="num">${esc(shortAt(b.last))}</td></tr>`).join('')}
     </tbody></table></div>${more('buyers', s.buyers.length)}</div>` : '';
   const carriers = s.carriers.length ? `<div><h4 class="stat-h">物流方式${s.shipped < s.orders ? ` <small>${s.orders - s.shipped} 筆沒寫，沒算</small>` : ''}</h4>
     <div class="table-wrap"><table class="stat-table"><thead><tr><th>物流</th><th class="num">訂單</th><th class="num">佔</th></tr></thead><tbody>
       ${s.carriers.map((c) => `<tr><td>${esc(c.carrier)}</td><td class="num">${fmt(c.orders, 0)}</td><td class="num">${pct(c.orders, s.shipped)}</td></tr>`).join('')}
     </tbody></table></div></div>` : '';
-  return `<section class="card">
+  return card(`
     <div class="card-header"><h3>${icon('users')}買家與物流</h3></div>
-    <div class="stat-cols">${buyers}${carriers}</div>
-  </section>`;
+    <div class="stat-cols">${buyers}${carriers}</div>`);
 }
 
 /**
@@ -254,11 +255,11 @@ function stockData(today, allOrders) {
 function stockCard(stock) {
   if (!stock) return card('<div class="empty-state">還沒有商品。到「商品」頁新增或匯入。</div>');
   const { rows, low, idle, worth, idleWorth, w, since } = stock;
-  const item = (x, right) => `<li><a href="#product=${x.p.id}">${esc(productLabel(x.p))}</a><span>${right}</span></li>`;
+  const item = (x, right) => `<li>${productLink(x.p)}<span>${right}</span></li>`;
   const list = (key, xs, text) => (xs.length ? `<ul class="stat-list">${xs.slice(0, shown[key]).map((x) => item(x, text(x))).join('')}</ul>${more(key, xs.length)}` : '<p class="form-hint">沒有。</p>');
   const pick = w.options.length > 1 ? seg('idle-days', '幾天沒賣', Object.fromEntries(w.options.map((d) => [d, `${d} 天`])), w.days) : `<small class="text-muted">${w.days} 天沒賣</small>`;
   const short = w.covered < IDLE_DAYS.at(-1) ? `<p class="form-hint">訂單紀錄從 ${esc(shortAt(since))} 開始（${w.covered} 天），更長的天數要等紀錄累積${w.covered < w.days ? '；現在的名單會偏多（沒撈到的也算成沒賣）' : ''}。</p>` : '';
-  return `<section class="card">
+  return card(`
     <div class="card-header"><h3>${icon('box')}庫存健康<small class="card-meta">${rows.filter((x) => x.s.qty > 0).length} 種有庫存${worth ? ` · 壓了 ${money(worth)}` : ''}</small></h3></div>
     ${guide('怎麼算', `全部賣場的訂單，不管上面選哪個賣場。「快賣完」：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。「賣不動」：有庫存、最近幾天（可以選）一件都沒賣，壓的錢多的在前面。`)}
     <div class="stat-cols">
@@ -266,8 +267,7 @@ function stockCard(stock) {
         ${list('low', low, (x) => `剩 ${fmt(x.s.qty, 0)} 件 · 約 <b>${x.left}</b> 天`)}</div>
       <div><div class="stat-h-row"><h4 class="stat-h">賣不動 <small>${idle.length}${idleWorth ? ` · 壓 ${money(idleWorth)}` : ''}</small></h4>${pick}</div>${short}
         ${list('idle', idle, (x) => `${x.last ? `上次賣 ${shortAt(x.last)}` : '沒賣過'} · ${fmt(x.s.qty, 0)} 件${x.worth.value ? ` · 壓 <b>${money(x.worth.value)}</b>` : ''}`)}</div>
-    </div>
-  </section>`;
+    </div>`);
 }
 
 export const ACTIONS = {
