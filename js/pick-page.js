@@ -70,7 +70,8 @@ export function renderPick() {
   const hint = active
     ? `這批的訂單在按「開始揀貨」時就定了，之後新進來的放到下一批。拿好了點一下打勾，揀完按「結束這批」。`
     : '還沒開始揀貨：下面是現在要揀的（只能看）。按「開始揀貨」，這一刻的訂單就是這一批，之後新進來的放到下一批。';
-  const batchOrders = active ? [...m.batch.orders].filter((o) => !m.split.missing.includes(o)) : [];
+  const missing = new Set(m.split.missing);
+  const batchOrders = active ? [...m.batch.orders].filter((o) => !missing.has(o)) : [];
   page.innerHTML = `
     ${shipTabs(m, 'pick')}
     <section class="card">

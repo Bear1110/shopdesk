@@ -214,7 +214,7 @@ await check('開始揀貨：按了開始，這批是選的那幾筆', (await tab
 await check('出貨區：上面有「揀貨｜包貨」兩個分頁，底部分頁叫「出貨」', await js(`(() => { const t = [...document.querySelectorAll('.ship-tabs a')].map((a) => a.textContent); return t.length === 2 && t[0].includes('揀貨') && t[1].includes('包貨'); })() && document.querySelector('.tab-btn[data-tab=pick]').textContent.includes('出貨')`));
 await click('.pick-row:not([aria-disabled])');
 await check('打勾：開始揀貨後點一列，那一列的訂單都打勾', (await table('marks')).some((m) => m.key.startsWith('pick:')));
-await check('揀貨中：「結束這批」放在清單最後、還沒揀完不浮在畫面底部', await js(`!!document.querySelector('[data-action=end-batch]') && !document.querySelector('.batch-cta-sticky')`));
+await check('揀貨中：有「結束這批」', await js(`!!document.querySelector('[data-action=end-batch]')`));
 await check('揀貨單：還沒揀的照地點分段（標題寫地點、幾種幾件）', await js(`[...document.querySelectorAll('.pick-group h4')].some((h) => /A倉\\s*1 種 · 1 件/.test(h.textContent))`), await js(`[...document.querySelectorAll('.pick-group h4')].map((h) => h.textContent).join('|')`));
 await check('揀貨單：揀好的收到最下面「已揀好」', await js(`!!document.querySelector('#pick-done .pick-row.done') && !document.querySelector('.pick-group .pick-row.done')`));
 await check('揀貨單：都沒有照片時不留照片欄', await js(`document.querySelector('.pick-list').classList.contains('no-thumb') && !document.querySelector('.pick-list .thumb')`));

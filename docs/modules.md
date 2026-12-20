@@ -24,7 +24,7 @@
 
 | 檔案 | 做什麼 |
 | --- | --- |
-| `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#pack`、`#pack=<揀貨單的 key>`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
+| `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#pack`、`#pack=<揀貨單的 key>`、`#orders`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
 | `tabbar.js` | 手機底部分頁列：往下滑縮成左下角一顆小圓，往上滑、點它、換頁、回到最上面展開。只切 `<html>` 的 `tabbar-collapsed`，樣式在 CSS（毛玻璃膠囊）。來自 reze-helper，改了要想想要不要改回骨架 |
 | `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序、寫短名 `orders.shopShort`）、撈取時間和「還沒進來」（`fetchLine`）、「要確認」的提醒、蝦皮商品旁的「›」「未對應」（`nameWithMark`，揀貨單和訂單共用）、沒填賣價的「沒填價格 ›」（`priceMark`，商品列表和統計共用）、提醒列（`alertRow`／`alertsOf`）、手機換短字的按鈕字（`labels`）、清單下面的「再顯示」（`moreBtn`，商品頁和統計頁共用）、數字卡（`tile`，傳 press 變成可以點的切換鈕）和卡上的大錢（`bigMoney`）、換頁或重畫（`go`） |
 | `pick-page.js` | 出貨區的揀貨單：還要揀的商品、開始揀貨（選這批要哪幾筆）／結束批次、打勾、列印、揀完了（複製訂單編號、開賣家中心、開始包這批） |

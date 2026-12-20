@@ -5,10 +5,10 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
-import { pickList, quickFilters, applyFilter } from './orders.js';
-import { packMark, voidMark, sentMark, pickKeyOf } from './keys.js';
+import { quickFilters, applyFilter } from './orders.js';
+import { packMark, voidMark, sentMark } from './keys.js';
 import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info } from './ui.js';
-import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf } from './view.js';
+import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo } from './view.js';
 import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packOne, packMessage } from './order-view.js';
 
 
@@ -27,19 +27,16 @@ function bulkSentRow(gone) {
 }
 
 const SCOPES = {
-  todo: { label: '還沒包', test: (o) => o.state === 'open' && !o.packed },
+  todo: { label: '還沒包', test: isTodo },
   gone: { label: GONE_LABEL, test: (o) => o.state === 'gone' },
   all: { label: '全部', test: () => true },
 };
 
 /**
- * 這次畫面的訂單，一次算好往下傳：every 總覽（清單上的＋以前撈到的）→ 只看某個商品的（#orders=<key>）→ scoped 照範圍
- * （篩選膠囊的筆數照這個算）→ filtered 套用篩選
+ * 這次畫面的訂單，一次算好往下傳：all 總覽（清單上的＋以前撈到的）→ scoped 照範圍（篩選膠囊的筆數照這個算）→ filtered 套用篩選
  */
 function ordersFor(m, scope) {
-  const every = m.orders;
-  const item = state.orderItem;
-  const all = item ? every.filter((o) => o.items.some((i) => pickKeyOf(i, m.products, i.productId ? i : null) === item)) : every; // 對到的商品已經帶 productId（allOrders），不用再查一次
+  const all = m.orders;
   const scoped = all.filter(SCOPES[scope].test);
   return { all, scoped, filtered: applyFilter(scoped, state.orderFilter) };
 }
@@ -92,8 +89,7 @@ function orderCard(o, showShop) {
   </article>`;
 }
 
-export function renderOrders(item) {
-  state.orderItem = item ? decodeURIComponent(item) : ''; // #orders=<揀貨單的 key>：只看有那個商品的訂單
+export function renderOrders() {
   const m = current();
   const gone = goneCount(m);
   const scope = state.orderScope === 'gone' && !gone ? 'todo' : state.orderScope; // 沒有要確認的了：看「還沒包」
@@ -106,7 +102,6 @@ export function renderOrders(item) {
   const packStart = todo && !problem; // 包貨在出貨區（#pack）：這裡只放一個連過去的按鈕
   const confirming = scope === 'gone'; // 看「要確認」（沒有要確認的了 scope 會是 todo）
   const view = mobile ? 'card' : state.orderView; // 手機上清單排出來跟卡片差不多：一律卡片，不放切換
-  const itemName = state.orderItem && (pickList(m.lines, { products: m.products }).find((p) => p.key === state.orderItem)?.product ?? '這個商品');
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
@@ -125,7 +120,6 @@ export function renderOrders(item) {
         confirming && alertRow({ tone: 'note', title: '一筆一筆確認後按「寄出了」或「取消了」', sub: '寄出了：對到商品的會扣庫存。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。' }),
       ])}
       ${confirming ? bulkSentRow(gone) : ''}
-      ${state.orderItem ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(itemName)}」的訂單 <a class="chip-x" href="#orders" aria-label="看全部訂單">${icon('x')}</a></span></div>` : ''}
       <div class="list-toolbar">
         ${problem ? '' : `<input class="search-input" id="search" type="search" placeholder="搜尋訂單、買家、商品…" title="可以搜訂單編號、買家、商品、物流單號" value="${esc(state.q.orders)}">`}
         <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>

@@ -48,7 +48,7 @@ function onSyncStatus() {
 const PAGES = {
   pick: pickPage.renderPick, // 出貨區：揀貨
   pack: packPage.renderPack, // 出貨區：包貨（#pack=<揀貨單的 key>：只看有那個商品的訂單）
-  orders: ordersPage.renderOrders, // #orders=<揀貨單的 key>：只看有那個商品的訂單
+  orders: ordersPage.renderOrders,
   stats: statsPage.renderStats,
   settings: settingsPage.renderSettings,
   products: () => productsPage.renderProducts(page),

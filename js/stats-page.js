@@ -13,7 +13,7 @@ import { productRows, stockByProduct, stockLists, LOW_DAYS, EXPIRY_DAYS, product
 import { periodStats, firstDay, change, recentSold, lastSold, ordersSince, sortTop, statsRange, idleWindow, IDLE_DAYS } from './stats.js';
 import { esc, fmt, icon, guide, info, local, optionsOf } from './ui.js';
 import { firstOf } from './lists.js';
-import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile, moreBtn, bigMoney, go } from './view.js';
+import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile, moreBtn, bigMoney, go, subTabs } from './view.js';
 
 const VIEWS = { overview: '總覽', products: '商品', buyers: '買家', stock: '庫存' }; // 分頁：網址 #stats=products（總覽是 #stats）
 const PERIODS = { 7: '7 天', 30: '30 天', all: '全部', custom: '自訂' };
@@ -99,8 +99,7 @@ export function renderStats(arg) {
         ${stockOnly ? '' : `<div class="header-actions">${shopTabs(m)}${seg('stats-period', '期間', PERIODS, period)}</div>`}
       </div>
       ${custom}
-      <nav class="chart-type-toggle sub-tabs" aria-label="統計分頁">${Object.entries(VIEWS).map(([k, v]) =>
-        `<a class="chart-type-btn ${k === view ? 'active' : ''}" href="${viewHref(k)}"${k === view ? ' aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
+      ${subTabs(Object.entries(VIEWS).map(([k, v]) => [k, viewHref(k), v]), view, '統計分頁')}
     </section>
     ${body()}`;
   for (const el of page.querySelectorAll('.seg[data-h]')) el.style.height = `${el.dataset.h}%`; // CSP：高度用 JS 設，不寫 style 屬性

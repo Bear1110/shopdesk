@@ -15,10 +15,10 @@ import { model } from './model.js';
 
 export const page = $('#page');
 // 訂單的顯示方式（卡片／清單）、選的賣場每台裝置自己記（local）：手機跟電腦習慣可能不一樣
-// shop：好幾個賣場時，頁面上面的小分頁選哪個（'' 全部）；orderItem：訂單頁只看含某個揀貨單商品的（#orders=<揀貨單的 key>）
+// shop：好幾個賣場時，頁面上面的小分頁選哪個（'' 全部）
 export const state = {
   tab: 'pick', pickDue: false, orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card',
-  q: { orders: '' }, shop: local.get('shop', ''), orderItem: '',
+  q: { orders: '' }, shop: local.get('shop', ''),
 };
 
 let renderFn = () => {};
@@ -180,12 +180,17 @@ export function nameWithMark(name, opts) {
 export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
   ? ` <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>` : '');
 
+/** 頁面裡的分頁（連結，一格一樣寬）：tabs [[key, href, 文字, 旁邊小字]]，active 是選著的 key */
+export const subTabs = (tabs, active, label, cls = '') => `<nav class="chart-type-toggle sub-tabs ${cls}" aria-label="${label}">${tabs.map(([k, href, text, sub]) =>
+  `<a class="chart-type-btn ${k === active ? 'active' : ''}" href="${href}"${k === active ? ' aria-current="page"' : ''}>${text}${sub ? `<small>${sub}</small>` : ''}</a>`).join('')}</nav>`;
+
+/** 還沒包的訂單（訂單頁的「還沒包」、出貨區的包貨） */
+export const isTodo = (o) => o.state === 'open' && !o.packed;
+
 /** 出貨區上面的兩個分頁：① 揀貨（#pick）｜② 包貨（#pack），旁邊小字寫進度。m：current() */
 export function shipTabs(m, active) {
-  const todo = m.orders.filter((o) => o.state === 'open' && !o.packed).length;
-  const tabs = [['pick', '① 揀貨', m.batch ? '揀貨中' : ''], ['pack', '② 包貨', todo ? `還沒包 ${todo}` : '']];
-  return `<nav class="chart-type-toggle sub-tabs ship-tabs" aria-label="出貨">${tabs.map(([k, label, sub]) =>
-    `<a class="chart-type-btn ${k === active ? 'active' : ''}" href="#${k}"${k === active ? ' aria-current="page"' : ''}>${label}${sub ? `<small>${sub}</small>` : ''}</a>`).join('')}</nav>`;
+  const todo = m.orders.filter(isTodo).length;
+  return subTabs([['pick', '#pick', '① 揀貨', m.batch ? '揀貨中' : ''], ['pack', '#pack', '② 包貨', todo ? `還沒包 ${todo}` : '']], active, '出貨', 'ship-tabs');
 }
 
 /** 數字卡：label、大字、底下一行小字 */
