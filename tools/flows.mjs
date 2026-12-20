@@ -372,7 +372,7 @@ const packNo = () => js(`document.querySelector('#pack-cur .pack-head .order-no'
 const first = await packNo();
 await shot('包貨');
 await check('包貨：打開是一筆訂單、還沒勾完「包好了」不能按', !!first && await js(`document.querySelector('[data-action=pack-done]').disabled`), first);
-await check('包貨：揀貨中不能再開一筆的揀貨單', await js(`!document.querySelector('[data-action=pack-pick-one]')`));
+await check('包貨：揀貨中，還沒揀的那筆也不能再開一筆的揀貨單', await js(`!!document.querySelector('#pack-cur .pack-unpicked') && !document.querySelector('[data-action=pack-pick-one]')`));
 await check('包貨：有訂單連結的（A2）就有「在蝦皮開啟」', await (async () => { await js(`[...document.querySelectorAll('[data-action=pack-goto]')].find((e) => e.dataset.order === 'A2')?.click()`); await sleep(350); const ok = await js(`!!document.querySelector('#pack-cur a[target=_blank]')`); await js(`document.querySelector('[data-action=pack-goto]:not(.cur)') && [...document.querySelectorAll('[data-action=pack-goto]')].find((e) => e.dataset.order === ${JSON.stringify(first)})?.click()`); await sleep(350); return ok; })());
 await check('包貨：還沒揀的訂單標「還沒揀」', await js(`[...document.querySelectorAll('#page .tag-warn')].some((e) => e.textContent === '還沒揀')`));
 const ticks = await js(`document.querySelectorAll('#pack-cur [data-action=pack-tick]').length`);

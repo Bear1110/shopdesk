@@ -147,7 +147,7 @@ function startBatch() {
   const m = current();
   const cand = ordersToPick(scopeLines(m), m.marks);
   const orders = m.orders.filter((o) => cand.has(o.order_no));
-  if (orders.length <= 1) return startBatchOf(cand);
+  if (orders.length <= 1) return go(cand);
   const carriers = [...new Set(orders.map((o) => o.carrier).filter(Boolean))];
   const due = orders.filter((o) => o.urgency).length; // 過期、今天出
   const chip = (set, label, count) => filterChip({ action: 'batch-set', label, count, data: { set } });
@@ -170,14 +170,13 @@ function startBatch() {
   count();
 }
 
-/** 開始這一批（only：選的訂單編號；包貨頁的「只揀這筆」也用）。開成了回傳 true */
-export function startBatchOf(only) {
+/** 開始這一批（only：選的訂單編號） */
+function go(only) {
   const m = current();
   const r = batches.start(m.lines, m.marks, { only, today: m.today });
   if (r) toast(`開始揀貨：${r.no}，${r.count} 筆訂單`);
   closeModal();
   render();
-  return !!r;
 }
 
 /** 一鍵選：全部、今天要出、某種物流、都不選 */
@@ -265,7 +264,7 @@ export const ACTIONS = {
   'print-pick': () => printPick(),
   'start-batch': () => startBatch(),
   'batch-set': (el) => batchSet(el.dataset.set),
-  'batch-go': () => startBatchOf(new Set([...modal.querySelectorAll('.batch-orders input:checked')].map((el) => el.value))),
+  'batch-go': () => go(new Set([...modal.querySelectorAll('.batch-orders input:checked')].map((el) => el.value))),
   'end-batch': () => endBatch(),
   'pick-due': () => { state.pickDue = !state.pickDue; render(); }, // 再點一次取消
 };

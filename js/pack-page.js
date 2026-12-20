@@ -4,13 +4,13 @@
 // - 一筆一筆：直接來這裡包；還沒揀的那筆標「還沒揀」、每個商品寫去哪裡拿，打勾＝拿了放進箱子（包好時一起算揀好，揀貨單跟著更新）
 // 出貨單先印好一疊時，照那疊的順序包：在上面打訂單編號（末幾碼）跳到那一筆。勾選只在這頁記著，不存。
 
-import { startBatchOf } from './pick-page.js';
+import * as batches from './batch.js';
 import { pickKeyOf, infoOf } from './keys.js';
-import { $, esc, icon, info, thumb, matches } from './ui.js';
-import { page, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender } from './view.js';
+import { $, esc, icon, info, thumb, matches, toast } from './ui.js';
+import { page, state, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender } from './view.js';
 import { orderTop, orderTags, metaLine, orderNotes, countLine, itemLabel, packOne, itemsBrief, URGENCY_TAG, shopeeLink } from './order-view.js';
 
-const pk = { orderNo: '', checked: new Set(), skipped: new Set(), q: '' }; // 正在包哪一筆、勾了哪幾個商品、跳過的（排到最後）、找訂單打的字
+const pk = { orderNo: '', checked: new Set(), skipped: new Set(), q: '', shown: '' }; // 正在包哪一筆、勾了哪幾個商品、跳過的（排到最後）、找訂單打的字、上次畫的是哪一筆（換了才播換場，從別頁回來同一筆不播）
 
 /**
  * 清單上的訂單（照選的賣場、#pack=<key> 只看有那個商品的，keyItem 是對到的那個商品，篩選膠囊寫它的名字）。
@@ -34,7 +34,9 @@ export function renderPack(arg) {
   const cur = todo.find((o) => o.order_no === pk.orderNo) ?? todo[0];
   if ((cur?.order_no ?? '') !== pk.orderNo) { pk.orderNo = cur?.order_no ?? ''; pk.checked = new Set(); }
   const shops = m.multiShop && m.shopNames;
-  const shown = $('#pack-cur')?.dataset.order; // 上次畫的是哪一筆：換了才播換場
+  const enter = !!cur && cur.order_no !== pk.shown;
+  pk.shown = cur?.order_no ?? '';
+  const typing = document.activeElement?.id === 'pack-q' && [document.activeElement.selectionStart, document.activeElement.selectionEnd]; // 打字中重畫（同步、換賣場）：游標留著
   const done = scope.filter((o) => o.packed).length;
   const of = scope.length;
   const pct = of ? Math.round((done / of) * 100) : 0;
@@ -52,7 +54,7 @@ export function renderPack(arg) {
           <input class="search-input" id="pack-q" type="search" inputmode="search" enterkeyhint="go" placeholder="打出貨單上的訂單編號（末幾碼），Enter 跳過去" aria-label="找訂單" value="${esc(pk.q)}" autocomplete="off">
         </form>` : ''}
       </section>
-      ${cur ? currentCard(cur, m, shops, cur.order_no !== shown) : `<section class="card pack-cur">${emptyPack(m, packed.length, key)}</section>`}
+      ${cur ? currentCard(cur, m, shops, enter) : `<section class="card pack-cur">${emptyPack(m, packed.length, key)}</section>`}
       ${todo.length > 1 || packed.length ? `<section class="card pack-queue">${queueHTML(todo, packed, cur, inBatch, m, shops)}</section>` : ''}
     </div>`}`;
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`; // CSP：寬度用 JS 設
@@ -72,8 +74,10 @@ export function renderPack(arg) {
     };
     input.oninput = filterRows;
     if (pk.q) filterRows(); // 重畫時還留著打的字（例如換賣場）
+    if (typing) { input.focus(); input.setSelectionRange(...typing); }
     form.onsubmit = (e) => {
       e.preventDefault();
+      filterRows(); // 自動填入之類沒觸發 input 的
       if (!pk.q || !hit) { input.select(); return; }
       goto(hit.dataset.order);
     };
@@ -110,7 +114,7 @@ function currentCard(o, m, shops, enter) {
       <span class="pick-check">${icon('tick')}</span>${thumb(i.image, '沒有照片')}
       <span class="pack-main">${itemLabel(i, o, false)}${where}</span><b class="pack-qty ${i.qty > 1 ? 'many' : ''}">×${i.qty}</b></button>`;
   };
-  return `<section class="card pack-cur ${enter ? 'pack-enter' : ''}" id="pack-cur" data-order="${esc(o.order_no)}">
+  return `<section class="card pack-cur ${enter ? 'pack-enter' : ''}" id="pack-cur">
     ${orderTop(o, shops, 'pack-head')}
     ${orderTags(o)}${notPicked ? '<p class="pack-unpicked"><span class="tag tag-warn">還沒揀</span> 照每個商品寫的位置去拿，拿了放進箱子就打勾</p>' : ''}
     ${metaLine(o)}
@@ -177,7 +181,12 @@ export const ACTIONS = {
   'pack-goto': (el) => goto(el.dataset.order),
   // 從包貨開一筆的揀貨：揀貨單就只有這一筆的商品，揀完按「開始包這批」回來（揀貨中不能再開，揀貨單一次一批）
   'pack-pick-one': () => {
-    if (current().batch || !pk.orderNo) return;
-    if (startBatchOf(new Set([pk.orderNo]))) location.hash = '#pick';
+    const m = current();
+    if (m.batch || !pk.orderNo) return;
+    const r = batches.start(m.lines, m.marks, { only: new Set([pk.orderNo]), today: m.today });
+    if (!r) { toast('這筆已經揀好了', 'info'); render(); return; } // 別台裝置剛揀好
+    toast(`開始揀貨：${r.no}，只有 ${pk.orderNo}`);
+    state.pickDue = false; // 揀貨單開著「今天要出」的話，不到期的這筆會被篩掉
+    location.hash = '#pick';
   },
 };
