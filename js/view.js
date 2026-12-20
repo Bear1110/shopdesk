@@ -180,6 +180,14 @@ export function nameWithMark(name, opts) {
 export const priceMark = (p) => (p && needsPrice(p, firstOf('status'))
   ? ` <span class="tag tag-warn tag-link" data-action="edit-price" data-id="${p.id}" title="點一下填拍賣價、商城價">沒填價格 ›</span>` : '');
 
+/** 出貨區上面的兩個分頁：① 揀貨（#pick）｜② 包貨（#pack），旁邊小字寫進度。m：current() */
+export function shipTabs(m, active) {
+  const todo = m.orders.filter((o) => o.state === 'open' && !o.packed).length;
+  const tabs = [['pick', '① 揀貨', m.batch ? '揀貨中' : ''], ['pack', '② 包貨', todo ? `還沒包 ${todo}` : '']];
+  return `<nav class="chart-type-toggle sub-tabs ship-tabs" aria-label="出貨">${tabs.map(([k, label, sub]) =>
+    `<a class="chart-type-btn ${k === active ? 'active' : ''}" href="#${k}"${k === active ? ' aria-current="page"' : ''}>${label}${sub ? `<small>${sub}</small>` : ''}</a>`).join('')}</nav>`;
+}
+
 /** 數字卡：label、大字、底下一行小字 */
 /** press { on, attrs }：畫成可以點的按鈕（切換鈕，on 是選著的；attrs 放 data-action 這些） */
 export const tile = (label, value, sub = '', press = null) => {

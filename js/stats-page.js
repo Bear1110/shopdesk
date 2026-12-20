@@ -99,7 +99,7 @@ export function renderStats(arg) {
         ${stockOnly ? '' : `<div class="header-actions">${shopTabs(m)}${seg('stats-period', '期間', PERIODS, period)}</div>`}
       </div>
       ${custom}
-      <nav class="chart-type-toggle stats-tabs" aria-label="統計分頁">${Object.entries(VIEWS).map(([k, v]) =>
+      <nav class="chart-type-toggle sub-tabs" aria-label="統計分頁">${Object.entries(VIEWS).map(([k, v]) =>
         `<a class="chart-type-btn ${k === view ? 'active' : ''}" href="${viewHref(k)}"${k === view ? ' aria-current="page"' : ''}>${v}</a>`).join('')}</nav>
     </section>
     ${body()}`;

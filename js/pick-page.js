@@ -1,4 +1,5 @@
-// 揀貨單（#pick）：清單上還要揀的商品、揀貨批次（js/batch.js）、列印。規則在 js/orders.js、js/keys.js。
+// 出貨區的揀貨單（#pick；包貨在 js/pack-page.js）：清單上還要揀的商品、揀貨批次（js/batch.js，開始時選這批要哪幾筆）、列印。
+// 規則在 js/orders.js、js/keys.js。
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
@@ -7,8 +8,9 @@ import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
-import { $, esc, icon, toast, formModal, thumb, printDoc, info, filterChip } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile } from './view.js';
+import { $, modal, esc, icon, toast, formModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
+import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs } from './view.js';
+import { URGENCY_TAG, itemsBrief } from './order-view.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -34,9 +36,10 @@ let doneOpen = false; // 「已揀好」那段有沒有展開：打勾會重畫�
 
 /**
  * 揀貨清單：還沒揀的照地點分段（orders.pickGroups：「家裡 · 2 種 5 件」），揀好的收到最下面「已揀好」（點開看、可以取消）。
- * 這張單上都沒有照片就不留照片欄（不然每列一塊空白框）。split：false 的話不分已揀好（下一批的預覽）
+ * 這張單上都沒有照片就不留照片欄（不然每列一塊空白框）。split：false 的話不分已揀好（下一批的預覽）；
+ * quiet：都揀好時不寫「都揀好了」（上面已經有「這批揀完了」那塊）
  */
-function pickSections(picks, active, opts, { split = true } = {}) {
+function pickSections(picks, active, opts, { split = true, quiet = false } = {}) {
   const o = { ...opts, noThumb: !picks.some((p) => p.image) };
   const todo = split ? picks.filter((p) => !p.picked) : picks;
   const picked = split ? picks.filter((p) => p.picked) : [];
@@ -47,7 +50,7 @@ function pickSections(picks, active, opts, { split = true } = {}) {
     ${g.items.map((p) => pickRow(p, active, o)).join('')}</div>`).join('');
   const doneHtml = picked.length ? `<details class="pick-done" id="pick-done"${doneOpen ? ' open' : ''}><summary>${icon('tick')}已揀好 ${picked.length} 種 · ${unitsOf(picked)} 件</summary>
     ${picked.map((p) => pickRow(p, active, { ...o, showLoc: grouped })).join('')}</details>` : '';
-  return `<div class="pick-list ${active ? '' : 'preview'} ${o.noThumb ? 'no-thumb' : ''}">${sections || (picked.length ? '<div class="empty-state">都揀好了 🎉</div>' : '')}${doneHtml}</div>`;
+  return `<div class="pick-list ${active ? '' : 'preview'} ${o.noThumb ? 'no-thumb' : ''}">${sections || (picked.length && !quiet ? '<div class="empty-state">都揀好了 🎉</div>' : '')}${doneHtml}</div>`;
 }
 
 export function renderPick() {
@@ -67,7 +70,9 @@ export function renderPick() {
   const hint = active
     ? `這批的訂單在按「開始揀貨」時就定了，之後新進來的放到下一批。拿好了點一下打勾，揀完按「結束這批」。`
     : '還沒開始揀貨：下面是現在要揀的（只能看）。按「開始揀貨」，這一刻的訂單就是這一批，之後新進來的放到下一批。';
+  const batchOrders = active ? [...m.batch.orders].filter((o) => !m.split.missing.includes(o)) : [];
   page.innerHTML = `
+    ${shipTabs(m, 'pick')}
     <section class="card">
       <div class="card-header">
         <h3>${icon('box')}揀貨單${problem ? '' : info(hint)}<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · 這批共 ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
@@ -86,8 +91,9 @@ export function renderPick() {
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
       ${dueChip(m)}
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${toPick} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
-      ${picks.length ? pickSections(picks, active, opts) : `<div class="empty-state">${emptyPick(m)}</div>`}
-      ${active ? `<button type="button" class="btn btn-primary batch-cta ${allPicked ? 'batch-cta-sticky' : ''}" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
+      ${active && allPicked ? pickedCard(batchOrders, s.units) : ''}
+      ${picks.length ? pickSections(picks, active, opts, { quiet: allPicked }) : `<div class="empty-state">${emptyPick(m)}</div>`}
+      ${active ? `<button type="button" class="btn ${allPicked ? 'btn-outline' : 'btn-primary'} batch-cta" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
     </section>`;
   // CSP 不允許 inline style 屬性以外的寫法也沒問題，但進度條寬度用 JS 設，避免在 HTML 裡寫 style
@@ -116,13 +122,68 @@ function nextBatchSection(next, orders, m) {
   </details>`;
 }
 
-/** 開始揀貨：這一刻還要揀的訂單就是這一批（選了「今天要出」就只有到期的） */
+/**
+ * 這批揀完了：下一步是去賣家中心安排出貨、印出貨單（一次印一疊），再到「包貨」照那疊包。
+ * 放在進度條下面（揀完第一眼就看到）；「結束這批」等包完再按（包貨頁包完也有）
+ */
+function pickedCard(orders, units) {
+  return `<div class="ship-picked">
+    <p class="ship-picked-title">${icon('tick')}這批揀完了：${orders.length} 筆訂單、${units} 件</p>
+    <p class="form-hint">去蝦皮賣家中心把這幾筆安排出貨、印出貨單，印好就照那疊開始包。</p>
+    <div class="ship-picked-actions">
+      ${orders.length ? `<button type="button" class="btn btn-outline btn-sm" data-action="copy" data-text="${esc(orders.join(' '))}">複製 ${orders.length} 個訂單編號</button>` : ''}
+      <a class="btn btn-outline btn-sm" href="https://seller.shopee.tw/" target="_blank" rel="noopener noreferrer">${icon('external')}開賣家中心</a>
+    </div>
+    <a class="btn btn-primary batch-cta" href="#pack">${icon('box')}開始包這批<small>${orders.length} 筆</small></a>
+  </div>`;
+}
+
+/**
+ * 開始揀貨：先選這批要哪幾筆（預設全部還要揀的；「今天要出」、某種物流可以一鍵選），這批就只揀這幾筆的商品。
+ * 只有一筆就不用選。選了賣場、「今天要出」：候選就只有那些
+ */
 function startBatch() {
   const m = current();
-  const due = state.pickDue;
-  const r = batches.start(m.lines, m.marks, { due, today: m.today }); // 選了賣場：這批只有那個賣場的
-  if (r) toast(`開始揀貨：${r.no}，${due ? '今天要出的 ' : ''}${r.count} 筆訂單`);
+  const cand = ordersToPick(scopeLines(m), m.marks);
+  const orders = m.orders.filter((o) => cand.has(o.order_no));
+  if (orders.length <= 1) return go(cand);
+  const carriers = [...new Set(orders.map((o) => o.carrier).filter(Boolean))];
+  const due = orders.filter((o) => o.urgency).length; // 過期、今天出
+  const chip = (set, label, count) => filterChip({ action: 'batch-set', label, count, data: { set } });
+  openModal(`<div class="modal batch-modal">${modalHeader('開始揀貨：這批要哪幾筆')}
+    <p class="form-hint">這批就只揀選的這幾筆的商品，揀完照這幾筆包。沒選的留到下一批，或在「包貨」一筆一筆包。</p>
+    <div class="filter-chips" role="group" aria-label="一鍵選">
+      ${chip('all', '全部', orders.length)}${due && due < orders.length ? chip('due', '今天要出', due) : ''}${carriers.length > 1 ? carriers.map((c) => chip(`carrier:${c}`, c, orders.filter((o) => o.carrier === c).length)).join('') : ''}${chip('none', '都不選')}
+    </div>
+    <div class="batch-orders">${orders.map((o) => `<label class="batch-order inline-check"><input type="checkbox" value="${esc(o.order_no)}" data-carrier="${esc(o.carrier ?? '')}" data-due="${o.urgency ? 1 : ''}" checked>
+      <span><b>${esc(o.order_no)}</b>${m.multiShop && o.shop ? shopTag(o.shop, null, m.shopNames) : ''}${URGENCY_TAG[o.urgency] ?? ''}<small>${esc(itemsBrief(o))}</small></span></label>`).join('')}</div>
+    <div class="form-actions"><button type="button" class="btn btn-outline" data-action="close-modal">取消</button><span class="spacer"></span>
+      <button type="button" class="btn btn-primary" data-action="batch-go" id="batch-go">開始揀貨</button></div></div>`);
+  const count = () => {
+    const n = modal.querySelectorAll('.batch-orders input:checked').length;
+    const btn = $('#batch-go');
+    btn.disabled = !n;
+    btn.textContent = n ? `開始揀貨（${n} 筆）` : '至少選一筆';
+  };
+  modal.querySelector('.batch-orders').onchange = count;
+  count();
+}
+
+/** 開始這一批（only：選的訂單編號） */
+function go(only) {
+  const m = current();
+  const r = batches.start(m.lines, m.marks, { only, today: m.today });
+  if (r) toast(`開始揀貨：${r.no}，${r.count} 筆訂單`);
+  closeModal();
   render();
+}
+
+/** 一鍵選：全部、今天要出、某種物流、都不選 */
+function batchSet(set) {
+  for (const el of modal.querySelectorAll('.batch-orders input')) {
+    el.checked = set === 'all' || (set === 'due' && !!el.dataset.due) || (set.startsWith('carrier:') && el.dataset.carrier === set.slice(8));
+  }
+  modal.querySelector('.batch-orders').onchange();
 }
 
 /** 結束這批：揀貨紀錄那一列同步時寫上去；沒揀完的訂單留到下一批 */
@@ -164,7 +225,7 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc =
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`
       : `<b>×${p.qty}</b><small>${orders}</small>`}</span>
   </button>
-    <a class="pick-orders" href="#orders=${encodeURIComponent(p.key)}" title="看是哪幾筆訂單">${p.orders} 單</a></div>`;
+    <a class="pick-orders" href="#pack=${encodeURIComponent(p.key)}" title="包有這個商品的訂單">${p.orders} 單</a></div>`;
 }
 
 /** 庫存不夠（orders.pickList 的 lowStock）：包好時才發現就太晚了 */
@@ -201,6 +262,8 @@ export const ACTIONS = {
   'goto-product': (el) => { location.hash = `#product=${el.dataset.id}`; }, // 對到的商品：點照片或名稱旁的 › 看那個商品（點列的其他地方是打勾）
   'print-pick': () => printPick(),
   'start-batch': () => startBatch(),
+  'batch-set': (el) => batchSet(el.dataset.set),
+  'batch-go': () => go(new Set([...modal.querySelectorAll('.batch-orders input:checked')].map((el) => el.value))),
   'end-batch': () => endBatch(),
   'pick-due': () => { state.pickDue = !state.pickDue; render(); }, // 再點一次取消
 };

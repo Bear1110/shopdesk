@@ -829,14 +829,55 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-alert { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--text-primary); font-size: 0.9rem; overflow-wrap: anywhere; }
 .order-alert .i { flex: none; margin: 2px 0 0; color: var(--yellow); }
 .order-alert b { color: var(--yellow); }
-/* 包貨模式（orders-page.js 的 drawPack）：一筆訂單、大字、一個商品一顆可以打勾的按鈕 */
-.pack-modal { max-width: 560px; }
+/* 出貨區的包貨（pack-page.js）：一筆訂單、大字、一個商品一顆可以打勾的按鈕（照片大、數量大，2 件以上紅字） */
 .pack-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.25rem; margin-bottom: 2px; }
 .pack-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
 .pack-item { display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 1.05rem; }
 .pack-item .item-label { flex: 1; min-width: 0; }
-.pack-item .thumb { width: 48px; height: 48px; flex: none; }
-.pack-qty { font-size: 1.35rem; color: var(--text-heading); }
+.pack-item .thumb { width: 64px; height: 64px; flex: none; }
+.pack-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pack-qty { font-size: 1.6rem; color: var(--text-heading); }
+.pack-qty.many { color: var(--red); }
+.pack-loc { align-self: flex-start; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); background: var(--bg-card); border-radius: 4px; padding: 0 6px; }
+.pack-loc.go { color: #fff; background: var(--accent); font-size: 0.9rem; padding: 1px 8px; }
+.pack-unpicked { margin: 6px 0; font-size: 0.9rem; color: var(--text-secondary); }
+.pack-head .order-no { font-size: 1.5rem; }
+.pack-dock { display: flex; gap: 10px; margin-top: 12px; }
+.pack-dock .btn { padding: 14px 16px; font-size: 1.05rem; }
+.pack-dock .btn-primary { flex: 1; justify-content: center; }
+.pack-find { display: flex; gap: 8px; margin-top: 4px; }
+.pack-find input { flex: 1; min-width: 0; }
+.pack-rows { display: flex; flex-direction: column; }
+.pack-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; padding: 10px 6px; text-align: left; font: inherit; color: var(--text-primary); background: none; border: 0; border-bottom: 1px solid var(--border-color); cursor: pointer; }
+@media (hover: hover) { button.pack-row:hover { background: var(--bg-input); } }
+.pack-row.cur { background: var(--accent-subtle); border-radius: var(--radius-sm); }
+.pack-row-no { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-heading); }
+.pack-row-what { flex: 1 1 10em; min-width: 0; font-size: 0.88rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.pack-row.done { cursor: default; }
+.pack-row.done .pack-row-no, .pack-row.done .pack-row-what { opacity: 0.6; }
+.pack-row[hidden] { display: none; }
+/* 手機：上面進度和找訂單、正在包的那筆、下面清單；電腦：左邊進度＋清單，右邊正在包的那筆 */
+.pack-layout { display: grid; gap: 0 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .pack-layout { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'top cur' 'queue cur'; align-items: start; }
+  .pack-top { grid-area: top; }
+  .pack-cur { grid-area: cur; }
+  .pack-queue { grid-area: queue; }
+}
+/* 出貨區上面的揀貨／包貨分頁 */
+.ship-tabs { margin-bottom: 12px; background: var(--bg-card); }
+.ship-tabs .chart-type-btn { padding: 9px 0; font-size: 0.95rem; }
+.ship-tabs .chart-type-btn small { margin-left: 6px; font-size: 0.78rem; opacity: 0.85; }
+/* 揀完了：下一步去賣家中心印出貨單、開始包 */
+.ship-picked { margin: 14px 0 0; padding: 14px; border-radius: var(--radius); background: var(--bg-input); text-align: center; }
+.ship-picked-title { font-size: 1.1rem; font-weight: 700; color: var(--green); }
+.ship-picked-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+/* 開始揀貨選訂單 */
+.batch-modal { max-width: 560px; }
+.batch-orders { max-height: 50vh; overflow: auto; margin: 8px 0; border-top: 1px solid var(--border-color); }
+.batch-order { margin: 0; padding: 8px 2px; border-bottom: 1px solid var(--border-color); align-items: flex-start; }
+.batch-order > span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.batch-order small { flex-basis: 100%; color: var(--text-secondary); overflow-wrap: anywhere; }
 .pack-item.done { opacity: 0.6; border-color: var(--green); }
 .order-count { font-size: 0.85rem; font-weight: 600; color: var(--accent-hover); margin-top: 2px; }
 .order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
@@ -1143,8 +1184,10 @@ button.stat-tile.active { border-color: var(--accent); background: var(--accent-
 .stock-table td:first-child { width: 100%; }
 @media (max-width: 899px) { .stat-tiles.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* 統計的分頁（總覽／商品／買家／庫存）：跟分段按鈕同一個樣子，是連結（網址 #stats=products，返回鍵回上一個分頁） */
-.stats-head .stats-tabs { display: flex; width: 100%; margin-top: 4px; }
-.stats-tabs .chart-type-btn { flex: 1 1 0; text-align: center; text-decoration: none; }
+/* 頁面裡的小分頁（統計的總覽／商品…、出貨的揀貨／包貨）：連結排成一整排等寬 */
+.sub-tabs { display: flex; width: 100%; }
+.stats-head .sub-tabs { margin-top: 4px; }
+.sub-tabs .chart-type-btn { flex: 1 1 0; text-align: center; text-decoration: none; }
 .stat-cols.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat-see-all { display: inline-block; margin-top: 8px; font-size: 0.88rem; }
 .stats-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }

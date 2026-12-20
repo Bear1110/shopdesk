@@ -11,6 +11,7 @@ import { onInstallChange } from './install.js';
 import { page, state, current, setRender, runPendingScroll } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
+import * as packPage from './pack-page.js';
 import * as productsPage from './products-page.js';
 import * as repriceUi from './reprice-ui.js';
 import { initTabbar } from './tabbar.js';
@@ -45,7 +46,8 @@ function onSyncStatus() {
 // ---------------------------------------------------------------- 路由與事件
 
 const PAGES = {
-  pick: pickPage.renderPick,
+  pick: pickPage.renderPick, // 出貨區：揀貨
+  pack: packPage.renderPack, // 出貨區：包貨（#pack=<揀貨單的 key>：只看有那個商品的訂單）
   orders: ordersPage.renderOrders, // #orders=<揀貨單的 key>：只看有那個商品的訂單
   stats: statsPage.renderStats,
   settings: settingsPage.renderSettings,
@@ -53,7 +55,7 @@ const PAGES = {
   product: (id) => productsPage.renderProduct(page, Number(id)),
   reprice: () => repriceUi.renderReprice(page), // 調價申請
 };
-const TAB_OF = { product: 'products', reprice: 'products' }; // 子頁面亮哪個分頁
+const TAB_OF = { product: 'products', reprice: 'products', pack: 'pick' }; // 子頁面亮哪個分頁（包貨跟揀貨同一個「出貨」）
 
 // 換頁時每一頁記住捲到哪：從商品詳細按「‹ 商品」回到列表，回到剛剛看的位置；進新的一頁從最上面開始。
 // 只在換頁（hashchange）時動，同步重畫不動捲動位置
@@ -80,6 +82,7 @@ function render() {
 const ACTIONS = {
   ...pickPage.ACTIONS,
   ...ordersPage.ACTIONS,
+  ...packPage.ACTIONS,
   ...productsPage.ACTIONS,
   ...repriceUi.ACTIONS,
   ...settingsPage.ACTIONS,

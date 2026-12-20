@@ -38,6 +38,15 @@ test('開始：這一刻還要揀的訂單變成這批；兩台同時開始會�
   assert.equal(batch.start(lines, marksOf(), { today }).no, `${today} 第 2 批`); // 沒揀完的 A2 進下一批
 });
 
+test('開始：只選幾筆（only）時這批只有那幾筆；已經包好、揀好的選了也不算', () => {
+  db._reset({});
+  const lines = [L('A1', '杯子'), L('A2', '杯墊'), L('A3', '碗')];
+  db.insert('marks', { key: pickMark(lineKey(lines[2])), at: db.nowSQL() }); // A3 揀好了
+  assert.equal(batch.start(lines, marksOf(), { today, only: new Set(['A1', 'A3']) }).count, 1);
+  assert.deepEqual([...batch.current(marksOf()).orders], ['A1']);
+  assert.equal(batch.start(lines, marksOf(), { today, only: new Set(['A3']) }), null); // 沒東西可揀
+});
+
 test('揀貨中新進來的訂單：開網頁後第一次只記下來，之後新增的才算', () => {
   db._reset({});
   const lines = [L('A1', '杯子')];

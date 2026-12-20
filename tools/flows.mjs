@@ -170,17 +170,15 @@ await size(390, 600); // 手機：商品頁比畫面長，才看得出有沒有�
 await js(`[...document.querySelectorAll('[data-action=goto-unmapped]')].find((e) => e.closest('.pick-row').textContent.includes('手作木湯匙')).click()`);
 await sleep(400);
 await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品（看得到它，不是停在最上面）', (await js('location.hash')) === '#products' && await flashedInView('手作木湯匙'), await js(`JSON.stringify({ y: scrollY, top: document.querySelector('[data-shopee].flash')?.getBoundingClientRect().top })`));
-// 訂單頁也有：對到的「›」看商品、還沒對到的「未對應 ›」跳到商品頁那一個；包貨視窗只標不連（品項本身是打勾按鈕）
+// 訂單頁也有：對到的「›」看商品、還沒對到的「未對應 ›」跳到商品頁那一個；包貨頁只標不連（品項本身是打勾按鈕）
 await go('#orders'); await js('scrollTo(0, 0)');
 await check('訂單：對到的商品名稱旁有 › 看那個商品', await js(`[...document.querySelectorAll('#page .item-label')].some((e) => e.textContent.includes('洗碗精') && e.querySelector('[data-action=goto-product]'))`));
 await js(`[...document.querySelectorAll('#page [data-action=goto-unmapped]')].find((e) => e.closest('.item-label').textContent.includes('手作木湯匙')).click()`);
 await sleep(400);
 await check('訂單點「未對應」：跳到商品頁、捲到那個蝦皮商品', (await js('location.hash')) === '#products' && await flashedInView('手作木湯匙'));
-await go('#orders');
-await click('[data-action=pack-start]');
-for (let n = 0; n < 6 && !(await js(`document.querySelector('.pack-modal')?.textContent.includes('手作木湯匙')`)); n++) { await click('[data-action=pack-skip]'); }
-await check('包貨視窗：還沒對到的標「未對應」、不連走（不會中途離開包貨）', await js(`(() => { const t = [...document.querySelectorAll('.pack-item .tag-warn')].find((e) => e.textContent.includes('未對應')); return !!t && !t.dataset.action; })()`));
-await click('dialog[open] [data-action=close-modal]');
+await go('#pack');
+await js(`[...document.querySelectorAll('[data-action=pack-goto]')].find((e) => e.textContent.includes('手作木湯匙'))?.click()`); await sleep(350);
+await check('包貨：還沒對到的標「未對應」、不連走（不會中途離開包貨）', await js(`(() => { const t = [...document.querySelectorAll('.pack-item .tag-warn')].find((e) => e.textContent.includes('未對應')); return !!t && !t.dataset.action; })()`));
 await size(1280, 900);
 await go('#pick');
 await check('揀貨單：還沒對應的標「未對應」', await js(`[...document.querySelectorAll('.pick-row')].some((r) => r.textContent.includes('手作木湯匙') && r.textContent.includes('未對應'))`));
@@ -205,8 +203,15 @@ await sleep(350);
 await check('各賣場撈取時間：好幾個賣場時列在標題下面，換分頁也一樣', await js(`document.querySelectorAll('.shop-runs .shop-tag').length`) === 2);
 await check('揀貨單：「怎麼用」收成標題旁的 ⓘ，不佔一行', await js(`!!document.querySelector('.card-header h3 .info') && !document.querySelector('#page details.guide')`));
 
-// 開始揀貨、打勾
+// 開始揀貨（先選這批要哪幾筆）、打勾
 await click('[data-action=start-batch]');
+await check('開始揀貨：先跳出來選這批要哪幾筆，預設全選', await js(`(() => { const b = [...document.querySelectorAll('dialog[open] .batch-orders input')]; return b.length >= 2 && b.every((e) => e.checked); })()`));
+await click('dialog[open] [data-action=batch-set][data-set=none]');
+await check('開始揀貨：都不選就不能開始', await js(`document.querySelector('#batch-go').disabled`));
+await click('dialog[open] [data-action=batch-set][data-set=all]');
+await click('#batch-go');
+await check('開始揀貨：按了開始，這批是選的那幾筆', (await table('marks')).filter((m) => m.key.startsWith('batch:')).length >= 2 && !(await js(`!!document.querySelector('dialog[open]')`)));
+await check('出貨區：上面有「揀貨｜包貨」兩個分頁，底部分頁叫「出貨」', await js(`(() => { const t = [...document.querySelectorAll('.ship-tabs a')].map((a) => a.textContent); return t.length === 2 && t[0].includes('揀貨') && t[1].includes('包貨'); })() && document.querySelector('.tab-btn[data-tab=pick]').textContent.includes('出貨')`));
 await click('.pick-row:not([aria-disabled])');
 await check('打勾：開始揀貨後點一列，那一列的訂單都打勾', (await table('marks')).some((m) => m.key.startsWith('pick:')));
 await check('揀貨中：「結束這批」放在清單最後、還沒揀完不浮在畫面底部', await js(`!!document.querySelector('[data-action=end-batch]') && !document.querySelector('.batch-cta-sticky')`));
@@ -214,9 +219,9 @@ await check('揀貨單：還沒揀的照地點分段（標題寫地點、幾種�
 await check('揀貨單：揀好的收到最下面「已揀好」', await js(`!!document.querySelector('#pick-done .pick-row.done') && !document.querySelector('.pick-group .pick-row.done')`));
 await check('揀貨單：都沒有照片時不留照片欄', await js(`document.querySelector('.pick-list').classList.contains('no-thumb') && !document.querySelector('.pick-list .thumb')`));
 
-// 「N 單」連到訂單頁
+// 「N 單」連到包貨：只包有這個商品的訂單
 await click('.pick-item:has(.pick-row) .pick-orders');
-await check('揀貨單的「N 單」：跳到訂單頁、只看那個商品的訂單', (await js('location.hash')).startsWith('#orders=') && await js(`!!document.querySelector('.filter-chip.active')`));
+await check('揀貨單的「N 單」：跳到包貨、只看有那個商品的訂單', (await js('location.hash')).startsWith('#pack=') && await js(`!!document.querySelector('.filter-chip.active') && !!document.querySelector('#pack-cur')`));
 
 // 賣場小分頁
 await go('#pick');
@@ -361,38 +366,38 @@ await js(`(() => { const t = document.querySelector('[data-rp-target=price_mall]
 await click('#rp-submit');
 await check('調價申請：送出後跳到申請頁、新的這張還沒處理（留著給手機截圖）', (await js('location.hash')) === '#reprice' && (await table('price_requests')).filter((r) => r.status === 'open').length === 1);
 
-// 包貨模式：一筆一筆、勾完才能按包好了、按了跳下一筆
-await go('#orders');
-await choose('#order-scope', 'todo');
-await sleep(300);
-await click('[data-action=pack-start]');
-const packNo = () => js(`document.querySelector('dialog[open] .pack-head .order-no')?.textContent`);
+// 包貨（出貨區）：一筆一筆、勾完才能按包好了、按了跳下一筆；還沒揀的標出來；打訂單編號跳到那筆
+await go('#pack');
+const packNo = () => js(`document.querySelector('#pack-cur .pack-head .order-no')?.textContent`);
 const first = await packNo();
-await shot('包貨模式');
-await check('包貨模式：打開是一筆訂單、還沒勾完「包好了」不能按', !!first && await js(`document.querySelector('[data-action=pack-done]').disabled`), first);
-const ticks = await js(`document.querySelectorAll('dialog[open] [data-action=pack-tick]').length`);
-for (let i = 0; i < ticks; i++) await click(`dialog[open] [data-action=pack-tick][data-i="${i}"]`);
-await check('包貨模式：商品都勾了就能按', await js(`!document.querySelector('[data-action=pack-done]').disabled`));
+await shot('包貨');
+await check('包貨：打開是一筆訂單、還沒勾完「包好了」不能按', !!first && await js(`document.querySelector('[data-action=pack-done]').disabled`), first);
+await check('包貨：還沒揀的訂單標「還沒揀」', await js(`[...document.querySelectorAll('#page .tag-warn')].some((e) => e.textContent === '還沒揀')`));
+const ticks = await js(`document.querySelectorAll('#pack-cur [data-action=pack-tick]').length`);
+for (let i = 0; i < ticks; i++) await click(`#pack-cur [data-action=pack-tick][data-i="${i}"]`);
+await check('包貨：商品都勾了就能按', await js(`!document.querySelector('[data-action=pack-done]').disabled`));
 await click('[data-action=pack-done]');
-await check('包貨模式：按了包好了記成包好、跳下一筆', (await table('marks')).some((m) => m.key === `pack:${first}`) && (await packNo()) !== first, await packNo());
+await check('包貨：按了包好了記成包好、跳下一筆、包好的收在「已包好」', (await table('marks')).some((m) => m.key === `pack:${first}`) && (await packNo()) !== first && await js(`[...document.querySelectorAll('.pack-row.done')].some((e) => e.textContent.includes(${JSON.stringify(first)}))`), await packNo());
 const second = await packNo();
 await click('[data-action=pack-skip]');
-await check('包貨模式：跳過換下一筆、不記包好', !(await table('marks')).some((m) => m.key === `pack:${second}`) && (await packNo()) !== second);
-await click('dialog[open] [data-action=close-modal]');
+await check('包貨：跳過換下一筆、不記包好', !(await table('marks')).some((m) => m.key === `pack:${second}`) && (await packNo()) !== second);
+await js(`(() => { const i = document.querySelector('#pack-q'); i.value = ${JSON.stringify(second)}; i.dispatchEvent(new Event('input')); document.querySelector('#pack-find').requestSubmit(); })()`); await sleep(350);
+await check('包貨：打訂單編號（末幾碼）按找，跳到那一筆', (await packNo()) === second, await packNo());
+await check('訂單頁：沒有「開始包」了，只有連到包貨的按鈕', await (async () => { await go('#orders'); return js(`!document.querySelector('[data-action=pack-start]') && !!document.querySelector('#page a[href="#pack"]')`); })());
 
 // 統計
 await go('#stats');
 await check('統計：數字卡寫期間內的訂單數、每天一條長條（30 天）', await js(`[...document.querySelectorAll('.stat-tile')].find((t) => t.firstElementChild.textContent === '訂單')?.querySelector('b').textContent.trim().startsWith('6') && document.querySelectorAll('.chart .bar').length >= 30`), await js(`document.querySelector('.stat-tile')?.textContent + ' / ' + document.querySelectorAll('.chart .bar').length`));
 await check('統計：營業額只算有價格的（A1 買家實付 598）、總覽的「賣最多」連到商品頁', await js(`[...document.querySelectorAll('.stat-tile')].some((t) => t.textContent.includes('$598')) && !!document.querySelector('.stat-list a[href^="#product="]')`));
 await check('統計：六張數字卡（營業額、訂單、件數、平均一筆、買家、取消）', await js(`[...document.querySelectorAll('.stat-tiles.cols-6 .stat-tile > span')].map((e) => e.textContent).join(',') === '營業額,訂單,件數,平均一筆,買家,取消'`));
-await check('統計：四個分頁（總覽／商品／買家／庫存），總覽有三塊重點各自「看全部 ›」', await js(`[...document.querySelectorAll('.stats-tabs a')].map((a) => a.textContent).join(',') === '總覽,商品,買家,庫存' && document.querySelectorAll('.stat-see-all').length === 3`));
+await check('統計：四個分頁（總覽／商品／買家／庫存），總覽有三塊重點各自「看全部 ›」', await js(`[...document.querySelectorAll('.sub-tabs a')].map((a) => a.textContent).join(',') === '總覽,商品,買家,庫存' && document.querySelectorAll('.stat-see-all').length === 3`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
 await click('.stat-list a[data-list="expiring"]');
 await check('統計：總覽庫存欄點「快過期」直接到庫存分頁的那張清單', (await js('location.hash')) === '#stats=stock' && (await js(`document.querySelector('.stock-tiles .stat-tile.active')?.dataset.list`)) === 'expiring');
 await click('.stock-tiles .stat-tile[data-list="low"]');
 await go('#stats');
 await click('.stat-see-all[href="#stats=products"]');
-await check('統計：「看全部商品 ›」到商品分頁（網址 #stats=products、分頁亮起來）', (await js('location.hash')) === '#stats=products' && (await js(`document.querySelector('.stats-tabs .active')?.textContent`)) === '商品');
+await check('統計：「看全部商品 ›」到商品分頁（網址 #stats=products、分頁亮起來）', (await js('location.hash')) === '#stats=products' && (await js(`document.querySelector('.sub-tabs .active')?.textContent`)) === '商品');
 const priceTag = priceTagOf('.stat-table tr', '軟木杯墊');
 await check('統計：賣最多的商品沒填價格的標「沒填價格」（有價格的洗碗精不標）', await js(`!!${priceTag} && !${priceTagOf('.stat-table tr', '洗碗精')}`));
 await js(`${priceTag}.click()`); await sleep(350);
@@ -440,13 +445,16 @@ await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(
 const SAME_ROW = 'const sameRow = (b) => { const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6); };';
 for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   await size(w, h);
-  for (const hash of ['#pick', '#orders', '#products', '#product=1', '#reprice', '#stats', '#stats=products', '#stats=buyers', '#stats=stock', '#settings']) {
+  for (const hash of ['#pick', '#pack', '#orders', '#products', '#product=1', '#reprice', '#stats', '#stats=products', '#stats=buyers', '#stats=stock', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
     if (prefix === '手機' && hash === '#orders') {
       await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));
-      await check('手機訂單頁：「開始包」是整條大按鈕、寫還沒包幾筆，標題列沒有小的', await js(`(() => { const b = [...document.querySelectorAll('#page [data-action=pack-start]')]; return b.length === 1 && b[0].classList.contains('batch-cta') && /還沒包 \\d+ 筆/.test(b[0].textContent); })()`));
+      await check('手機訂單頁：包貨在出貨區，這裡沒有整條的「開始包」', await js(`!document.querySelector('#page .batch-cta')`));
       await check('手機訂單頁：訂單編號和賣場短名同一行', await js(`(() => { const t = document.querySelector('.order-card .order-top'); return !!t?.querySelector('.order-no') && !!t.querySelector('.shop-tag') && !t.textContent.includes('Royal'); })()`));
+    }
+    if (prefix === '手機' && hash === '#pack') {
+      await check('手機包貨：正在包的那筆在清單上面，商品照片、數量大字，「包好了」按鈕在商品下面', await js(`(() => { const c = document.querySelector('#pack-cur'), q = document.querySelector('.pack-queue'), d = document.querySelector('.pack-dock'); return !!c && (!q || c.getBoundingClientRect().top < q.getBoundingClientRect().top) && !!d && c.contains(d) && !!c.querySelector('.pack-item .thumb'); })()`));
     }
     if (prefix === '手機' && hash === '#product=1') {
       await check('手機商品詳細：備註在最上面那張卡（不在蝦皮那張）', await js(`(() => { const dl = document.querySelector('#page .info-grid'); return !!dl && dl.closest('.card') === document.querySelector('#page .card') && dl.textContent.includes('放下層'); })()`));
@@ -542,6 +550,7 @@ const pageText = () => js(`document.querySelector('#page').textContent`);
 await check('統計：選的賣場最新一次沒有待出貨，數字卡和長條圖還在', await js(`!!document.querySelector('.stat-tile') && !!document.querySelector('.chart .bar')`) && !(await pageText()).includes('沒有待出貨'), (await pageText()).slice(0, 200));
 await go('#pick'); await choose('#shop-tab', ''); await sleep(350);
 await click('[data-action=start-batch]'); // 上面改設定把揀貨批次清掉了：重新開一批（甲店的）
+if (await js(`!!document.querySelector('#batch-go')`)) await click('#batch-go');
 await choose('#shop-tab', B_SHOP); await sleep(350);
 await check('揀貨單：那個賣場最新一次沒有待出貨，還按得到「結束這批」', await js(`!!document.querySelector('[data-action=end-batch]')`), (await pageText()).slice(0, 300));
 await go('#orders'); await choose('#order-scope', 'gone'); await sleep(350);

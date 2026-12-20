@@ -10,7 +10,7 @@ import * as db from './db.js';
 import * as logs from './logs.js';
 import { PICK_LOG_TAB } from './config.js';
 import { batchMark, parseMark } from './keys.js';
-import { nextBatchNo, ordersToPick, batchSplit, batchStats, batchLogRow, dueBy } from './orders.js';
+import { nextBatchNo, ordersToPick, batchSplit, batchStats, batchLogRow } from './orders.js';
 import { localTime } from './time.js';
 
 const META = 'batch.current';
@@ -26,9 +26,9 @@ export function current(marks) {
   return { ...meta, orders };
 }
 
-/** 開始揀貨：這一刻還要揀的訂單（due：只要到期的）。回傳 { no, count }，沒東西可揀回傳 null */
-export function start(lines, marks, { due = false, today }) {
-  const orders = ordersToPick(due ? lines.filter((l) => dueBy(l, today)) : lines, marks);
+/** 開始揀貨：這一刻還要揀的訂單（only：只要這幾筆，Set；揀貨單上選的）。回傳 { no, count }，沒東西可揀回傳 null */
+export function start(lines, marks, { only = null, today }) {
+  const orders = ordersToPick(only ? lines.filter((l) => only.has(l.order_no)) : lines, marks);
   if (!orders.size) return null;
   const { no, seq } = nextBatchNo(db.getSetting('batch.seq'), today);
   db.setSetting('batch.seq', seq);

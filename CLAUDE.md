@@ -32,7 +32,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 ## 檔案怎麼分
 
 完整的模組地圖（每個檔案做什麼、分層、只能往下呼叫、要改什麼去哪裡）在 [docs/modules.md](docs/modules.md)；**加檔案、搬函式之後要更新它**。
-一頁一個檔案（`js/pick-page.js`、`orders-page.js`、`products-page.js`、`settings-page.js`），各自 `export` 畫面函式和 `ACTIONS`，`app.js` 只有路由、事件分派、開機。
+一頁一個檔案（`js/pick-page.js`、`pack-page.js`、`orders-page.js`、`products-page.js`、`settings-page.js`），各自 `export` 畫面函式和 `ACTIONS`，`app.js` 只有路由、事件分派、開機。
 各頁要的資料從 `view.js` 的 `current()` 拿（= `js/model.js` 的 `model({ shop })`，已經照選的賣場篩好；`allLines` 是全部賣場的），不要自己 parse 清單。
 規則（純函式）放 `sheet.js`／`orders.js`／`order-state.js`／`agent.js`／`inventory.js`／`match.js` 這些有測試的模組；改資料的放 `stock.js`／`catalog.js`／`packing.js`。新頁面照這個切法加一個檔案。
 
@@ -55,7 +55,8 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 - **改了給 AI agent 的指令的步驟（`agent.agentPrompt`），`AGENT_PROMPT_VERSION` 要加一**：AI agent 排程裡的是當初貼的那份，不會自己更新。版本不同時最上面的提醒條和設定頁會提醒「指令更新了」（`history.promptOutdated`，複製時 `markPromptCopied` 記版本）。只改時間、網址不用加。忘了加的話 `test/agent.test.mjs` 的指令指紋會擋（改版本時一起換指紋）。
 - AI agent 給的圖片網址約一半是 404（它自己拼的）：破圖換成空白框（app.js 的 error 捕捉）。
 - 打勾記在 `marks`（`pick:<訂單>#<商品>`、`pack:<訂單>`），取消就刪列。
-- **揀貨批次**（`js/batch.js`）：按「開始揀貨」時，還要揀的訂單（還沒包、還有商品沒揀：`ordersToPick`）各記一筆 marks `batch:<訂單>`，
+- **出貨區**（底部「出貨」）＝揀貨（`#pick`）＋包貨（`#pack`，`js/pack-page.js`）。兩種做法都要順（2026-12-20 使用者決定）：一批一批（揀完按「開始包這批」）、一筆一筆（直接到包貨，還沒揀的標「還沒揀」、寫去哪裡拿，包好時一起算揀好）。訂單頁只當總覽，不放「開始包」。
+- **揀貨批次**（`js/batch.js`）：按「開始揀貨」先選這批要哪幾筆（預設全部，`start` 的 `only`），還要揀的訂單（還沒包、還有商品沒揀：`ordersToPick`）各記一筆 marks `batch:<訂單>`，
   批號／開始時間在 settings `batch.current`；之後不再加。存成一筆一筆的 marks，兩台裝置同時開始會合在一起、不會互相蓋掉。
   新進來的放「下一批」、這批有但清單上沒有的標「蝦皮：沒看到了」（`batchSplit`，標籤是 view.js 的 `GONE_TAG`）。沒開始時揀貨單只能看、不能勾。
   「結束這批」把揀貨紀錄那一列記在 settings `batch.closed.<批號>`、清掉 batch 標記；同步時寫進「揀貨紀錄」（`PICK_LOG_TAB` 903），成功才刪（跟包貨紀錄一樣）。

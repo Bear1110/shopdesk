@@ -30,7 +30,7 @@
 - **按鈕順序**：切換／篩選 → 次要（`btn btn-outline btn-sm`）→ 主要（`btn btn-primary btn-sm`，**一張卡最多一個，放最右**）。
   AI 匯入是 outline 按鈕加 `sparkles` 圖示。比次要更輕、像連結的（「取消申請」）用 `btn btn-ghost btn-sm`，放最左邊。
 - **手機上擠不下**：按鈕字用 `labels('長的', '短的')`（js/view.js），手機自動換短的；再不行才只留圖示（`.btn-text`）。
-  手機上這頁的主要動作（「開始揀貨」「開始包」）是列表上方一整條 `.batch-cta`，標題列就不放小的那顆。
+  手機上這頁的主要動作（「開始揀貨」「開始包這批」）是列表上方一整條 `.batch-cta`，標題列就不放小的那顆。
 - **說明行**：標題列正下方 `<p class="form-hint card-hint">`；不要用 inline `style` 調間距，也不要自創 `xxx-hint` class（測試會擋）。
 
 ### 列表頁（揀貨、訂單、商品）的上半部

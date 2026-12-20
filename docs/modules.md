@@ -24,11 +24,13 @@
 
 | 檔案 | 做什麼 |
 | --- | --- |
-| `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
+| `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#pack`、`#pack=<揀貨單的 key>`、`#orders`、`#orders=<揀貨單的 key>`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
 | `tabbar.js` | 手機底部分頁列：往下滑縮成左下角一顆小圓，往上滑、點它、換頁、回到最上面展開。只切 `<html>` 的 `tabbar-collapsed`，樣式在 CSS（毛玻璃膠囊）。來自 reze-helper，改了要想想要不要改回骨架 |
 | `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（撈取時間、不是今天的、沒有清單）、賣場小分頁和賣場標籤（`shopTag`：色點照賣場順序、寫短名 `orders.shopShort`）、撈取時間和「還沒進來」（`fetchLine`）、「要確認」的提醒、蝦皮商品旁的「›」「未對應」（`nameWithMark`，揀貨單和訂單共用）、沒填賣價的「沒填價格 ›」（`priceMark`，商品列表和統計共用）、提醒列（`alertRow`／`alertsOf`）、手機換短字的按鈕字（`labels`）、清單下面的「再顯示」（`moreBtn`，商品頁和統計頁共用）、數字卡（`tile`，傳 press 變成可以點的切換鈕）和卡上的大錢（`bigMoney`）、換頁或重畫（`go`） |
-| `pick-page.js` | 揀貨單：還要揀的商品、開始／結束揀貨批次、打勾、列印 |
-| `orders-page.js` | 訂單：總覽（還沒包／要確認／全部）、包好了（扣庫存＋復原）、包貨模式（一次一筆）、要確認的訂單（寄出了／取消了／全部當作寄出了） |
+| `pick-page.js` | 出貨區的揀貨單：還要揀的商品、開始揀貨（選這批要哪幾筆）／結束批次、打勾、列印、揀完了（複製訂單編號、開賣家中心、開始包這批） |
+| `pack-page.js` | 出貨區的包貨：一次一筆、每個商品打勾才能包好、跳過、打訂單編號找那一筆；還沒揀的標出來、寫去哪裡拿；這批的排前面 |
+| `order-view.js` | 訂單的顯示片段（訂單卡、包貨共用：編號＋總額、標籤、備註、商品名稱、`itemsBrief`）和包好一筆（`packOne`：扣庫存、提示、復原） |
+| `orders-page.js` | 訂單：總覽（還沒包／要確認／全部）、包好了（扣庫存＋復原）、要確認的訂單（寄出了／取消了／全部當作寄出了）。包貨在出貨區（`pack-page.js`） |
 | `products-page.js` | 商品列表與詳細：篩選、庫存批（進貨、調整、移地點）、照片、蝦皮對應（猜對應）、AI 匯入、自訂清單卡 |
 | `reprice-ui.js` | 調價申請（`#reprice`）：新增申請（搜尋商品、「全部 N 款」加成一組、填價格和原因）、處理（複製給 AI agent、逐項打勾、完成／取消）、商品頁的「還沒處理」提醒。`ACTIONS` 併進 app.js |
 | `shopee-ui.js` | 商品頁的蝦皮部分：匯入蝦皮商品檔、價格差異（勾選套用）、列表的「蝦皮售完」標籤和上面那行（匯入日期、幾個要看）、商品詳細的蝦皮規格。`ACTIONS` 併進 products-page 的 |
@@ -85,8 +87,8 @@
 | AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`／`remindTimes`、`agent.missedRun`、`view.fetchLine` |
 | 什麼算「現在要出的」「要確認」、多久當作寄出了 | `sheet.js` 的 `parseSheet`、`order-state.js`（狀態和時間門檻都在那裡） |
 | 揀貨單怎麼合併、排序、分段 | `orders.js` 的 `pickList`、`pickGroups` |
-| 包貨模式 | `orders-page.js` 的 `drawPack`／`PACK_ACTIONS`（包好走 `packOne`） |
-| 訂單卡長怎樣、訂單頁的按鈕 | `orders-page.js` |
+| 包貨 | `pack-page.js`（包好走 `order-view.js` 的 `packOne`） |
+| 訂單卡長怎樣、訂單頁的按鈕 | `order-view.js`（片段）、`orders-page.js`（排法） |
 | 包好時怎麼扣庫存 | `packing.js`（流程）、`stock.js` 的 `ship`、`inventory.js` 的 `goodLots`（扣哪批） |
 | 商品頁的篩選、排序 | `inventory.js` 的 `FILTER_GROUPS`、`SORTS` |
 | 銷量、快賣完 | `stats.js` 的 `salesByProduct`、`inventory.js` 的 `daysLeft` |
