@@ -383,6 +383,9 @@ await click('[data-action=pack-skip]');
 await check('包貨：跳過換下一筆、不記包好', !(await table('marks')).some((m) => m.key === `pack:${second}`) && (await packNo()) !== second);
 await js(`(() => { const i = document.querySelector('#pack-q'); i.value = ${JSON.stringify(second)}; i.dispatchEvent(new Event('input')); document.querySelector('#pack-find').requestSubmit(); })()`); await sleep(350);
 await check('包貨：打訂單編號（末幾碼）按找，跳到那一筆', (await packNo()) === second, await packNo());
+await click('#pack-cur [data-action=pack-tick][data-i="0"]');
+await js(`[...document.querySelectorAll('.pack-row[data-order]')].find((e) => !e.classList.contains('cur'))?.click()`); await sleep(350);
+await check('包貨：換到別筆，上一筆的勾不會帶過去', await js(`!document.querySelector('#pack-cur .pack-item.done') && document.querySelector('[data-action=pack-done]').disabled`));
 await check('訂單頁：沒有「開始包」了，只有連到包貨的按鈕', await (async () => { await go('#orders'); return js(`!document.querySelector('[data-action=pack-start]') && !!document.querySelector('#page a[href="#pack"]')`); })());
 
 // 統計

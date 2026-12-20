@@ -51,7 +51,7 @@ export function renderPack(arg) {
           <button type="submit" class="btn btn-outline">找</button>
         </form>` : ''}
       </section>
-      ${cur ? currentCard(cur, m, shops) : `<section class="card pack-cur">${emptyPack(m, packed.length)}</section>`}
+      ${cur ? currentCard(cur, m, shops) : `<section class="card pack-cur">${emptyPack(m, packed.length, key)}</section>`}
       ${todo.length > 1 || packed.length ? `<section class="card pack-queue">${queueHTML(todo, packed, cur, inBatch, m, shops)}</section>` : ''}
     </div>`}`;
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`; // CSP：寬度用 JS 設
@@ -76,12 +76,13 @@ export function renderPack(arg) {
   bindShopTab();
 }
 
-/** 都包好了：這批包完就可以結束這批（揀貨紀錄）；沒有批次就是全部包好了 */
 /** 找訂單：訂單編號（末幾碼也行）、買家（清單那列的 data-order、data-buyer） */
 const found = (d, q) => matches(q, d.order, d.buyer);
 
-function emptyPack(m, packedN) {
+/** 都包好了：這批包完就可以結束這批（揀貨紀錄）；沒有批次就是全部包好了。只看某個商品的（key）：那幾筆包好了，回去看全部 */
+function emptyPack(m, packedN, key) {
   if (!m.lines.length && !packedN) return `<div class="empty-state">${noPending(m)}</div>`;
+  if (key) return `<div class="empty-state">有這個商品的都包好了 🎉</div><a class="btn btn-primary batch-cta" href="#pack">${icon('box')}看全部還沒包的</a>`;
   return `<div class="empty-state">${m.batch ? `這批都包好了 🎉` : '都包好了 🎉'}</div>
     ${m.batch ? `<button type="button" class="btn btn-primary batch-cta" data-action="end-batch">${icon('tick')}結束這批<small>${esc(m.batch.no)}</small></button>` : ''}`;
 }
@@ -132,6 +133,7 @@ function queueHTML(todo, packed, cur, inBatch, m, shops) {
 
 /** 換到某一筆：畫完捲到那一筆的上面（手機上清單在下面，點了要看得到） */
 function goto(orderNo) {
+  if (orderNo !== pk.orderNo) pk.checked = new Set(); // 換一筆：勾選重來（不然上一筆的勾會算到這筆）
   pk.orderNo = orderNo;
   scrollAfterRender(() => $('#pack-cur')?.scrollIntoView({ block: 'start', behavior: 'instant' }));
   render();
