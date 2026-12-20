@@ -851,9 +851,8 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pack-row.hit { background: var(--accent-subtle); border-radius: var(--radius-sm); box-shadow: inset 3px 0 0 var(--accent); }
 .pack-row.hit mark { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--accent); }
 /* 換到下一筆：淡入、往上滑一點（不然內容直接換掉，看起來像沒動）；清單上正在包的那列也亮一下 */
-.pack-enter { animation: packEnter 0.28s ease-out; }
+.pack-enter { animation: fadeIn 0.28s ease-out; }
 .pack-enter ~ .pack-queue .pack-row.cur { animation: packRowOn 0.6s ease-out; }
-@keyframes packEnter { from { opacity: 0; transform: translateY(10px); } }
 @keyframes packRowOn { from { background: var(--accent); } }
 @media (prefers-reduced-motion: reduce) {
   .pack-enter, .pack-enter ~ .pack-queue .pack-row.cur { animation: none; }

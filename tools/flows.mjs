@@ -544,7 +544,7 @@ await js(`document.documentElement.dataset.font = 'm'`);
 // AI agent 那次沒進來：撈取那行標「還沒進來」（乙店 2 小時前撈、排在 1.2 小時前那次沒進來）
 // 「指令更新了」的提醒條排在「只在這台電腦」後面，這裡沒登入 Google 看不到，交給 history 的單元測試
 await size(1280, 900);
-await js(`localStorage.setItem('shopdesk.t.settings.v1', ${JSON.stringify(JSON.stringify([{ id: 1, key: 'agent.times', value: tw(1.2).slice(11) }, { id: 2, key: 'agent.copiedTimes', value: tw(1.2).slice(11) }]))}); location.reload()`);
+await js(`localStorage.setItem('shopdesk.t.settings.v1', ${JSON.stringify(JSON.stringify([{ id: 1, key: 'agent.times', value: tw(1.2).slice(11) }, { id: 2, key: 'agent.copiedTimes', value: tw(1.2).slice(11) }]))}); const k = 'shopdesk.t.marks.v1'; localStorage.setItem(k, JSON.stringify(JSON.parse(localStorage.getItem(k) ?? '[]').filter((m) => !m.key.startsWith('batch:')))); location.reload()`);
 await sleep(1500); await go('#pick');
 await check('揀貨單：AI agent 那次沒進來，撈取那行標「還沒進來」', await js(`!!document.querySelector('#page .shop-runs .late')?.textContent.includes('還沒進來')`));
 // 選的賣場最新一次撈取沒有待出貨（只有撈取時間那列）：以前的訂單、這批揀貨、要確認的訂單都還看得到
