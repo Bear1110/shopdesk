@@ -33,6 +33,7 @@ export function start(lines, marks, { only = null, today }) {
   const { no, seq } = nextBatchNo(db.getSetting('batch.seq'), today);
   db.setSetting('batch.seq', seq);
   db.setSetting(META, JSON.stringify({ no, started_at: localTime(db.nowSQL()) }));
+  db.removeWhere('marks', (r) => r.key.startsWith('batch:') && !orders.has(parseMark(r.key).order)); // 上一批沒結束乾淨留下的：不算進這批
   for (const o of orders) if (!marks.has(batchMark(o))) db.insert('marks', { key: batchMark(o), at: db.nowSQL() });
   return { no, count: orders.size };
 }

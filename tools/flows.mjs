@@ -372,6 +372,8 @@ const packNo = () => js(`document.querySelector('#pack-cur .pack-head .order-no'
 const first = await packNo();
 await shot('包貨');
 await check('包貨：打開是一筆訂單、還沒勾完「包好了」不能按', !!first && await js(`document.querySelector('[data-action=pack-done]').disabled`), first);
+await check('包貨：揀貨中不能再開一筆的揀貨單', await js(`!document.querySelector('[data-action=pack-pick-one]')`));
+await check('包貨：有訂單連結的（A2）就有「在蝦皮開啟」', await (async () => { await js(`[...document.querySelectorAll('[data-action=pack-goto]')].find((e) => e.dataset.order === 'A2')?.click()`); await sleep(350); const ok = await js(`!!document.querySelector('#pack-cur a[target=_blank]')`); await js(`document.querySelector('[data-action=pack-goto]:not(.cur)') && [...document.querySelectorAll('[data-action=pack-goto]')].find((e) => e.dataset.order === ${JSON.stringify(first)})?.click()`); await sleep(350); return ok; })());
 await check('包貨：還沒揀的訂單標「還沒揀」', await js(`[...document.querySelectorAll('#page .tag-warn')].some((e) => e.textContent === '還沒揀')`));
 const ticks = await js(`document.querySelectorAll('#pack-cur [data-action=pack-tick]').length`);
 for (let i = 0; i < ticks; i++) await click(`#pack-cur [data-action=pack-tick][data-i="${i}"]`);
@@ -381,8 +383,10 @@ await check('包貨：按了包好了記成包好、跳下一筆、包好的收�
 const second = await packNo();
 await click('[data-action=pack-skip]');
 await check('包貨：跳過換下一筆、不記包好', !(await table('marks')).some((m) => m.key === `pack:${second}`) && (await packNo()) !== second);
-await js(`(() => { const i = document.querySelector('#pack-q'); i.value = ${JSON.stringify(second)}; i.dispatchEvent(new Event('input')); document.querySelector('#pack-find').requestSubmit(); })()`); await sleep(350);
-await check('包貨：打訂單編號（末幾碼）按找，跳到那一筆', (await packNo()) === second, await packNo());
+await js(`(() => { const i = document.querySelector('#pack-q'); i.value = ${JSON.stringify(second)}; i.dispatchEvent(new Event('input')); })()`);
+await check('包貨：打訂單編號，下面只留對得上的、對到的那幾碼亮起來，第一筆整列亮；沒有「找」按鈕', await js(`(() => { const shown = [...document.querySelectorAll('.pack-row[data-order]')].filter((r) => !r.hidden); return shown.length >= 1 && shown[0].classList.contains('hit') && shown[0].querySelector('mark')?.textContent === ${JSON.stringify(second)} && !document.querySelector('#pack-find button'); })()`));
+await js(`document.querySelector('#pack-find').requestSubmit()`); await sleep(350);
+await check('包貨：按 Enter 跳到那一筆，打的字清掉、換場有動畫', (await packNo()) === second && await js(`document.querySelector('#pack-q').value === '' && document.querySelector('#pack-cur').classList.contains('pack-enter')`), await packNo());
 await click('#pack-cur [data-action=pack-tick][data-i="0"]');
 await js(`[...document.querySelectorAll('.pack-row[data-order]')].find((e) => !e.classList.contains('cur'))?.click()`); await sleep(350);
 await check('包貨：換到別筆，上一筆的勾不會帶過去', await js(`!document.querySelector('#pack-cur .pack-item.done') && document.querySelector('[data-action=pack-done]').disabled`));
@@ -552,6 +556,12 @@ await choose('#shop-tab', B_SHOP); await sleep(350);
 const pageText = () => js(`document.querySelector('#page').textContent`);
 await check('統計：選的賣場最新一次沒有待出貨，數字卡和長條圖還在', await js(`!!document.querySelector('.stat-tile') && !!document.querySelector('.chart .bar')`) && !(await pageText()).includes('沒有待出貨'), (await pageText()).slice(0, 200));
 await go('#pick'); await choose('#shop-tab', ''); await sleep(350);
+// 從包貨開一筆的揀貨（沒有進行中的批次時）：揀貨單就只有那一筆
+await go('#pack');
+if (!(await js(`!!document.querySelector('[data-action=pack-pick-one]')`))) { await js(`[...document.querySelectorAll('.pack-row[data-order]')].find((r) => r.textContent.includes('還沒揀'))?.click()`); await sleep(350); }
+await click('#pack-cur [data-action=pack-pick-one]'); await sleep(350);
+await check('包貨：還沒揀、沒在揀貨時可以「開揀貨單，只揀這筆」，揀貨單這批就只有那一筆', (await js('location.hash')) === '#pick' && await js(`document.querySelector('#page .card-meta')?.textContent.includes('這批共 1 筆訂單')`), await js(`location.hash + ' / ' + [...document.querySelectorAll('#page .card-meta')].map((e) => e.textContent).join(' | ')`));
+await click('[data-action=end-batch]'); await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(400);
 await click('[data-action=start-batch]'); // 上面改設定把揀貨批次清掉了：重新開一批（甲店的）
 if (await js(`!!document.querySelector('#batch-go')`)) await click('#batch-go');
 await choose('#shop-tab', B_SHOP); await sleep(350);

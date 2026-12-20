@@ -26,9 +26,11 @@ export function orderTotal(o) {
 export const orderTop = (o, showShop, cls = '') => `<div class="order-top ${cls}">${copyBtn(o.order_no, '訂單編號')}${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}${orderTotal(o)}</div>`;
 export const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
 export const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
+/** 有訂單連結就是「在蝦皮開啟」（訂單卡、包貨）。試算表來的：只收 https */
+export const shopeeLink = (o, cls = 'btn-ghost') => (/^https:\/\//i.test(o.link ?? '') ? `<a class="btn ${cls} btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '');
 /** 訂單的按鈕：清單上的「包好了」；要確認的「寄出了／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
 export const orderActions = (o) => [
-  /^https:\/\//i.test(o.link ?? '') ? `<a class="btn btn-ghost btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '', // 試算表來的：只收 https
+  shopeeLink(o),
   o.state === 'open' ? packBtn(o) : '',
   o.state === 'gone' ? `<button type="button" class="btn btn-outline btn-sm" data-action="gone-cancel" data-order="${esc(o.order_no)}">取消了</button>
     <button type="button" class="btn btn-primary btn-sm" data-action="gone-shipped" data-order="${esc(o.order_no)}">${icon('tick')}寄出了</button>` : '',

@@ -5,7 +5,7 @@ import * as db from '../js/db.js';
 import * as batch from '../js/batch.js';
 import * as logs from '../js/logs.js';
 import { PICK_LOG_TAB } from '../js/config.js';
-import { pickMark, lineKey } from '../js/keys.js';
+import { pickMark, lineKey, batchMark } from '../js/keys.js';
 
 const L = (order_no, product, qty = 1) => ({ order_no, product, variant: '', sku: '', option_id: '', qty, ship_by: '' });
 const marksOf = () => new Set(db.all('marks').map((m) => m.key));
@@ -45,6 +45,14 @@ test('開始：只選幾筆（only）時這批只有那幾筆；已經包好、�
   assert.equal(batch.start(lines, marksOf(), { today, only: new Set(['A1', 'A3']) }).count, 1);
   assert.deepEqual([...batch.current(marksOf()).orders], ['A1']);
   assert.equal(batch.start(lines, marksOf(), { today, only: new Set(['A3']) }), null); // 沒東西可揀
+});
+
+test('開始：上一批留下的批次標記（沒有進行中的批次）不算進新的這批', () => {
+  db._reset({});
+  const lines = [L('A1', '杯子'), L('A2', '杯墊')];
+  db.insert('marks', { key: batchMark('A2'), at: db.nowSQL() }); // 留下來的
+  batch.start(lines, marksOf(), { today, only: new Set(['A1']) });
+  assert.deepEqual([...batch.current(marksOf()).orders], ['A1']);
 });
 
 test('揀貨中新進來的訂單：開網頁後第一次只記下來，之後新增的才算', () => {
