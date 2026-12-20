@@ -722,7 +722,9 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .modal-header-save { display: inline-flex; }
   .modal-close { order: -1; }
   .modal-footer-save { display: none; }
-  .modal-confirm .modal-footer-save { display: inline-flex; } /* 沒有要打字的確認視窗：按鈕在下面（js/ui.js formModal） */
+  /* 沒有要打字的（確認視窗，openModal 標 .modal-confirm）：主要按鈕在下面跟「取消」一起 */
+  .modal-confirm .modal-header-save { display: none; }
+  .modal-confirm .modal-footer-save { display: inline-flex; }
   .modal .form-actions {
     bottom: 0;
     margin: auto calc(-1 * var(--modal-pad)) 0;

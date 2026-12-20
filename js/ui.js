@@ -164,25 +164,42 @@ export function toast(message, type = 'success', { action, id, timeout } = {}) {
   setTimeout(() => t.remove(), 3000);
 }
 
-/** 打開共用的 #modal：放入內容、套圖示與按鈕組、把訊息拉到視窗上面 */
+/** 看得到、能填的欄位（不算勾選、選檔、拉桿、按鈕這種不用打字的，也不算唯讀的） */
+const NO_TYPING = ['hidden', 'checkbox', 'radio', 'color', 'file', 'range', 'button', 'submit', 'reset', 'image'];
+const isField = (el) => !el.disabled && !el.readOnly && !NO_TYPING.includes(el.type) && el.getClientRects().length;
+
+/**
+ * 手機上主要按鈕放哪：要打字的放右上角（鍵盤會擋住下面）；沒有要打字的（確認視窗）放下面跟「取消」一起（css 的 .modal-confirm）。
+ * 看畫面上現在看得到的欄位：開的時候、改了欄位（showIf 冒出／收起欄位）、展開收合（<details>）之後各算一次
+ */
+function placeSave(box) {
+  box.classList.toggle('modal-confirm', ![...box.querySelectorAll('input, textarea')].some(isField));
+}
+
 /**
  * 開視窗時焦點放哪：有滑鼠的電腦放在第一個欄位（可以直接打字）；手機放在視窗本身，
  * 不要一打開就跳鍵盤，也不會框住標題列的 ✕ 或「儲存」（它們是第一個能按的東西）。
  * 要指定某一欄（例如新增時先填金額）就在開完視窗後自己 focus 那一欄。
  */
 export function focusFirstField(box) {
-  const first = [...box.querySelectorAll('input, textarea, select')].find((el) =>
-    !el.disabled && !['hidden', 'checkbox', 'radio', 'color'].includes(el.type) && el.getClientRects().length);
+  const first = [...box.querySelectorAll('input, textarea, select')].find(isField);
   if (first && matchMedia('(hover: hover) and (pointer: fine)').matches) first.focus();
   else { box.tabIndex = -1; box.focus({ preventScroll: true }); }
 }
 
+/** 打開共用的 #modal：放入內容、套圖示與按鈕組、把訊息拉到視窗上面。內容最外層要是 .modal */
 export function openModal(html) {
   modal.innerHTML = html;
   applyIcons(modal);
   initSegmented(modal);
   if (!modal.open) modal.showModal();
-  focusFirstField($('.modal', modal));
+  const box = $('.modal', modal);
+  const place = () => requestAnimationFrame(() => placeSave(box)); // 等呼叫的人（formModal 的 showIf）先套完
+  placeSave(box);
+  place();
+  box.addEventListener('change', place);
+  box.addEventListener('toggle', place, true); // <details> 的 toggle 不會往上冒泡：用 capture
+  focusFirstField(box);
   raise(document.getElementById('toast-container'));
 }
 export const closeModal = () => modal.close();
@@ -364,10 +381,8 @@ export function formModal({ title, subtitle = '', fields, values = {}, onSave, o
     }
     return `<div class="form-group ${f.wide ? 'form-group-wide' : ''}">${f.section ? `<h4 class="form-section">${esc(f.section)}</h4>` : ''}<label for="${id}"><span class="label-text">${esc(fieldLabel(f, values))}</span>${f.required ? ' *' : ''}</label>${input}${f.hint ? `<p class="form-hint">${esc(f.hint)}</p>` : ''}</div>`;
   };
-  // 手機上「儲存」放右上角是為了打字時鍵盤擋住下面；沒有要打字的（確認視窗）放下面跟「取消」一起，手指比較好按
-  const typing = fields.some((f) => !['checkbox', 'select'].includes(f.type));
-  openModal(`<div class="modal ${wide ? 'modal-wide' : ''} ${typing ? '' : 'modal-confirm'}"><form novalidate>
-    ${modalHeader(title, typing ? submitLabel : '')}
+  openModal(`<div class="modal ${wide ? 'modal-wide' : ''}"><form novalidate>
+    ${modalHeader(title, submitLabel)}
     ${subtitle ? `<p class="form-hint modal-subtitle">${esc(subtitle)}</p>` : ''}
     <div class="form-grid">${fields.map(field).join('')}</div>
     ${extra}

@@ -464,6 +464,9 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
       await check('手機包貨：正在包的那筆在清單上面，商品照片、數量大字，「包好了」按鈕在商品下面', await js(`(() => { const c = document.querySelector('#pack-cur'), q = document.querySelector('.pack-queue'), d = document.querySelector('.pack-dock'); return !!c && (!q || c.getBoundingClientRect().top < q.getBoundingClientRect().top) && !!d && c.contains(d) && !!c.querySelector('.pack-item .thumb'); })()`));
     }
     if (prefix === '手機' && hash === '#product=1') {
+      await click('[data-action=edit-price]');
+      await check('手機要打字的視窗（改價格）：「儲存」在右上角、下面沒有', await js(`(() => { const d = document.querySelector('dialog[open]'); const h = d?.querySelector('.modal-header-save'), f = d?.querySelector('.modal-footer-save'); return !!h && h.offsetParent !== null && !!f && f.offsetParent === null; })()`));
+      await click('dialog[open] [data-action=close-modal]');
       await check('手機商品詳細：備註在最上面那張卡（不在蝦皮那張）', await js(`(() => { const dl = document.querySelector('#page .info-grid'); return !!dl && dl.closest('.card') === document.querySelector('#page .card') && dl.textContent.includes('放下層'); })()`));
       await check('手機商品詳細：價格紀錄的日期寫短的（12/18）', await js(`[...document.querySelectorAll('.price-history li > .text-muted:first-child')].every((e) => /^\\d\\d\\/\\d\\d \\d\\d:\\d\\d$/.test(e.textContent))`));
       await check('手機商品詳細：庫存標題只寫件數和批數', await js(`(() => { const m = [...document.querySelectorAll('#page .card-meta')].find((e) => e.innerText.includes('批')); return !!m && !m.innerText.includes('壓了'); })()`));
@@ -471,7 +474,7 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     if (prefix === '手機' && hash === '#reprice') {
       await check('手機調價申請：取消、複製、完成三顆擠得進一行（取消在左邊、像連結）', await js(`(() => { ${SAME_ROW} const b = [...document.querySelectorAll('.reprice-req.open .reprice-actions .btn')]; return b.length === 3 && sameRow(b) && b[0].dataset.action === 'rp-cancel' && b[0].classList.contains('btn-ghost'); })()`));
       await click('.reprice-req.open [data-action=rp-done]');
-      await check('手機確認視窗（沒有要打字）：「完成」在最下面跟「取消」並排，右上角沒有', await js(`(() => { const d = document.querySelector('dialog[open]'); const f = d?.querySelector('.modal-footer-save'); return !!f && f.offsetParent !== null && !d.querySelector('.modal-header-save'); })()`));
+      await check('手機確認視窗（沒有要打字）：「完成」在最下面跟「取消」並排，右上角沒有', await js(`(() => { const d = document.querySelector('dialog[open]'); const f = d?.querySelector('.modal-footer-save'); const h = d.querySelector('.modal-header-save'); return !!f && f.offsetParent !== null && (!h || h.offsetParent === null); })()`));
       await click('dialog[open] [data-action=close-modal]');
       await check('手機調價申請：時間寫 12/18（不是 12-18）', await js(`[...document.querySelectorAll('.reprice-when')].every((e) => /\\d\\d\\/\\d\\d \\d\\d:\\d\\d/.test(e.textContent) && !/\\d\\d-\\d\\d /.test(e.textContent))`));
     }
