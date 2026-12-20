@@ -470,6 +470,9 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     }
     if (prefix === '手機' && hash === '#reprice') {
       await check('手機調價申請：取消、複製、完成三顆擠得進一行（取消在左邊、像連結）', await js(`(() => { ${SAME_ROW} const b = [...document.querySelectorAll('.reprice-req.open .reprice-actions .btn')]; return b.length === 3 && sameRow(b) && b[0].dataset.action === 'rp-cancel' && b[0].classList.contains('btn-ghost'); })()`));
+      await click('.reprice-req.open [data-action=rp-done]');
+      await check('手機確認視窗（沒有要打字）：「完成」在最下面跟「取消」並排，右上角沒有', await js(`(() => { const d = document.querySelector('dialog[open]'); const f = d?.querySelector('.modal-footer-save'); return !!f && f.offsetParent !== null && !d.querySelector('.modal-header-save'); })()`));
+      await click('dialog[open] [data-action=close-modal]');
       await check('手機調價申請：時間寫 12/18（不是 12-18）', await js(`[...document.querySelectorAll('.reprice-when')].every((e) => /\\d\\d\\/\\d\\d \\d\\d:\\d\\d/.test(e.textContent) && !/\\d\\d-\\d\\d /.test(e.textContent))`));
     }
     if (prefix === '手機' && hash === '#stats') {

@@ -364,8 +364,10 @@ export function formModal({ title, subtitle = '', fields, values = {}, onSave, o
     }
     return `<div class="form-group ${f.wide ? 'form-group-wide' : ''}">${f.section ? `<h4 class="form-section">${esc(f.section)}</h4>` : ''}<label for="${id}"><span class="label-text">${esc(fieldLabel(f, values))}</span>${f.required ? ' *' : ''}</label>${input}${f.hint ? `<p class="form-hint">${esc(f.hint)}</p>` : ''}</div>`;
   };
-  openModal(`<div class="modal ${wide ? 'modal-wide' : ''}"><form novalidate>
-    ${modalHeader(title, submitLabel)}
+  // 手機上「儲存」放右上角是為了打字時鍵盤擋住下面；沒有要打字的（確認視窗）放下面跟「取消」一起，手指比較好按
+  const typing = fields.some((f) => !['checkbox', 'select'].includes(f.type));
+  openModal(`<div class="modal ${wide ? 'modal-wide' : ''} ${typing ? '' : 'modal-confirm'}"><form novalidate>
+    ${modalHeader(title, typing ? submitLabel : '')}
     ${subtitle ? `<p class="form-hint modal-subtitle">${esc(subtitle)}</p>` : ''}
     <div class="form-grid">${fields.map(field).join('')}</div>
     ${extra}
