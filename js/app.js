@@ -8,7 +8,7 @@ import { APP_NAME } from './config.js';
 import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
-import { page, state, current, setRender, runPendingScroll } from './view.js';
+import { page, state, current, setRender, runPendingScroll, zoomPhoto } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as packPage from './pack-page.js';
@@ -90,6 +90,9 @@ const ACTIONS = {
   ...syncUi.ACTIONS,
   copy: (el) => copyText(el.dataset.text, `已複製 ${el.dataset.text}`),
   'close-modal': () => closeModal(),
+  'goto-product': (el) => { location.hash = `#product=${el.dataset.id}`; }, // 名稱旁的 ›（view.nameWithMark）
+  'zoom-photo': (el) => zoomPhoto(el.dataset),
+  'zoom-product': (el) => { closeModal(); location.hash = `#product=${el.dataset.id}`; },
 };
 
 document.addEventListener('click', (e) => {

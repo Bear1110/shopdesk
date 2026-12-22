@@ -163,8 +163,12 @@ await click('dialog[open] button[type=submit]');
 await check('賣場簡稱清空：回到自動（乙店）', (await js(`document.querySelector('[data-action=edit-shop-nicks]').closest('.settings-row').textContent`)).includes('→ 乙店'));
 await go('#pick');
 await check('揀貨單：對到的商品大字寫自己的商品名稱、小字寫蝦皮的', fairy?.includes('Fairy 洗碗精 檸檬320ml') && fairy?.includes('蝦皮：英國進口 Fairy洗碗精 320ml'), fairy);
-await click('.pick-go');
-await check('揀貨單：對到的商品點名稱旁的 › 跳到那個商品', (await js('location.hash')).startsWith('#product='));
+await check('揀貨單：整張單都沒照片時，對到的商品名稱旁留著 ›（沒有照片可以點）', await js(`!!document.querySelector('#page .pick-go')`));
+// 有照片時點照片放大：假資料沒照片，用一個跟揀貨列一樣的照片按鈕試（1×1 的 data 圖，不連網路）
+await js(`document.querySelector('#page').insertAdjacentHTML('beforeend', '<span class="pick-thumb" id="zoom-test" data-action="zoom-photo" data-src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-name="Fairy 洗碗精" data-loc="A倉" data-qty="2" data-id="1"></span>'); document.querySelector('#zoom-test').click()`); await sleep(350);
+await check('揀貨單：點照片放大看（不跳頁），大字寫放哪、要拿幾件', (await js('location.hash')) === '#pick' && await js(`(() => { const d = document.querySelector('dialog[open] .photo-modal'); return !!d?.querySelector('.photo-big') && d.querySelector('.photo-facts')?.textContent.includes('要拿 ×2') && d.querySelector('.photo-facts').textContent.includes('A倉'); })()`));
+await click('dialog[open] [data-action=zoom-product]');
+await check('放大的照片按「看商品詳細」：關掉視窗、跳到那個商品', (await js('location.hash')).startsWith('#product=') && await js(`!document.querySelector('dialog[open]')`));
 await go('#pick');
 await size(390, 600); // 手機：商品頁比畫面長，才看得出有沒有捲下去
 await js(`[...document.querySelectorAll('[data-action=goto-unmapped]')].find((e) => e.closest('.pick-row').textContent.includes('手作木湯匙')).click()`);
