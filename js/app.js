@@ -90,9 +90,8 @@ const ACTIONS = {
   ...syncUi.ACTIONS,
   copy: (el) => copyText(el.dataset.text, `已複製 ${el.dataset.text}`),
   'close-modal': () => closeModal(),
-  'goto-product': (el) => { location.hash = `#product=${el.dataset.id}`; }, // 名稱旁的 ›（view.nameWithMark）
-  'zoom-photo': (el) => zoomPhoto(el.dataset),
-  'zoom-product': (el) => { closeModal(); location.hash = `#product=${el.dataset.id}`; },
+  'goto-product': (el) => { closeModal(); location.hash = `#product=${el.dataset.id}`; }, // 名稱旁的 ›（view.nameWithMark）、放大照片裡的「看商品詳細」
+  'zoom-photo': (el) => zoomPhoto(el),
 };
 
 document.addEventListener('click', (e) => {

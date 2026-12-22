@@ -7,7 +7,7 @@
 import * as batches from './batch.js';
 import { pickKeyOf, infoOf } from './keys.js';
 import { $, esc, icon, info, thumb, matches, toast } from './ui.js';
-import { page, state, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender, zoomAttrs } from './view.js';
+import { page, state, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender, zoomThumb } from './view.js';
 import { orderTop, orderTags, metaLine, orderNotes, countLine, itemLabel, packOne, itemsBrief, URGENCY_TAG, shopeeLink } from './order-view.js';
 
 const pk = { orderNo: '', checked: new Set(), skipped: new Set(), q: '', shown: '' }; // 正在包哪一筆、勾了哪幾個商品、跳過的（排到最後）、找訂單打的字、上次畫的是哪一筆（換了才播換場，從別頁回來同一筆不播）
@@ -101,12 +101,6 @@ function emptyPack(m, packedN, key) {
     ${m.batch ? `<button type="button" class="btn btn-primary batch-cta" data-action="end-batch">${icon('tick')}結束這批<small>${esc(m.batch.no)}</small></button>` : ''}`;
 }
 
-/** 商品照片：點了放大（view.zoomPhoto），點這一顆的其他地方是打勾 */
-function zoomThumb(i, loc) {
-  const zoom = zoomAttrs({ image: i.image, name: i.name || i.product, sub: i.variant, loc, qty: i.qty, productId: i.productId });
-  return zoom ? `<span class="pick-thumb"${zoom}>${thumb(i.image, '沒有照片')}</span>` : thumb(i.image, '沒有照片');
-}
-
 /** 正在包的這一筆：注意事項在最上面，商品一個一顆大按鈕（照片、去哪裡拿、數量），下面跳過／包好了 */
 function currentCard(o, m, shops, enter) {
   const notPicked = !o.picked;
@@ -117,7 +111,7 @@ function currentCard(o, m, shops, enter) {
     const go = notPicked && !i.picked;
     const where = loc ? `<span class="pack-loc ${go ? 'go' : ''}">${go ? `去 ${esc(loc)} 拿` : esc(loc)}</span>` : '';
     return `<button type="button" class="pack-item ${pk.checked.has(n) ? 'done' : ''}" data-action="pack-tick" data-i="${n}" aria-pressed="${pk.checked.has(n)}">
-      <span class="pick-check">${icon('tick')}</span>${zoomThumb(i, loc)}
+      <span class="pick-check">${icon('tick')}</span>${zoomThumb(i, { sub: i.variant, loc, empty: '沒有照片' })}
       <span class="pack-main">${itemLabel(i, o, false)}${where}</span><b class="pack-qty ${i.qty > 1 ? 'many' : ''}">×${i.qty}</b></button>`;
   };
   return `<section class="card pack-cur ${enter ? 'pack-enter' : ''}" id="pack-cur">

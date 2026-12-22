@@ -92,11 +92,13 @@ const ROW_ACTIONS = {
   view: ['list', 'btn-outline', '明細'],
   print: ['printer', 'btn-outline', '列印'],
 };
+/** data-* 屬性：{ id: 3, name: 'a' } → ` data-id="3" data-name="a"`（值是 null／undefined／'' 的不寫） */
+export const dataAttrs = (data) => Object.entries(data).filter(([, v]) => v != null && v !== '').map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+
 /** rowBtn('edit', 'edit-item', { id: 3 }) → 有 data-action="edit-item" data-id="3" 的圖示按鈕 */
 export const rowBtn = (kind, action, data = {}, label = ROW_ACTIONS[kind][2]) => {
   const [name, cls] = ROW_ACTIONS[kind];
-  const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
-  return `<button type="button" class="btn ${cls} btn-sm btn-icon" title="${label}" aria-label="${label}" data-action="${action}"${attrs}>${svgIcon(name)}</button>`;
+  return `<button type="button" class="btn ${cls} btn-sm btn-icon" title="${label}" aria-label="${label}" data-action="${action}"${dataAttrs(data)}>${svgIcon(name)}</button>`;
 };
 
 // ---------------------------------------------------------------- 說明
@@ -119,7 +121,7 @@ document.addEventListener('error', (e) => {
 
 /** 篩選膠囊：data 是其他 data-* 屬性 */
 export const filterChip = ({ action, label, count, on = false, data = {}, cls = '' }) =>
-  `<button type="button" class="filter-chip ${on ? 'active' : ''} ${cls}" data-action="${action}"${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')} aria-pressed="${on}">${esc(label)}${count == null ? '' : ` ${count}`}</button>`;
+  `<button type="button" class="filter-chip ${on ? 'active' : ''} ${cls}" data-action="${action}"${dataAttrs(data)} aria-pressed="${on}">${esc(label)}${count == null ? '' : ` ${count}`}</button>`;
 
 // ---------------------------------------------------------------- 訊息、視窗
 

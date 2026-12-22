@@ -775,7 +775,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-row { display: grid; grid-template-columns: 28px 64px 1fr auto; align-items: center; gap: 10px; }
 @media (hover: hover) { .pick-row:hover { border-color: var(--accent); } }
 /* 欄位：打勾｜（地點：只有「已揀好」那段）｜（照片：這張單有照片才有）｜商品｜數量 */
-.pick-row.with-loc { grid-template-columns: 28px 4.2rem 56px 1fr auto; }
+.pick-row.with-loc { grid-template-columns: 28px 4.2rem 64px 1fr auto; }
 .no-thumb .pick-row { grid-template-columns: 28px 1fr auto; }
 .no-thumb .pick-row.with-loc { grid-template-columns: 28px 4.2rem 1fr auto; }
 /* 照地點分段：分段標題是地點＋幾種幾件；揀好的收在最下面 */
@@ -836,7 +836,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pack-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
 .pack-item { display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 1.05rem; }
 .pack-item .item-label { flex: 1; min-width: 0; }
-.pack-item .thumb { width: 64px; height: 64px; flex: none; }
+.pack-item .thumb, .pick-row .thumb { width: 64px; height: 64px; flex: none; } /* 揀貨、包貨的照片大一點：好認、好點（手機揀貨單 60，在下面） */
 .pack-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .pack-qty { font-size: 1.6rem; color: var(--text-heading); }
 .pack-qty.many { color: var(--red); }
@@ -946,12 +946,10 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 /* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */
 .pick-list.preview .pick-row, .pick-row[aria-disabled="true"] { cursor: default; color: var(--text-primary); }
 .tag-link { cursor: pointer; }
-/* 揀貨列裡點了去看商品的（照片、名稱旁的 ›）：點列的其他地方是打勾 */
+/* 揀貨列、包貨品項裡另外能點的（照片放大、名稱旁的 ›）：點其他地方是打勾 */
 .pick-thumb, .pick-go { cursor: pointer; }
-.pick-row .thumb { width: 64px; height: 64px; }
 /* 照片放大（view.zoomPhoto）：照片撐滿寬、字大 */
 .photo-big { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: var(--radius); background: var(--bg-card); }
-.photo-none { display: grid; place-items: center; height: 160px; color: var(--text-secondary); background: var(--bg-card); border-radius: var(--radius); }
 .photo-sub { margin: 10px 0 0; font-size: 1rem; }
 .photo-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; font-size: 1.15rem; }
 .photo-facts b { font-size: 1.4rem; color: var(--text-heading); }

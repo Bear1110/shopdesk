@@ -4,7 +4,8 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { ARCHIVE_TAB } from './config.js';
-import { $, esc, fmt, icon, local, modal, openModal, modalHeader } from './ui.js';
+import { $, esc, fmt, icon, local, modal, openModal, modalHeader, thumb, dataAttrs } from './ui.js';
+import { fullImage } from './sheet.js';
 import { shopShort } from './orders.js';
 import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
@@ -153,7 +154,7 @@ export function goneNote(m) {
 /**
  * 蝦皮商品旁的對應標示（揀貨單、訂單共用）：對到商品的「›」看那個商品；還沒對到的「未對應」，點了到商品頁「還沒對應」裡的那一個（key：蝦皮商品鍵）。
  * productId：對到的商品（沒有就算還沒對到）。link false：只標不連（本身是打勾按鈕的包貨品項）。
- * go false：對到的不放「›」（有照片欄的揀貨單：點照片放大，裡面有「看商品詳細」；列上少一個小按鈕，長輩不會點錯）。
+ * go false：對到的不放「›」（那一列已經有別的地方進商品，例如揀貨單的照片；少一個小按鈕，長輩不會點錯）。
  * flag false：不標「未對應」（已經沒事要做的訂單：包好了、寄出了、取消了，事後對應也不會補扣庫存）；一個商品都還沒建的也不標（全部都是，標了只是吵）
  */
 function mapMark({ productId, key, link = true, flag = true, go = true }) {
@@ -190,22 +191,27 @@ export const isTodo = (o) => o.state === 'open' && !o.packed;
 
 /**
  * 點商品照片放大看（揀貨單、包貨）：不跳頁，看完關掉回原本的位置。長輩也好按：照片大、字大，只有「關閉」「看商品詳細」兩顆。
- * 沒照片但對到商品的也能點（看放哪、進商品詳細）。i：{ image, name, sub, loc, qty, productId }
+ * 沒照片但對到商品的也能點（看放哪、進商品詳細）。i：{ image, name, product, productId, qty }，sub 小字、loc 放哪；empty 沒照片的框滑過寫什麼。
+ * 都不能點（沒照片、沒對到）就只是小圖。回傳 html（點了打勾的那一顆裡面也能放：app.js 讓裡面的先處理）
  */
-export const zoomAttrs = (i) => (i.image || i.productId
-  ? ` data-action="zoom-photo"${Object.entries({ src: i.image, name: i.name, sub: i.sub, loc: i.loc, qty: i.qty, id: i.productId })
-    .filter(([, v]) => v).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')} title="${i.image ? '放大看' : '看這個商品'}"` : '');
-/** 蝦皮圖片網址結尾 _tn 是縮圖，拿掉就是原圖 */
-const bigImage = (src) => src.replace(/_tn$/, '');
-export function zoomPhoto(d) {
+export function zoomThumb(i, { sub = '', loc = '', empty = '' } = {}) {
+  const img = thumb(i.image, empty);
+  if (!i.image && !i.productId) return img;
+  return `<span class="pick-thumb" data-action="zoom-photo"${dataAttrs({ name: i.name || i.product, sub, loc, qty: i.qty, id: i.productId })} title="${i.image ? '放大看' : '看這個商品'}">${img}</span>`;
+}
+/** 放大的視窗。el：點的那個照片（照片網址照畫面上那張拿：讀不到已經換成空白框的就當沒照片） */
+export function zoomPhoto(el) {
+  const d = el.dataset;
+  const src = el.querySelector('img')?.getAttribute('src') ?? '';
+  const big = fullImage(src);
   openModal(`<div class="modal photo-modal">${modalHeader(d.name || '商品')}
-    ${d.src ? `<img class="photo-big" src="${esc(bigImage(d.src))}" alt="${esc(d.name ?? '')}" referrerpolicy="no-referrer">` : '<div class="photo-none">沒有照片</div>'}
+    ${src ? `<img class="photo-big" src="${esc(big)}" alt="${esc(d.name ?? '')}" referrerpolicy="no-referrer">` : '<div class="empty-state">沒有照片</div>'}
     ${d.sub ? `<p class="text-muted photo-sub">${esc(d.sub)}</p>` : ''}
     <div class="photo-facts">${d.loc ? `<span>放在 <b>${esc(d.loc)}</b></span>` : ''}${d.qty ? `<span>要拿 <b>×${esc(d.qty)}</b></span>` : ''}</div>
     <div class="form-actions"><button type="button" class="btn btn-outline" data-action="close-modal">關閉</button>
-      ${d.id ? `<button type="button" class="btn btn-primary" data-action="zoom-product" data-id="${esc(d.id)}">看商品詳細</button>` : ''}</div></div>`);
+      ${d.id ? `<button type="button" class="btn btn-primary" data-action="goto-product" data-id="${esc(d.id)}">看商品詳細</button>` : ''}</div></div>`);
   const img = $('.photo-big', modal);
-  if (img) img.onerror = () => { img.onerror = null; img.src = d.src; }; // 原圖讀不到：用縮圖
+  if (img && big !== src) img.onerror = () => { img.onerror = null; img.src = src; }; // 原圖讀不到：用縮圖（縮圖剛剛在畫面上讀得到）
 }
 
 /** 出貨區上面的兩個分頁：① 揀貨（#pick）｜② 包貨（#pack），旁邊小字寫進度。m：current() */

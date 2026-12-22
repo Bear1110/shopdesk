@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shopLabel, shopShort, pickList, orderList, summary, urgency } from '../js/orders.js';
-import { normImage, mapHeaders, parseSheet, parseDelimited, normQty, HEADER_ROW } from '../js/sheet.js';
+import { normImage, fullImage, mapHeaders, parseSheet, parseDelimited, normQty, HEADER_ROW } from '../js/sheet.js';
 import { parseMark, itemKey, lineKey, pickMark, packMark } from '../js/keys.js';
 import { localTime, normDate, shortAt } from '../js/time.js';
 
@@ -117,6 +117,13 @@ test('圖片：只收網址（可以從 =IMAGE() 裡抓出來），不收大段 
   assert.equal(normImage('沒有圖'), '');
   const p = parseSheet([[...H], row({ 訂單編號: 'A1', 商品名稱: '杯子', 商品圖片: 'https://example.com/c.jpg' }), row({ 訂單編號: 'A2', 商品名稱: '杯子' })], { today: T });
   assert.equal(pickList(p.lines)[0].image, 'https://example.com/c.jpg'); // 同一個商品有一列有圖就用
+});
+
+test('放大看的圖：蝦皮縮圖（_tn）換原圖，其他網址不動', () => {
+  assert.equal(fullImage('https://down-tw.img.susercontent.com/file/abc_tn'), 'https://down-tw.img.susercontent.com/file/abc');
+  assert.equal(fullImage('https://down-tw.img.susercontent.com/file/abc'), 'https://down-tw.img.susercontent.com/file/abc');
+  assert.equal(fullImage('https://example.com/a_tn'), 'https://example.com/a_tn');
+  assert.equal(fullImage('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
 });
 
 test('AI agent 實際給的欄位：選項ID 當商品鍵、買家實付、物流單號，看不懂的欄位留在 extra', () => {
