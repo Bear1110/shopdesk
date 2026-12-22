@@ -122,6 +122,8 @@ test('圖片：只收網址（可以從 =IMAGE() 裡抓出來），不收大段 
 test('放大看的圖：蝦皮縮圖（_tn）換原圖，其他網址不動', () => {
   assert.equal(fullImage('https://down-tw.img.susercontent.com/file/abc_tn'), 'https://down-tw.img.susercontent.com/file/abc');
   assert.equal(fullImage('https://down-tw.img.susercontent.com/file/abc'), 'https://down-tw.img.susercontent.com/file/abc');
+  assert.equal(fullImage('https://cf.shopee.tw/file/abc_tn'), 'https://cf.shopee.tw/file/abc');
+  assert.equal(fullImage('https://down-tw.img.susercontent.com/file/abc_tn?v=1'), 'https://down-tw.img.susercontent.com/file/abc?v=1');
   assert.equal(fullImage('https://example.com/a_tn'), 'https://example.com/a_tn');
   assert.equal(fullImage('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
 });

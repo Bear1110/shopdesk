@@ -215,7 +215,7 @@ function endBatch() {
 function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false } = {}) {
   const sub = shopeeSub(p); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」（只留一行、滑鼠移上去看全部，.pick-shopee）
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
-  const img = noThumb ? '' : zoomThumb(p, { sub, loc: p.location }); // 對到的商品點照片放大，裡面有「看商品詳細」：名稱旁就不再放 ›
+  const img = noThumb ? '' : zoomThumb(p, { sub, loc: p.location, qty: p.picked ? '' : p.qty - (p.pickedQty || 0) }) // 放大裡寫「還要拿」幾件：揀了一部分的寫差幾件，揀好的不寫; // 對到的商品點照片放大，裡面有「看商品詳細」：名稱旁就不再放 ›
   return `<div class="pick-item"><button type="button" class="pick-row ${p.picked ? 'done' : ''} ${showLoc ? 'with-loc' : ''}" data-action="toggle-pick" data-key="${esc(p.key)}" aria-pressed="${p.picked}" ${active ? '' : 'aria-disabled="true"'}>
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}

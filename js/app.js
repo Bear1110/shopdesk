@@ -94,6 +94,12 @@ const ACTIONS = {
   'zoom-photo': (el) => zoomPhoto(el),
 };
 
+// 不是按鈕元素、但能按的（role="button"，例如揀貨列裡的照片）：Enter／空白鍵也能按
+document.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if ((e.key === 'Enter' || e.key === ' ') && el.getAttribute?.('role') === 'button' && el.dataset.action) { e.preventDefault(); e.stopPropagation(); el.click(); }
+});
+
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || !ACTIONS[el.dataset.action]) return;

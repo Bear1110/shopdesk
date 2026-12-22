@@ -551,6 +551,21 @@ for (const hash of ['#pick', '#orders', '#products', '#product=1', '#stats', '#s
   await check(`窄手機＋特大字 ${hash}：沒有被撐寬`, !(await js('document.documentElement.scrollWidth > 360')), await js(`[...document.querySelectorAll('#page *')].filter((e) => e.getBoundingClientRect().right > 360.5).slice(0, 3).map((e) => e.tagName + '.' + e.className).join(' ')`));
 }
 await js(`document.documentElement.dataset.font = 'm'`);
+// 有照片的清單：點揀貨列、包貨品項裡的照片放大，不會順便打勾（照片是 1×1 的 data 圖，不連網路）
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const WITH_IMG = [[...H, '商品圖片'], ...SHEET.slice(1).map((r) => [...r, r[2] === 'A1' ? PNG : ''])];
+await js(`localStorage.setItem('shopdesk.t.inbox.v1', ${JSON.stringify(JSON.stringify([{ id: 1, json: JSON.stringify({ values: WITH_IMG, hash: 'with-img', readAt: new Date().toISOString() }) }]))}); location.reload()`);
+await sleep(1500); await go('#pick');
+const pressed = () => js(`[...document.querySelectorAll('.pick-row')].find((r) => r.querySelector('img.thumb'))?.getAttribute('aria-pressed')`);
+const before = await pressed();
+await js(`[...document.querySelectorAll('.pick-row .pick-thumb')].find((e) => e.querySelector('img'))?.click()`); await sleep(350);
+await check('揀貨列：點照片放大看，不會順便打勾、名稱旁沒有 ›', !!before && await js(`!!document.querySelector('dialog[open] .photo-big')`) && (await pressed()) === before && await js(`!document.querySelector('#page .pick-list .pick-go')`), before);
+await click('dialog[open] [data-action=close-modal]');
+await go('#pack');
+await js(`[...document.querySelectorAll('[data-action=pack-goto]')].find((e) => e.dataset.order === 'A1')?.click()`); await sleep(350);
+await js(`document.querySelector('#pack-cur .pack-item .pick-thumb')?.click()`); await sleep(350);
+await check('包貨：點品項的照片放大看，不會順便打勾', await js(`!!document.querySelector('dialog[open] .photo-big') && !document.querySelector('#pack-cur .pack-item.done')`));
+await click('dialog[open] [data-action=close-modal]');
 // AI agent 那次沒進來：撈取那行標「還沒進來」（乙店 2 小時前撈、排在 1.2 小時前那次沒進來）
 // 「指令更新了」的提醒條排在「只在這台電腦」後面，這裡沒登入 Google 看不到，交給 history 的單元測試
 await size(1280, 900);

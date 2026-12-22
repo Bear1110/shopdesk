@@ -194,15 +194,17 @@ export const isTodo = (o) => o.state === 'open' && !o.packed;
  * 沒照片但對到商品的也能點（看放哪、進商品詳細）。i：{ image, name, product, productId, qty }，sub 小字、loc 放哪；empty 沒照片的框滑過寫什麼。
  * 都不能點（沒照片、沒對到）就只是小圖。回傳 html（點了打勾的那一顆裡面也能放：app.js 讓裡面的先處理）
  */
-export function zoomThumb(i, { sub = '', loc = '', empty = '' } = {}) {
+export function zoomThumb(i, { sub = '', loc = '', qty = i.qty, empty = '' } = {}) {
   const img = thumb(i.image, empty);
   if (!i.image && !i.productId) return img;
-  return `<span class="pick-thumb" data-action="zoom-photo"${dataAttrs({ name: i.name || i.product, sub, loc, qty: i.qty, id: i.productId })} title="${i.image ? '放大看' : '看這個商品'}">${img}</span>`;
+  const label = i.image ? '放大看' : '看這個商品';
+  return `<span class="pick-thumb" data-action="zoom-photo" role="button" tabindex="0" aria-label="${label}" title="${label}"${dataAttrs({ name: i.name || i.product, sub, loc, qty, id: i.productId })}>${img}</span>`;
 }
 /** 放大的視窗。el：點的那個照片（照片網址照畫面上那張拿：讀不到已經換成空白框的就當沒照片） */
 export function zoomPhoto(el) {
   const d = el.dataset;
   const src = el.querySelector('img')?.getAttribute('src') ?? '';
+  if (!src && !d.id) return; // 照片讀不到、也沒對到商品：沒東西可看
   const big = fullImage(src);
   openModal(`<div class="modal photo-modal">${modalHeader(d.name || '商品')}
     ${src ? `<img class="photo-big" src="${esc(big)}" alt="${esc(d.name ?? '')}" referrerpolicy="no-referrer">` : '<div class="empty-state">沒有照片</div>'}
@@ -211,7 +213,10 @@ export function zoomPhoto(el) {
     <div class="form-actions"><button type="button" class="btn btn-outline" data-action="close-modal">關閉</button>
       ${d.id ? `<button type="button" class="btn btn-primary" data-action="goto-product" data-id="${esc(d.id)}">看商品詳細</button>` : ''}</div></div>`);
   const img = $('.photo-big', modal);
-  if (img && big !== src) img.onerror = () => { img.onerror = null; img.src = src; }; // 原圖讀不到：用縮圖（縮圖剛剛在畫面上讀得到）
+  if (img) img.onerror = () => { // 原圖讀不到：用縮圖；縮圖也不行就寫「沒有照片」，不要留破圖
+    if (img.src !== new URL(src, location.href).href) img.src = src;
+    else img.replaceWith(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: '沒有照片' }));
+  };
 }
 
 /** 出貨區上面的兩個分頁：① 揀貨（#pick）｜② 包貨（#pack），旁邊小字寫進度。m：current() */

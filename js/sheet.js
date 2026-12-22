@@ -134,8 +134,8 @@ export function normImage(v) {
   return s.match(/https?:\/\/[^\s"')]+/i)?.[0] ?? '';
 }
 
-/** 放大看的圖：蝦皮的圖片網址結尾 _tn 是縮圖，拿掉就是原圖；其他的（自己拍的、別的網站）照原樣 */
-export const fullImage = (url) => (/^https:\/\/[^/]*susercontent\.com\//.test(url) ? url.replace(/_tn$/, '') : url);
+/** 放大看的圖：蝦皮的圖片網址（susercontent.com、shopee.tw、shopeesz.com）結尾 _tn 是縮圖，拿掉就是原圖；其他的（自己拍的、別的網站）照原樣 */
+export const fullImage = (url) => (/^https?:\/\/[^/]*(susercontent\.com|shopee\.tw|shopeesz\.com)\//.test(url) ? url.replace(/_tn(?=$|[?#])/, '') : url);
 
 /**
  * 「訂單紀錄」分頁（二維陣列，第一列是標題；AI agent 每次撈完接在最下面）→ 現在要出的商品＋以前撈到過、現在不在的訂單。
