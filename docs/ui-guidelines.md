@@ -51,7 +51,7 @@
 | 列上的編輯／刪除 | `rowBtn('edit', 'edit-item', { id })`：只有圖示的方形按鈕，文字在 tooltip，包在 `.action-buttons` |
 | 訊息 | `toast('已儲存')`、`toast('失敗', 'error')`、`toast('已刪除', 'info', { action: { label: '復原', run } })` |
 | 彈出視窗 | `formModal({...})`、`openModal(html)`／`closeModal()`；自己組就用 `modalHeader(title, '儲存')` ＋ `.form-actions` |
-| 少數固定選項 | `<select data-segmented>` → 一排按鈕（照常用 `change`、`.value`）。字太長給 `<option data-short="短名">`；會變多的清單用 `data-segmented="6"`（其餘收進「更多 ▾」）；真的要下拉加 `data-keep-select` |
+| 少數固定選項 | `<select data-segmented>` → 一排按鈕（照常用 `change`、`.value`）。字太長給 `<option data-short="短名">`；名稱下面要一行小字給 `data-sub="小字"`、按鈕要多加 class 給 `data-cls`（例如賣場分頁的色點 `shop-dot`；這兩個收進「更多 ▾」的不畫）；會變多的清單用 `data-segmented="6"`（其餘收進「更多 ▾」）；真的要下拉加 `data-keep-select` |
 | 危險動作 | `confirmTyped({...})`：要打字才按得下去（見 [danger-zone.md](danger-zone.md)） |
 | 列印／PDF | `printDoc(html, 檔名)`：瀏覽器列印，「另存為 PDF」 |
 | 下載檔案 | `downloadFile(檔名, 內容)` |

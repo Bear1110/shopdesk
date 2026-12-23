@@ -155,7 +155,7 @@ await click('[data-action=edit-shop-nicks]');
 await js(`(() => { const f = document.querySelector('dialog[open] #f-s1'); f.value = '乙'; })()`);
 await click('dialog[open] button[type=submit]');
 await go('#pick');
-await check('設定賣場簡稱：分頁、揀貨單都寫簡稱（「乙」），滑過看全名', await js(`[...document.querySelectorAll('.chart-type-btn')].some((b) => b.textContent === '乙' && b.title === ${JSON.stringify(B_SHOP)}) && [...document.querySelectorAll('.shop-split .shop-tag')].some((t) => t.textContent.startsWith('乙 '))`));
+await check('設定賣場簡稱：分頁、揀貨單都寫簡稱（「乙」），滑過看全名', await js(`[...document.querySelectorAll('.chart-type-btn')].some((b) => b.querySelector('.seg-label')?.textContent === '乙' && b.title === ${JSON.stringify(B_SHOP)}) && [...document.querySelectorAll('.shop-split .shop-tag')].some((t) => t.textContent.startsWith('乙 '))`));
 await go('#settings');
 await click('[data-action=edit-shop-nicks]');
 await js(`(() => { document.querySelector('dialog[open] #f-s1').value = ''; })()`);
@@ -197,14 +197,14 @@ await check('揀貨單「今天要出」再點一次：看全部', await hasSpoo
 const headerH = () => js(`document.querySelector('.card-header').getBoundingClientRect().height`);
 const meta = () => js(`document.querySelector('.card-meta').textContent`);
 const allH = await headerH(); const allMeta = await meta();
-await check('賣場小分頁：長的賣場名只寫短名稱（「乙店」，滑過去看全名）', await js(`[...document.querySelectorAll('.chart-type-btn')].some((b) => b.textContent === '乙店' && b.title === ${JSON.stringify(B_SHOP)})`));
+await check('賣場小分頁：長的賣場名只寫短名稱（「乙店」，滑過去看全名）', await js(`[...document.querySelectorAll('.chart-type-btn')].some((b) => b.querySelector('.seg-label')?.textContent === '乙店' && b.title === ${JSON.stringify(B_SHOP)})`));
 await choose('#shop-tab', '甲店');
 await sleep(350);
 await check('賣場小分頁：換賣場時標題列不會變高變矮、時間不變', (await headerH()) === allH && (await meta()) === allMeta, `${allH}/${await headerH()} ${allMeta}/${await meta()}`);
 await choose('#shop-tab', '');
 await sleep(350);
 
-await check('各賣場撈取時間：好幾個賣場時列在標題下面，換分頁也一樣', await js(`document.querySelectorAll('.shop-runs .shop-tag').length`) === 2);
+await check('各賣場更新時間：寫在賣場分頁裡（色點＋名稱、下面小字時間），不另外列一行（只有還沒進來的才有）', await js(`(() => { const b = [...document.querySelectorAll('#shop-tab + .seg-select button')]; return b.filter((e) => e.classList.contains('shop-dot') && /\\d\\d:\\d\\d/.test(e.querySelector('.seg-sub')?.textContent ?? '')).length === 2 && [...document.querySelectorAll('#page .shop-runs > span')].every((e) => e.querySelector('.late')); })()`));
 await check('揀貨單：「怎麼用」收成標題旁的 ⓘ，不佔一行', await js(`!!document.querySelector('.card-header h3 .info') && !document.querySelector('#page details.guide')`));
 
 // 開始揀貨（先選這批要哪幾筆）、打勾
@@ -505,8 +505,8 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     }
     if (prefix === '手機' && hash === '#pick') {
       await check('手機揀貨：三格都是「還要做的」（還沒揀／還要拿／還沒揀完）', await js(`(() => { const t = [...document.querySelectorAll('.pick-stats .stat-tile')].map((e) => e.textContent); return t.length === 3 && t[0].includes('還沒揀') && t[1].includes('還要拿') && t[2].includes('還沒揀完'); })()`));
-      await check('手機揀貨：賣場分頁用短名稱（「乙店」不是「乙店 Royal Windsor」）、自己一整行；按鈕有寫字', await js(`(() => { const tabs = [...document.querySelectorAll('#page .seg-select .chart-type-btn')].map((b) => b.textContent); const btn = document.querySelector('#page .header-actions .btn-text'); return tabs.includes('乙店') && btn && getComputedStyle(btn).display !== 'none'; })()`));
-      await check('手機揀貨：更新時間那行寫「更新」、不寫「撈取」', await js(`(() => { const t = document.querySelector('#page .shop-runs')?.textContent ?? ''; return t.includes('更新') && !t.includes('撈'); })()`));
+      await check('手機揀貨：賣場分頁用短名稱（「乙店」不是「乙店 Royal Windsor」）、自己一整行；按鈕有寫字', await js(`(() => { const tabs = [...document.querySelectorAll('#page .seg-select .chart-type-btn')].map((b) => b.querySelector('.seg-label')?.textContent); const btn = document.querySelector('#page .header-actions .btn-text'); return tabs.includes('乙店') && btn && getComputedStyle(btn).display !== 'none'; })()`));
+      await check('手機揀貨：賣場分頁擠得下名稱和更新時間（不換行、不超出）', await js(`(() => { const b = [...document.querySelectorAll('#shop-tab + .seg-select button')]; return b.length === 3 && b.every((e) => e.scrollWidth <= e.clientWidth + 1); })()`));
     }
     await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);
   }
@@ -571,7 +571,7 @@ await click('dialog[open] [data-action=close-modal]');
 await size(1280, 900);
 await js(`localStorage.setItem('shopdesk.t.settings.v1', ${JSON.stringify(JSON.stringify([{ id: 1, key: 'agent.times', value: tw(1.2).slice(11) }, { id: 2, key: 'agent.copiedTimes', value: tw(1.2).slice(11) }]))}); const k = 'shopdesk.t.marks.v1'; localStorage.setItem(k, JSON.stringify(JSON.parse(localStorage.getItem(k) ?? '[]').filter((m) => !m.key.startsWith('batch:')))); location.reload()`);
 await sleep(1500); await go('#pick');
-await check('揀貨單：AI agent 那次沒進來，撈取那行標「還沒進來」', await js(`!!document.querySelector('#page .shop-runs .late')?.textContent.includes('還沒進來')`));
+await check('揀貨單：AI agent 那次沒進來：那個賣場分頁的時間變黃（⚠），下面多一行說明「還沒進來」', await js(`!!document.querySelector('#shop-tab + .seg-select .shop-dot.late .seg-sub')?.textContent.startsWith('⚠') && !!document.querySelector('#page .shop-runs .late')?.textContent.includes('還沒進來')`));
 // 選的賣場最新一次撈取沒有待出貨（只有撈取時間那列）：以前的訂單、這批揀貨、要確認的訂單都還看得到
 const EMPTY_AT = tw(0.5);
 const EMPTY_RUN = [...SHEET, row({ 撈取時間: EMPTY_AT, 賣場: B_SHOP })];

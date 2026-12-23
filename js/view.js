@@ -52,27 +52,24 @@ export function sourceMeta(m) {
   return m.parsed?.fetchedAt ? `更新 ${shortAt(m.parsed.fetchedAt)}` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
-/** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」 */
-const runLabel = (run, today) => `${run.slice(0, 10) === today ? '今天' : shortAt(run.slice(0, 10))} ${run.slice(11)}`;
+/** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」；todayWord 傳 '' 就是「15:00」 */
+const runLabel = (run, today, todayWord = '今天 ') => `${run.slice(0, 10) === today ? todayWord : `${shortAt(run.slice(0, 10))} `}${run.slice(11)}`;
+
+/** 各賣場最近一次撈取，加上該進來沒進來的那次（missed，沒有是 ''；照 history.remindTimes） */
+const shopRuns = (m) => { const times = remindTimes(); return (m.parsed?.shops ?? []).map((s) => ({ ...s, missed: missedRun(s.run, times) })); };
 
 const LATE_TIP = 'AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程（或它這次的回報：筆數對不上時會整批不寫）。';
 
 /**
  * 撈取時間一行，連同「還沒進來」：照 AI agent 的撈取時間（history.remindTimes），最近該進來的那一次過了一小時還沒進來，
  * 就在那個賣場後面標黃色「⚠ 今天 15:00 那次還沒進來」（點一下看怎麼辦）。例：排 09:00、15:00，16:30 時最新的還是 09:00 那次。
- * 好幾個賣場：「各賣場撈取 ● 甲店 今天 15:00　● 乙店 今天 09:00 ⚠ …」，不管選哪個賣場都一樣（換分頁版面不跳），選著的那個加粗。
- * 一個賣場：撈取時間已經在標題（sourceMeta），只有還沒進來時才出現這行
+ * 好幾個賣場：各賣場的撈取時間寫在賣場分頁裡（shopTabs runs），這行只有還沒進來時才出現（「● 乙店 ⚠ 今天 15:00 那次還沒進來」）。
+ * 一個賣場：撈取時間已經在標題（sourceMeta），一樣只有還沒進來時才出現這行
  */
 export function fetchLine(m) {
-  const shops = m.parsed?.shops ?? [];
-  const times = remindTimes();
-  const lateMark = (s) => { const missed = missedRun(s.run, times); return missed ? ` <span class="late" title="${esc(LATE_TIP)}">⚠ ${esc(runLabel(missed, m.today))} 那次還沒進來</span>` : ''; };
-  if (shops.length < 2) {
-    const mark = shops[0] ? lateMark(shops[0]) : '';
-    return mark ? `<p class="shop-runs">${mark}</p>` : '';
-  }
-  return `<p class="shop-runs"><span class="text-muted">更新</span>${shops.map((s) =>
-    `<span class="${s.shop === m.shop ? 'on' : ''}">${shopTag(s.shop, null, m.shopNames)} ${esc(runLabel(s.run, m.today))}${lateMark(s)}</span>`).join('')}</p>`;
+  const runs = shopRuns(m);
+  const late = runs.filter((s) => s.missed);
+  return late.length ? `<p class="shop-runs">${late.map((s) => `<span>${runs.length > 1 ? `${shopTag(s.shop, null, m.shopNames)} ` : ''}<span class="late" title="${esc(LATE_TIP)}">⚠ ${esc(runLabel(s.missed, m.today))} 那次還沒進來</span></span>`).join('')}</p>` : '';
 }
 
 /**
@@ -127,11 +124,19 @@ export const shopName = (name, names = []) => shopShort(name, names, shopNicks()
 export const shopTag = (name, n, names = []) =>
   `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(shopName(name, names))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 
-/** 好幾個賣場時，頁面上面的小分頁：全部／甲店／乙店（每台裝置自己記） */
-export function shopTabs(m) {
+/**
+ * 好幾個賣場時，頁面上面的小分頁：全部／● 甲店／● 乙店（每台裝置自己記），色點跟賣場標籤同一色。
+ * runs：每格下面小字寫那個賣場哪時更新的（今天的只寫時間；還沒進來的變黃色，說明在 fetchLine）——揀貨單、訂單頁用，不另外佔一行
+ */
+export function shopTabs(m, { runs = false } = {}) {
   if (m.shopNames.length < 2) return '';
+  const byShop = new Map(runs ? shopRuns(m).map((s) => [s.shop, s]) : []);
+  const opt = (n) => {
+    const s = byShop.get(n);
+    return ` data-cls="shop-dot ${shopColor(n, m.shopNames)}${s?.missed ? ' late' : ''}"${s ? ` data-sub="${esc(`${s.missed ? '⚠ ' : ''}${runLabel(s.run, m.today, '')}`)}"` : ''}`;
+  };
   return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
-    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopName(n, m.shopNames))}">${esc(n)}</option>`).join('')}</select>`;
+    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopName(n, m.shopNames))}" ${opt(n)}>${esc(n)}</option>`).join('')}</select>`;
 }
 export function bindShopTab() {
   const el = $('#shop-tab');

@@ -110,7 +110,7 @@ export function renderOrders() {
 「全部」還有之前在蝦皮出現過的（最近約一個半月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
 包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${todo} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
-          ${shopTabs(m)}
+          ${shopTabs(m, { runs: true })}
           ${packStart ? `<a class="btn btn-outline btn-sm" href="#pack">${icon('box')}去包貨</a>` : ''}
         </div>
       </div>

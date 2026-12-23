@@ -78,7 +78,7 @@ export function renderPick() {
       <div class="card-header">
         <h3>${icon('box')}揀貨單${problem ? '' : info(hint)}<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · 這批共 ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
         <div class="header-actions">
-          ${shopTabs(m)}
+          ${shopTabs(m, { runs: true })}
           ${headerBtn({ action: 'print-pick', ic: 'printer', label: '列印', cls: 'btn-outline', disabled: !picks.length })}
           ${refreshBtn('btn-outline')}
         </div>

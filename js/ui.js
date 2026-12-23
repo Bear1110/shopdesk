@@ -244,10 +244,11 @@ const SEG_KINDS = {
   },
 };
 
-/** 按鈕文字用 option 的 data-short（完整文字變 tooltip） */
+/** 選項的 data-short：按鈕上寫短的（滑過看全名）；data-sub：下面一行小字；data-cls：按鈕多加的 class（例如賣場色點）。只有按鈕用得到，收進「更多 ▾」的不畫 */
 const segButton = (o, cls) => {
-  const short = o.dataset.short;
-  return `<button type="button" role="radio" class="${cls}" data-v="${esc(o.value)}"${short ? ` title="${esc(o.textContent)}"` : ''}>${esc(short || o.textContent)}</button>`;
+  const { short, sub, cls: extra } = o.dataset;
+  const label = short || o.textContent;
+  return `<button type="button" role="radio" class="${extra ? `${cls} ${extra}` : cls}" data-v="${esc(o.value)}"${short ? ` title="${esc(o.textContent)}"` : ''}${sub ? ` aria-label="${esc(`${label}，${sub}`)}"` : ''}><span class="seg-label">${esc(label)}</span>${sub ? `<small class="seg-sub">${esc(sub)}</small>` : ''}</button>`;
 };
 
 /**

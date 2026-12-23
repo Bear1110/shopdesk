@@ -396,6 +396,10 @@ select option { background: var(--bg-card); color: var(--text-primary); }
 .seg-more:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .seg-select { width: fit-content; max-width: 100%; flex-wrap: wrap; }
 .form-group .seg-select .chart-type-btn { padding: 8px 14px; font-size: 0.85rem; }
+/* 選項有 data-sub：名稱下面一行小字（ui.segButton） */
+.chart-type-btn:has(.seg-sub) { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.2; }
+.seg-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.seg-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; font-weight: 400; opacity: 0.8; font-variant-numeric: tabular-nums; } /* 太窄時切後面，前面的 ⚠ 留著 */
 
 /* --- 彈出視窗：<dialog> 蓋滿畫面當暗底，裡面的 .modal 是框 --- */
 dialog.modal-overlay {
@@ -1003,18 +1007,23 @@ details.guide .pick-list { margin-top: 8px; }
 /* 賣場：色點＋名稱（view.shopTag）。揀貨列下面一排「甲店 6 · 乙店 2」 */
 .shop-split { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .shop-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; vertical-align: middle; }
-.shop-tag::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
+.shop-tag::before, .shop-dot .seg-label::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
 .shop-tag b { font-size: 0.95rem; }
 /* 賣場名很長時：標籤和上面的賣場分頁都截斷成「…」，不撐寬、不折行（滑過看全名） */
 .shop-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 #shop-tab + .seg-select { flex-wrap: nowrap; max-width: 100%; }
 #shop-tab + .seg-select button { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 賣場分頁：● 名稱（色點同上面賣場標籤），下面小字寫哪時更新、還沒進來的黃色（view.shopTabs runs） */
+.shop-dot .seg-label { padding-left: 2px; } /* 選著時色點的白邊不被切掉 */
+.shop-dot .seg-label::before { display: inline-block; margin-right: 5px; vertical-align: 0; }
+.active.shop-dot .seg-label::before { box-shadow: 0 0 0 1.5px #fff; } /* 選著的底色是主色：色點加白邊才看得到 */
+.shop-dot.late:not(.active) .seg-sub { color: var(--yellow); opacity: 1; font-weight: 600; }
+.shop-dot.late.active .seg-sub { opacity: 1; font-weight: 600; }
 /* 訂單裡對到自己商品的：下面一行小字寫蝦皮的名稱 */
 .item-shopee { display: block; font-size: 0.8rem; }
-/* 撈取那行（view.fetchLine）：好幾個賣場時列各賣場撈取時間、選著的加粗；還沒進來的黃色（只有一個賣場時只放這個） */
+/* 「還沒進來」那行（view.fetchLine）：AI agent 那次過了一小時還沒進來的賣場才列（各賣場更新時間寫在賣場分頁裡） */
 .shop-runs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: -4px 0 10px; font-size: 0.82rem; color: var(--text-secondary); }
 .shop-runs .shop-tag { font-size: inherit; color: var(--text-secondary); max-width: 14em; }
-.shop-runs .on, .shop-runs .on .shop-tag { color: var(--text-primary); font-weight: 600; }
 .shop-runs .late { color: var(--yellow); }
 /* 賣場的顏色：照順序給，跑過 dataviz 的 validate_palette（色弱也分得開、在淺色底上夠清楚） */
 .shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #c8741f; } .shop-c2 { --shop: #2a9d8f; } .shop-c3 { --shop: #8a5cc7; } .shop-c4 { --shop: #b0892a; } .shop-cx { --shop: var(--text-secondary); }
