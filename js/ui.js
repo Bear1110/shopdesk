@@ -244,11 +244,13 @@ const SEG_KINDS = {
   },
 };
 
-/** 選項的 data-short：按鈕上寫短的（滑過看全名）；data-sub：下面一行小字；data-cls：按鈕多加的 class（例如賣場色點）。只有按鈕用得到，收進「更多 ▾」的不畫 */
+/** 選項的 data-short：按鈕上寫短的（滑過看全名）；data-sub：下面一行小字；data-cls：按鈕多加的 class。後兩個只有按鈕用得到，收進「更多 ▾」的不畫 */
 const segButton = (o, cls) => {
   const { short, sub, cls: extra } = o.dataset;
-  const label = short || o.textContent;
-  return `<button type="button" role="radio" class="${extra ? `${cls} ${extra}` : cls}" data-v="${esc(o.value)}"${short ? ` title="${esc(o.textContent)}"` : ''}${sub ? ` aria-label="${esc(`${label}，${sub}`)}"` : ''}><span class="seg-label">${esc(label)}</span>${sub ? `<small class="seg-sub">${esc(sub)}</small>` : ''}</button>`;
+  const full = o.textContent;
+  const attrs = `${short ? ` title="${esc(full)}"` : ''}${sub ? ` aria-label="${esc(`${short || full}，${sub}`)}"` : ''}`;
+  const inner = `<span class="seg-label">${esc(short || full)}</span>${sub ? `<small class="seg-sub">${esc(sub)}</small>` : ''}`;
+  return `<button type="button" role="radio" class="${extra ? `${cls} ${extra}` : cls}" data-v="${esc(o.value)}"${attrs}>${inner}</button>`;
 };
 
 /**
