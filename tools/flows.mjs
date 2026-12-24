@@ -305,7 +305,7 @@ await check('訂單卡：已處理標「蝦皮：已安排出貨」、有訂單�
 await choose('#order-scope', 'gone');
 await sleep(350);
 await shot('訂單-要確認');
-await check('要確認：最新一次沒撈到的 G1 在這裡、標「蝦皮：沒看到了」', await js(`[...document.querySelectorAll('.order-card')].some((c) => c.textContent.includes('G1') && c.textContent.includes('蝦皮：沒看到了'))`));
+await check('待確認：最新一次沒撈到的 G1 在這裡、標「待確認：訂單未出現在最近一次待出貨清單」，滑過看最後一次出現的時間', await js(`[...document.querySelectorAll('.order-card')].some((c) => c.textContent.includes('G1') && c.querySelector('.tag-long')?.textContent === '待確認：訂單未出現在最近一次待出貨清單' && c.querySelector('.tag-long').title.includes('最後一次出現'))`));
 await click('[data-action=gone-shipped][data-order="G1"]');
 await check('要確認「寄出了」：先跳確認、寫會扣幾件，還沒按確認不會記', await js(`document.querySelector('dialog[open]')?.textContent.includes('件會從庫存扣掉')`) && !(await table('marks')).some((m) => m.key === 'pack:G1'));
 await click('dialog[open] button[type=submit]');
@@ -597,7 +597,7 @@ await click('dialog[open] [data-action=close-modal]');
 await size(1280, 900);
 await js(`localStorage.setItem('shopdesk.t.settings.v1', ${JSON.stringify(JSON.stringify([{ id: 1, key: 'agent.times', value: tw(1.2).slice(11) }, { id: 2, key: 'agent.copiedTimes', value: tw(1.2).slice(11) }]))}); const k = 'shopdesk.t.marks.v1'; localStorage.setItem(k, JSON.stringify(JSON.parse(localStorage.getItem(k) ?? '[]').filter((m) => !m.key.startsWith('batch:')))); location.reload()`);
 await sleep(1500); await go('#pick');
-await check('揀貨單：AI agent 那次沒進來：那個賣場分頁的時間變黃（⚠），下面多一行說明「還沒進來」', await js(`!!document.querySelector('#shop-tab + .seg-select .shop-dot.late .seg-sub')?.textContent.startsWith('⚠') && !!document.querySelector('#page .shop-runs .late')?.textContent.includes('還沒進來')`));
+await check('揀貨單：AI agent 那次沒進來：那個賣場分頁的時間變黃（⚠），資料狀態寫「還沒進來，可能不是最新」，另一個賣場還是「最新」', await js(`!!document.querySelector('#shop-tab + .seg-select .shop-dot.late .seg-sub')?.textContent.startsWith('⚠') && !!document.querySelector('#page .data-status .ds-late')?.textContent.includes('還沒進來') && [...document.querySelectorAll('#page .data-status li')].some((li) => li.querySelector('.ds-ok'))`));
 // 選的賣場最新一次撈取沒有待出貨（只有撈取時間那列）：以前的訂單、這批揀貨、要確認的訂單都還看得到
 const EMPTY_AT = tw(0.5);
 const EMPTY_RUN = [...SHEET, row({ 撈取時間: EMPTY_AT, 賣場: B_SHOP })];
@@ -621,6 +621,19 @@ await go('#orders'); await choose('#order-scope', 'gone'); await sleep(350);
 await check('訂單：那個賣場最新一次沒有待出貨，要確認的訂單一筆一筆列出來', await js(`[...document.querySelectorAll('[data-action=gone-cancel]')].length >= 2`), (await pageText()).slice(0, 200));
 await choose('#order-scope', 'todo'); await sleep(350);
 await check('訂單「還沒包」：寫那個賣場哪時撈的、沒有待出貨', (await pageText()).includes(`${EMPTY_AT} 撈的時候沒有待出貨的訂單`), (await pageText()).slice(0, 300));
+// 資料狀態：每個賣場各自的狀態（乙店最新一次是空的 → 確認 0 單；甲店照常）、試算表讀取中／失敗（畫面留著上次的）
+await go('#pick'); await choose('#shop-tab', ''); await sleep(350);
+const ds = () => js(`[...document.querySelectorAll('#page .data-status li')].map((li) => li.textContent.replace(/\\s+/g, ' ').trim())`);
+const dsRows = await ds();
+await check('資料狀態：每個賣場一段，乙店最新一次沒有待出貨寫「確認 0 單」、甲店寫「最新」，試算表另外一段', dsRows.some((t) => t.includes('乙店') && t.includes('確認 0 單')) && dsRows.some((t) => t.includes('甲店') && t.includes('最新')) && dsRows.some((t) => t.includes('試算表')), JSON.stringify(dsRows));
+await choose('#shop-tab', '甲店'); await sleep(350);
+await check('資料狀態：選了賣場只寫那個賣場（別的賣場的狀態不混進來）', (await ds()).every((t) => !t.includes('乙店')), JSON.stringify(await ds()));
+await choose('#shop-tab', ''); await sleep(350);
+await js(`Promise.all([import('/js/cloud/sync.js'), import('/js/view.js')]).then(([s, v]) => { s.state.status = 'syncing'; v.drawDataSync(); })`); await sleep(200);
+await check('資料狀態：試算表讀取中', (await js(`document.querySelector('#data-sync')?.textContent`))?.includes('讀取中'));
+await js(`Promise.all([import('/js/cloud/sync.js'), import('/js/view.js')]).then(([s, v]) => { s.state.status = 'error'; s.state.error = '網路斷了'; v.drawDataSync(); })`); await sleep(200);
+await check('資料狀態：試算表讀取失敗，寫「畫面是 X 讀到的」，揀貨單還在（不清掉上次的資料）', (await js(`document.querySelector('#data-sync')?.textContent`))?.match(/讀取失敗，畫面是 .+ 讀到的/) && await js(`!!document.querySelector('#page .pick-row, #page .batch-ops, #page .batch-cta')`), await js(`document.querySelector('#data-sync')?.textContent`));
+await js(`import('/js/cloud/sync.js').then((s) => { s.state.status = 'local'; s.state.error = null; })`);
 // 對應安全：甲店的「Fairy 洗碗精」（opt:111）被記到別的品牌（Sparko）的商品上 → 標「待確認對應」、包好不扣；確認後照扣
 {
   const cat = (await table('catalog')).map((p) => (p.id === 1 ? { ...p, shopee: 'opt:222' } : p));

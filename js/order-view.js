@@ -7,16 +7,17 @@ import { itemKey, itemKeys } from './keys.js';
 import { productLabel } from './inventory.js';
 import { orderRevenue } from './stats.js';
 import { esc, fmt, icon, toast } from './ui.js';
-import { render, current, shopTag, GONE_TAG, nameWithMark } from './view.js';
+import { render, current, shopTag, goneTag, nameWithMark } from './view.js';
 
 export const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
 
+// 寄出了、取消了是在這裡記的（本站的紀錄），不是去蝦皮查的：寫「本站記」，跟「蝦皮：已安排出貨」（蝦皮清單上的狀態）分得出來
 export const STATE_TAG = {
-  gone: GONE_TAG, shipped: '<span class="tag">寄出了</span>', cancelled: '<span class="tag tag-plain">取消了</span>',
+  shipped: '<span class="tag" title="在這裡按的「寄出了」，不是蝦皮的狀態">本站記：寄出了</span>', cancelled: '<span class="tag tag-plain" title="在這裡按的「取消了」，不是蝦皮的狀態">本站記：取消了</span>',
 };
 /** 賣場自己一行（好幾個賣場才有）：放在訂單編號和標籤中間，名稱長短不會讓標籤有的換行、有的沒有 */
 export const shopLine = (o, showShop) => (showShop && o.shop ? `<div class="order-shop">${shopTag(o.shop, null, showShop)}</div>` : '');
-export const orderTags = (o) => `<div class="order-head">${STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">蝦皮：已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}</div>`;
+export const orderTags = (o) => `<div class="order-head">${o.state === 'gone' ? goneTag(o.last) : STATE_TAG[o.state] ?? ''}${o.state === 'open' && o.status === '已處理' ? '<span class="tag tag-plain">蝦皮：已安排出貨</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${o.packed && o.state === 'open' ? '<span class="tag">包好了</span>' : ''}</div>`;
 /** 這筆多少錢：買家實付，沒有的話商品小計加起來（stats.orderRevenue，跟統計的營業額同一個算法）；都沒有不寫 */
 export function orderTotal(o) {
   const n = orderRevenue(o);

@@ -43,14 +43,19 @@ export const current = () => model({ shop: state.shop });
 export const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 
 /**
- * 「更新 12/15 09:00」或「貼上的清單」。好幾個賣場也只寫最新的那次（m.parsed 是全部賣場的）：
- * 換賣場分頁時標題不會變長變短、版面跳來跳去；哪個賣場那次沒撈到由 fetchLine 標出來
+ * 「更新 12/15 09:00」或「貼上的清單」（寫「更新」不寫「撈取」：使用者的說法）。選了賣場寫那個賣場自己最新一次（別的賣場比較新，不能蓋掉這個賣場比較舊）；
+ * 全部賣場寫最新的那次，各賣場各自的寫在 dataStatus
  */
 export function sourceMeta(m) {
   if (!m.box) return '還沒有清單';
   if (m.box.pending) return `貼上的 ${m.box.pending} 列還沒寫進試算表`;
-  return m.parsed?.fetchedAt ? `更新 ${shortAt(m.parsed.fetchedAt)}` : `${shortTime(m.box.readAt)} 讀取`;
+  const at = m.shop ? m.parsed?.shops.find((s) => s.shop === m.shop)?.fetchedAt : m.parsed?.fetchedAt;
+  return at ? `更新 ${shortAt(at)}` : `${shortTime(m.box.readAt)} 讀取`;
 }
+
+/** 「甲店 今天 19:50、乙店 今天 20:21」：最近一次清單是哪時撈的（選了賣場只寫那個賣場） */
+const latestRuns = (m) => shopRuns(m).filter((s) => !m.shop || s.shop === m.shop)
+  .map((s) => `${s.shop && m.shopNames.length > 1 && !m.shop ? `${shopName(s.shop, m.shopNames)} ` : ''}${runLabel(s.run, m.today)}`).join('、');
 
 /** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」；todayWord 傳 '' 就是「15:00」 */
 const runLabel = (run, today, todayWord = '今天 ') => `${run.slice(0, 10) === today ? todayWord : `${shortAt(run.slice(0, 10))} `}${run.slice(11)}`;
@@ -61,15 +66,40 @@ const shopRuns = (m) => { const times = remindTimes(); return (m.parsed?.shops ?
 const LATE_TIP = 'AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程（或它這次的回報：筆數對不上時會整批不寫）。';
 
 /**
- * 撈取時間一行，連同「還沒進來」：照 AI agent 的撈取時間（history.remindTimes），最近該進來的那一次過了一小時還沒進來，
- * 就在那個賣場後面標黃色「⚠ 今天 15:00 那次還沒進來」（點一下看怎麼辦）。例：排 09:00、15:00，16:30 時最新的還是 09:00 那次。
- * 好幾個賣場：各賣場的撈取時間寫在賣場分頁裡（shopTabs runs），這行只有還沒進來時才出現（「● 乙店 ⚠ 今天 15:00 那次還沒進來」）。
- * 一個賣場：撈取時間已經在標題（sourceMeta），一樣只有還沒進來時才出現這行
+ * 資料狀態（出貨、訂單頁的最上面）：每個賣場各自一段，試算表的讀取另外一段，不會混在一起：
+ * - 賣場：最後一次撈到的時間（寫「更新」）＋狀態。「✓ 最新」／「確認 0 單」（撈了、沒有待出貨，agent 會寫只有撈取時間的一列）／
+ *   「⚠ 15:00 那次還沒進來」（照 AI agent 的撈取時間 history.remindTimes，最近該進來的那次過了一小時還沒進來：資料可能過期）。
+ *   別的賣場比較新不會蓋掉這個賣場比較舊（每個賣場用自己的 run）。選了賣場只寫那個賣場
+ * - 試算表：讀取中／讀取失敗／要重新連線時寫出來，「畫面是 X 讀到的」：畫面留著上次讀到的資料（drawDataSync 跟著同步狀態更新）
  */
-export function fetchLine(m) {
-  const runs = shopRuns(m);
-  const late = runs.filter((s) => s.missed);
-  return late.length ? `<p class="shop-runs">${late.map((s) => `<span>${runs.length > 1 ? `${shopTag(s.shop, null, m.shopNames)} ` : ''}<span class="late" title="${esc(LATE_TIP)}">⚠ ${esc(runLabel(s.missed, m.today))} 那次還沒進來</span></span>`).join('')}</p>` : '';
+export function dataStatus(m) {
+  if (!m.box || m.box.pending || !m.parsed) return '';
+  const runs = shopRuns(m).filter((s) => !m.shop || s.shop === m.shop);
+  const many = m.shopNames.length > 1;
+  const item = (s) => {
+    const zero = !m.allLines.some((l) => l.shop === s.shop);
+    const st = s.missed ? `<span class="ds-late" title="${esc(LATE_TIP)}">⚠ ${esc(runLabel(s.missed, m.today))} 那次還沒進來，可能不是最新</span>`
+      : zero ? '<span class="ds-ok">✓ 確認 0 單</span>' : '<span class="ds-ok">✓ 最新</span>';
+    return `<li>${many ? shopTag(s.shop, null, m.shopNames) : '<span>蝦皮</span>'}<span>更新 ${esc(runLabel(s.run, m.today))}</span>${st}</li>`;
+  };
+  return `<ul class="data-status" aria-label="資料狀態">${runs.map(item).join('')}<li id="data-sync">${syncText(m)}</li></ul>`;
+}
+
+/** 試算表讀取狀態那一段（dataStatus）：沒事的時候寫幾點讀的 */
+function syncText(m) {
+  const { status, error } = sync.state;
+  const read = m.box?.readAt ? shortTime(m.box.readAt) : '';
+  const kept = read ? `，畫面是 ${read} 讀到的` : '';
+  if (status === 'syncing') return `<span class="ds-busy">${icon('refresh')}試算表讀取中…</span>`;
+  if (status === 'error') return `<span class="ds-bad" title="${esc(error ?? '')}">⚠ 試算表讀取失敗${kept}</span>`;
+  if (status === 'expired') return `<span class="ds-late">要重新連線${kept}</span>`;
+  return read ? `<span>試算表 ${read} 讀取</span>` : '';
+}
+
+/** 同步狀態變了：只換資料狀態的試算表那段（整頁重畫會打斷正在勾的人；app.js 的 onSyncStatus 呼叫） */
+export function drawDataSync() {
+  const el = document.getElementById('data-sync');
+  if (el) el.innerHTML = syncText(current());
 }
 
 /**
@@ -126,7 +156,7 @@ export const shopTag = (name, n, names = []) =>
 
 /**
  * 好幾個賣場時，頁面上面的小分頁：全部／● 甲店／● 乙店（每台裝置自己記），色點跟賣場標籤同一色。
- * runs：每格下面小字寫那個賣場哪時更新的（今天的只寫時間；還沒進來的變黃色，說明在 fetchLine）——揀貨單、訂單頁用，不另外佔一行
+ * runs：每格下面小字寫那個賣場哪時更新的（今天的只寫時間；還沒進來的變黃色，說明在 dataStatus）——揀貨單、訂單頁用，不另外佔一行
  */
 export function shopTabs(m, { runs = false } = {}) {
   if (m.shopNames.length < 2) return '';
@@ -164,8 +194,13 @@ export function drawShopCtx() {
 }
 
 /** 最新一次沒撈到、還沒確認的訂單（state 'gone'）：訂單頁範圍的名稱、訂單和揀貨單上的標籤。用詞規則見 CLAUDE.md（蝦皮那邊的加「蝦皮：」，可能是漏撈，不說死） */
-export const GONE_LABEL = '要確認';
-export const GONE_TAG = '<span class="tag tag-warn">蝦皮：沒看到了</span>';
+export const GONE_LABEL = '待確認';
+/**
+ * 最新一次撈取沒有、還沒確認的訂單的標籤（訂單卡、提醒）。不寫「蝦皮：…」：這是網站比對清單的結果，不是蝦皮的狀態。
+ * last：這筆最後一次出現在清單的撈取時間（滑過看）
+ */
+export const goneTag = (last = '') => `<span class="tag tag-warn tag-long"${last ? ` title="最後一次出現在清單：${esc(last)}"` : ''}>待確認：訂單未出現在最近一次待出貨清單</span>`;
+export const GONE_TAG = '<span class="tag tag-warn">待確認</span>';
 
 /** 最新一次沒撈到、還沒確認的訂單有幾筆（訂單頁的「要確認」） */
 export const goneCount = (m) => m.orders.filter((o) => o.state === 'gone').length;
@@ -173,7 +208,8 @@ export const goneCount = (m) => m.orders.filter((o) => o.state === 'gone').lengt
 /** 最新一次沒撈到、還沒確認的訂單：提醒確認（寄出了？取消了？），點「去確認」跳到訂單頁的「要確認」。標籤跟訂單卡上的一樣 */
 export function goneNote(m) {
   const n = goneCount(m);
-  return n ? alertRow({ title: `${GONE_TAG}${n} 筆訂單這次在蝦皮的待出貨裡沒看到了`, sub: '要確認寄出了還是取消了', link: '<a href="#orders" data-action="show-gone">去確認 ›</a>' }) : '';
+  const at = latestRuns(m);
+  return n ? alertRow({ title: `${GONE_TAG}${n} 筆訂單未出現在最近一次待出貨清單`, sub: `${at ? `最近一次清單：${esc(at)}。` : ''}要確認寄出了還是取消了`, link: '<a href="#orders" data-action="show-gone">去確認 ›</a>' }) : '';
 }
 
 /**

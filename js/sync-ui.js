@@ -175,8 +175,14 @@ export const ACTIONS = {
   reload: () => { db.saveNow(); location.reload(); },
   'sign-in': () => signIn(), // 必須在點擊事件中同步呼叫（會開 Google 彈窗）
   'choose-sheet': () => chooseSheet(),
-  'sync-now': () => {
+  'sync-now': (el) => {
     if (!sync.auth.hasValidToken() && sync.auth.isAuthReady()) return signIn(); // 過期了：直接重新登入（同步打開彈窗）
-    sync.syncNow().then(() => { if (sync.state.status === 'error') toast(`讀取失敗：${sync.state.error}`, 'error'); else toast('已重新讀取'); });
+    if (sync.state.status === 'syncing' || el.disabled) return; // 讀取中：不要再按一次
+    // 讀取中按鈕轉圈、不能按；讀完照結果提示。失敗時畫面留著上次讀到的資料（資料狀態那行寫「畫面是 X 讀到的」）
+    el.disabled = true; el.classList.add('is-busy');
+    sync.syncNow().then(() => {
+      el.disabled = false; el.classList.remove('is-busy');
+      if (sync.state.status === 'error') toast(`讀取失敗：${sync.state.error}。畫面是上次讀到的資料`, 'error'); else toast('已重新讀取', 'success');
+    });
   },
 };

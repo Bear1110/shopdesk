@@ -9,7 +9,7 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, modal, esc, icon, toast, formModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
-import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, zoomThumb } from './view.js';
+import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, zoomThumb } from './view.js';
 import { URGENCY_TAG, itemsBrief } from './order-view.js';
 import { shortAt } from './time.js';
 
@@ -26,7 +26,7 @@ function dueChip(m) {
 
 function emptyPick(m) {
   if (state.pickDue && shownLines(m).length) return `今天沒有到期的訂單。再點一次「${DUE_LABEL}」看全部。`;
-  if (m.batch) return '這批的訂單都包好了，或在蝦皮的待出貨裡沒看到了。按「結束這批」。';
+  if (m.batch) return '這批的訂單都包好了，或未出現在最近一次待出貨清單。按「結束這批」。';
   return m.lines.length ? '沒有要揀的：都揀好或包好了 🎉' : noPending(m);
 }
 
@@ -84,11 +84,11 @@ export function renderPick() {
           ${refreshBtn('btn-outline')}
         </div>
       </div>
-      ${fetchLine(m)}
+      ${dataStatus(m)}
       ${alertsOf([
         active && batches.isStale(m.batch, m.today) && alertRow({ title: `${esc(m.batch.no)} 是 ${esc(shortAt(String(m.batch.started_at).slice(0, 10)))} 開始的，還沒結束`, sub: '揀完、包完了就按「結束這批」；開錯或試按的可以「取消這批」（不記紀錄）', link: '<button type="button" class="btn btn-outline btn-sm" data-action="end-batch">處理…</button>' }),
         !problem && goneNote(m),
-        active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單在蝦皮的待出貨裡沒看到了，商品不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
+        active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單未出現在最近一次待出貨清單，商品先不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
       ])}
       ${problem || `<div class="stat-tiles cols-3 pick-stats">${tile('還沒揀', `${s.items - s.pickedItems}<small> 種</small>`)}${tile('還要拿', `${s.units - s.pickedUnits}<small> 件</small>`)}${tile('還沒揀完', `${toPick}<small> 筆訂單</small>`)}</div>
       <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>

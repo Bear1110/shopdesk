@@ -8,7 +8,7 @@ import { APP_NAME } from './config.js';
 import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
-import { page, state, current, setRender, runPendingScroll, zoomPhoto, drawShopCtx } from './view.js';
+import { page, state, current, setRender, runPendingScroll, zoomPhoto, drawShopCtx, drawDataSync } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as packPage from './pack-page.js';
@@ -38,6 +38,7 @@ function onSyncStatus() {
   }
   syncUi.renderSyncPill();
   syncUi.drawBanner();
+  drawDataSync();
   syncUi.updateAutoReconnect();
   settingsPage.refreshSettingsIfIdle();
 }
