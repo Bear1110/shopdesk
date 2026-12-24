@@ -19,6 +19,15 @@
   - 不要換頁就重設成全部（破壞原本的意圖），也不要跳提醒或確認視窗（煩）。
 - 斷點：手機 < 600、平板 600–899、電腦 ≥ 900。手機上表格在卡片裡左右滑、第一欄固定；整頁**不能**左右捲（`tools/shot.mjs` 會檢查）。
 
+## 設計 token（`css/style.css` 的 `:root`）
+
+- 底色 `--bg-primary` #F6F5F2、卡片 `--bg-card` #FFFFFF、主色 `--accent` #B45326、字 `--text-primary` #252525／`--text-secondary` #626262／`--text-muted` #707070。
+- 狀態色：成功 `--green` #16794F、警告 `--yellow` #B7791F（只給框線、圖示；**黃色的字用 `--yellow-ink`**）、危險 `--red` #B42318。
+- 文字色在卡片、底色、輸入框上都要過 WCAG AA 4.5:1，主色按鈕上的白字也是（`test/contrast.test.mjs` 會擋）。顏色不是唯一的訊號：狀態一定配字或圖示（✓ ⚠）。
+- 間距 8 的倍數（`--space`）；圓角卡片 12px（`--radius`）、按鈕和小卡 8px（`--radius-sm`）。
+- 字：內文 15px（設定可調大），卡片標題約 18px，重點數字約 25px。
+- 手機（`pointer: coarse`）按鈕、篩選、選單至少 44px 高（`tools/flows.mjs` 會檢查）；鍵盤焦點用全站的 `:focus-visible` 框，元件不要自己 `outline: none`。
+
 ## 卡片標題列（`.card-header`）
 
 ```

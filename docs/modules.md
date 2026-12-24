@@ -26,7 +26,7 @@
 | --- | --- |
 | `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#pack`、`#pack=<揀貨單的 key>`、`#orders`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
 | `tabbar.js` | 手機底部分頁列：往下滑縮成左下角一顆小圓，往上滑、點它、換頁、回到最上面展開。只切 `<html>` 的 `tabbar-collapsed`，樣式在 CSS（毛玻璃膠囊）。來自 reze-helper，改了要想想要不要改回骨架 |
-| `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（`sourceMeta`、每個賣場和試算表的資料狀態 `dataStatus`／`drawDataSync`、沒有清單）、對應標示（`nameWithMark`：›／未對應／待確認對應）、賣場小分頁（`shopTabs`：色點同賣場標籤；傳 `runs` 每格下面寫那個賣場哪時更新，揀貨單和訂單頁用）、導覽列上的目前賣場（`drawShopCtx`：頁面有賣場分頁才顯示，點了換）和賣場標籤（`shopTag`：色點照賣場順序、寫短名 `orders.shopShort`）、「還沒進來」那行（`fetchLine`，只列沒進來的賣場）、「要確認」的提醒、蝦皮商品旁的「›」「未對應」（`nameWithMark`，揀貨單和訂單共用）、點商品照片放大（`zoomThumb`／`zoomPhoto`，揀貨和包貨共用；`goto-product`、`zoom-photo` 的動作在 `app.js`）、沒填賣價的「沒填價格 ›」（`priceMark`，商品列表和統計共用）、提醒列（`alertRow`／`alertsOf`）、手機換短字的按鈕字（`labels`）、清單下面的「再顯示」（`moreBtn`，商品頁和統計頁共用）、數字卡（`tile`，傳 press 變成可以點的切換鈕）和卡上的大錢（`bigMoney`）、換頁或重畫（`go`） |
+| `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（`sourceMeta`、每個賣場和試算表的資料狀態 `dataStatus`／`drawDataSync`、沒有清單）、對應標示（`nameWithMark`：›／未對應／待確認對應）、賣場小分頁（`shopTabs`：色點同賣場標籤；傳 `runs` 每格下面寫那個賣場哪時更新，揀貨單和訂單頁用）、導覽列上的目前賣場（`drawShopCtx`：頁面有賣場分頁才顯示，點了換）和賣場標籤（`shopTag`：色點照賣場順序、寫短名 `orders.shopShort`）、「還沒進來」那行（`fetchLine`，只列沒進來的賣場）、「要確認」的提醒、蝦皮商品旁的「›」「未對應」（`nameWithMark`，揀貨單和訂單共用）、點商品照片放大（`zoomThumb`／`zoomPhoto`，揀貨和包貨共用；`goto-product`、`zoom-photo` 的動作在 `app.js`）、沒填賣價的「沒填價格 ›」（`priceMark`，商品列表和統計共用）、提醒列（`alertRow`／`alertsOf`）、手機換短字的按鈕字（`labels`）、清單下面的「再顯示」（`moreBtn`，商品頁和統計頁共用）、數字卡（`tile`，傳 press 變成可以點的切換鈕）和卡上的大錢（`bigMoney`）、換頁或重畫（`go`）、出貨總覽三張卡（`shipOverview`）、新手三步驟（`onboarding`） |
 | `pick-page.js` | 出貨區的揀貨單：還要揀的商品、開始揀貨（選這批要哪幾筆）／結束批次、打勾、列印、揀完了（複製訂單編號、開賣家中心、開始包這批） |
 | `pack-page.js` | 出貨區的包貨：一次一筆、每個商品打勾才能包好、跳過、打訂單編號找那一筆（即時篩、Enter 跳）；還沒揀的標出來、寫去哪裡拿，也能開只有這筆的揀貨單；有訂單連結就能在蝦皮開啟；這批的排前面 |
 | `order-view.js` | 訂單的顯示片段（訂單卡、包貨共用：編號＋總額、標籤、備註、商品名稱、`itemsBrief`）和包好一筆（`packOne`：扣庫存、提示、復原） |
@@ -56,7 +56,7 @@
 | `packing.js` | 畫面寫的勾選（marks）：揀好了、包好了／取消包好（＋扣庫存，扣了哪幾批記在 settings `shipped.*`；已經包好的不重扣 `isPacked`，取消前寫會加回幾件 `shippedUnits`；對應待確認的不扣）、加勾選＋復原（`addMarks`／`removeMarks`） |
 | `photos.js` | 商品照片（壓縮、張數和總量上限） |
 | `lists.js` | 使用者可以自己加的清單（狀態、狀況、原因、地點） |
-| `batch.js` | 揀貨批次（開始、結束、取消 `cancel`、不是今天開的 `isStale`、揀貨中新進來的訂單） |
+| `batch.js` | 揀貨批次（開始、結束、取消 `cancel`、不是今天開的 `isStale`、揀貨中新進來的訂單）、揀貨例外（`issues`／`setIssue`／`issueText`，settings `batch.issues`） |
 | `history.js` | 同步時：出貨了的訂單把包好時間寫進包貨紀錄、清掉勾選；欄位對應的設定 `aliasSettings` |
 | `inbox.js` | 訂單紀錄最後一段的本機副本（`inbox` 表，不同步）、貼上的清單（同步時接在訂單紀錄下面） |
 | `logs.js` | 要接在紀錄分頁最下面的列（揀貨紀錄、庫存異動）先排隊，同步時寫上去 |
