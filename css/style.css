@@ -1316,6 +1316,8 @@ button.stat-tile.active { border-color: var(--accent); background: var(--accent-
 .chart + * { margin-top: 22px; }
 .chart:last-child { margin-bottom: 20px; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; }
+.bar-none .bar-stack { background: repeating-linear-gradient(135deg, var(--border-color) 0 2px, transparent 2px 6px); opacity: 0.7; border-radius: 4px 4px 0 0; }
+.legend-none { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; background: repeating-linear-gradient(135deg, var(--border-color) 0 2px, transparent 2px 6px); border: 1px solid var(--border-color); }
 .stat-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 4px; }
 .stat-table th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 0.8rem; padding: 4px 6px; border-bottom: 1px solid var(--border-color); }
 .stat-table td { padding: 6px; border-bottom: 1px solid var(--border-color); vertical-align: top; }

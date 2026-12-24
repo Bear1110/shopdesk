@@ -215,7 +215,7 @@ function statTiles(rows) {
   let qty = 0, value = 0, estimated = 0;
   for (const r of rows) { qty += r.s.qty; value += r.worth.value; estimated += r.worth.estimated; }
   return tile('商品種類', fmt(rows.length, 0)) + tile('庫存件數', fmt(qty, 0))
-    + tile('庫存價值', value ? bigMoney(value) : '—', estimated ? '<span class="stat-note">部分用售價估</span>' : '');
+    + tile('庫存價值', value ? bigMoney(value) : '—', estimated ? `<span class="stat-note">成本 $${fmt(value - estimated, 0)} ＋ 售價估 $${fmt(estimated, 0)}</span>` : '');
 }
 
 /** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */

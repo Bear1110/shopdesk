@@ -46,14 +46,15 @@ function delta(now, before, label) {
 }
 
 /**
- * 長條圖（每天、星期幾、幾點）：bars [{ label, title, segs: [{ v, cls }] }]，ticks 要寫字的 x 標籤（其他留空，太擠）。
+ * 長條圖（每天、星期幾、幾點）：bars [{ label, title, segs: [{ v, cls }], none }]，ticks 要寫字的 x 標籤（其他留空，太擠）。
+ * none：那天沒有資料（訂單紀錄還沒開始），畫成斜線底的空格，不畫成 0。
  * 堆疊的每一段用 cls 上色（賣場：shop-cN；單一系列：沒有 cls 用主色）。maxLabel：最上面刻度怎麼寫（錢加 $）
  */
 function bars(list, { ticks = () => true, maxLabel = (n) => fmt(n, 0) } = {}) {
   const max = Math.max(1, ...list.map((b) => b.segs.reduce((n, s) => n + s.v, 0)));
   return `<div class="chart" role="img" aria-label="${esc(list.map((b) => b.title).join('；'))}">
     <span class="chart-max">${maxLabel(max)}</span>
-    <div class="bars">${list.map((b, i) => `<div class="bar" title="${esc(b.title)}">
+    <div class="bars">${list.map((b, i) => `<div class="bar${b.none ? ' bar-none' : ''}" title="${esc(b.title)}">
       <div class="bar-stack">${b.segs.filter((s) => s.v).map((s) => `<span class="seg ${s.cls ?? ''}" data-h="${(s.v / max) * 100}"></span>`).join('')}</div>
       <span class="bar-x">${ticks(i) ? esc(b.label) : ''}</span></div>`).join('')}</div></div>`;
 }
@@ -86,7 +87,7 @@ export function renderStats(arg) {
     </div>` : '';
   const empty = problem || (s && !s.orders && !s.cancelled ? `<div class="empty-state">這段期間沒有訂單。${s.undated ? `（有 ${s.undated} 筆訂單沒有下單時間、也沒有撈取時間，不知道是哪天的，沒算）` : ''}</div>` : '');
   const body = empty && !stockOnly ? () => card(`${view === 'overview' ? HOW : ''}${empty}`) : {
-    overview: () => overviewCard(s, r, m, orders) + highlights(s, stock(), m.shop),
+    overview: () => overviewCard(s, r, m, orders, start) + highlights(s, stock(), m.shop),
     products: () => topCard(s),
     buyers: () => buyerCard(s) + patternCard(s),
     stock: () => stockCard(stock()),
@@ -95,7 +96,7 @@ export function renderStats(arg) {
   page.innerHTML = `
     <section class="card stats-head">
       <div class="card-header">
-        <h3>${icon('chart')}統計<small class="card-meta">${stockOnly ? '全部賣場 · 今天的庫存' : `${esc(shortAt(r.from))}～${esc(shortAt(r.to))} · ${s.days.length} 天`}</small></h3>
+        <h3>${icon('chart')}統計<small class="card-meta">${stockOnly ? '全部賣場 · 今天的庫存' : `${esc(shortAt(r.from))}～${esc(shortAt(r.to))} · ${s.days.length} 天${start && start > r.from ? ` · 資料從 ${esc(shortAt(start))} 開始` : ''}`}</small></h3>
         ${stockOnly ? '' : `<div class="header-actions">${shopTabs(m)}${seg('stats-period', '期間', PERIODS, period)}</div>`}
       </div>
       ${custom}
@@ -124,7 +125,7 @@ const HOW = guide('數字怎麼算', `從試算表「訂單紀錄」算（只讀
   商品的營業額：照小計的比例分這筆訂單的實付（含運費、折扣），所以加起來等於營業額。回頭客：這段期間下單 2 次以上的買家。`);
 
 /** 總覽：數字卡（跟前一段比）、每天、各賣場 */
-function overviewCard(s, r, m, orders) {
+function overviewCard(s, r, m, orders, start) {
   const prev = r.comparable ? periodStats(orders, { from: r.prevFrom, to: r.prevTo }) : null; // 跟前一段一樣長的比
   const vs = (now, before) => (prev ? delta(now, before, `${prev.from}～${prev.to}`) : '');
   return card(`${HOW}
@@ -136,7 +137,7 @@ function overviewCard(s, r, m, orders) {
         ${tile('買家', s.buyers.length ? `${fmt(s.buyers.length, 0)} <small>位</small>` : '—', note(s.buyers.length ? `回頭客 ${s.returning} 位（${pct(s.returning, s.buyers.length)}）` : '訂單沒有買家帳號'))}
         ${tile('取消', `${fmt(s.cancelled, 0)} <small>筆</small>`, note(`佔 ${pct(s.cancelled, s.orders + s.cancelled)}，不算進其他數字`))}
       </div>
-      ${dailyChart(s, m)}
+      ${dailyChart(s, m, start)}
       ${m.multiShop && s.shops.length > 1 ? shopTable(s, m) : ''}`);
 }
 
@@ -167,8 +168,8 @@ function patternCard(s) {
     </div>`);
 }
 
-/** 每天的長條：可以換看訂單／營業額／件數；看全部賣場、有好幾個時照賣場分顏色 */
-function dailyChart(s, m) {
+/** 每天的長條：可以換看訂單／營業額／件數；看全部賣場、有好幾個時照賣場分顏色。start 之前的日子沒有紀錄（不是 0 單），另外畫 */
+function dailyChart(s, m, start) {
   const metric = choice('metric', METRICS, 'orders');
   const stacked = m.multiShop;
   const order = (shop) => m.shopNames.indexOf(shop);
@@ -179,7 +180,10 @@ function dailyChart(s, m) {
   const step = Math.ceil(n / 6); // x 軸最多寫 6、7 個日期（手機放得下）；最後一天一定寫，太靠近它的那個不寫
   const tick = (i) => i === n - 1 || (i % step === 0 && n - 1 - i >= step * 0.6);
   return `<div class="stat-h-row"><h4 class="stat-h">每天</h4>${seg('stats-metric', '看什麼', METRICS, metric)}</div>
-    ${bars(s.days.map((d) => ({ label: shortAt(d.day), title: title(d), segs: segsOf(d) })), { ticks: tick, maxLabel: show })}
+    ${bars(s.days.map((d) => (start && d.day < start
+    ? { label: shortAt(d.day), title: `${d.day}：沒有資料（訂單紀錄從 ${start} 開始）`, segs: [], none: true }
+    : { label: shortAt(d.day), title: title(d), segs: segsOf(d) })), { ticks: tick, maxLabel: show })}
+    ${start && s.days[0]?.day < start ? `<p class="chart-legend"><span><span class="legend-none" aria-hidden="true"></span>斜線：沒有資料（訂單紀錄從 ${esc(shortAt(start))} 開始），不是沒賣</span></p>` : ''}
     ${stacked ? `<p class="chart-legend">${m.shopNames.map((x) => shopTag(x, null, m.shopNames)).join('')}</p>` : ''}`;
 }
 
@@ -259,7 +263,7 @@ const STOCK_COLS = {
   sold: ['30 天賣', (x) => fmt(x.s.sold30, 0)],
   last: ['上次賣', (x) => (x.last ? esc(shortAt(x.last)) : '沒賣過')],
   expiry: ['到期', (x) => `${esc(x.s.expiry.replaceAll('-', '/'))}${x.s.expiryStatus === 'expired' ? ' <span class="tag tag-bad">過期了</span>' : ''}`],
-  worth: ['壓的錢', (x) => (x.worth.value ? money(x.worth.value) : '—')],
+  worth: ['壓的錢', (x) => (x.worth.value ? `${money(x.worth.value)}${x.worth.estimated ? ' <span class="tag tag-plain" title="有批次沒填成本，用售價估">含售價估</span>' : ''}` : '—')],
 };
 const items = (n) => `${fmt(n, 0)} <small>項</small>`;
 /**
@@ -283,7 +287,7 @@ const STOCK_LISTS = {
       return [items(d.lists.idle.length), worth ? `壓 ${money(worth)}` : `${d.w.days} 天沒賣`];
     } },
   worth: { label: '壓最多錢', tileLabel: '壓的錢', cols: ['worth', 'qty'], wide: ['sold', 'left'], none: '還沒填成本或售價，算不出壓多少錢。',
-    tile: (d) => [d.worth ? bigMoney(d.worth) : '—', `${fmt(d.inStock, 0)} 種有庫存${d.estimated ? '，部分用售價估' : ''}`] },
+    tile: (d) => [d.worth ? bigMoney(d.worth) : '—', d.estimated ? `成本 ${money(d.worth - d.estimated)} ＋ 售價估 ${money(d.estimated)}` : `${fmt(d.inStock, 0)} 種有庫存，都用成本算`] },
 };
 
 /** 賣不動那張清單的標題右邊（選幾天）和說明 */
@@ -311,7 +315,7 @@ function stockCard(d) {
       ${list.slice(0, shown.stock).map((x) => `<tr><td>${productLink(x.p)}</td>${cols.map((c) => `<td class="${c.cls}">${STOCK_COLS[c.key][1](x)}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>${more('stock', list.length)}` : '';
   const idle = cur === 'idle' ? idleExtras(d) : { head: '', hint: '' };
-  const hint = idle.hint || (!list.length ? L.none : cur === 'worth' && d.estimated ? '沒填成本的用售價估，會比真的成本高。' : '');
+  const hint = idle.hint || (!list.length ? L.none : cur === 'worth' && d.estimated ? `其中 ${money(d.estimated)} 是沒填成本、用售價估的（會比真的成本高）；標「含售價估」的商品補上成本就準了。` : '');
   return card(`
     <div class="card-header"><h3>${icon('box')}庫存健康${info(`全部賣場的訂單，不管上面選哪個賣場。\n快賣完：照最近 30 天的賣法，${LOW_DAYS} 天內會賣完（沒訂單的用以前盤點表的推估）。\n賣完了：沒庫存，但最近 30 天有人買，最該補貨。\n快過期：有庫存、最早的一批 ${EXPIRY_DAYS} 天內到期（或已經過期）。\n賣不動：有庫存、最近幾天（可以選）一件都沒賣，壓的錢多的在前面。\n壓的錢：每批用進價，沒填用商品成本，再沒有用售價估。`)}<small class="card-meta">全部賣場 · ${fmt(d.inStock, 0)} 種有庫存</small></h3></div>
     <div class="stat-tiles stock-tiles">${Object.keys(STOCK_LISTS).map((k) => tileBtn(k)).join('')}</div>

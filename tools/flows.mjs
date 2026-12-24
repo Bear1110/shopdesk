@@ -429,8 +429,10 @@ await check('統計：營業額只算有價格的（A1 買家實付 598）、總
 await check('統計：六張數字卡（營業額、訂單、件數、平均一筆、買家、取消）', await js(`[...document.querySelectorAll('.stat-tiles.cols-6 .stat-tile > span')].map((e) => e.textContent).join(',') === '營業額,訂單,件數,平均一筆,買家,取消'`));
 await check('統計：四個分頁（總覽／商品／買家／庫存），總覽有三塊重點各自「看全部 ›」', await js(`[...document.querySelectorAll('.sub-tabs a')].map((a) => a.textContent).join(',') === '總覽,商品,買家,庫存' && document.querySelectorAll('.stat-see-all').length === 3`));
 await check('統計：好幾個賣場時長條照賣場分顏色、有圖例', await js(`!!document.querySelector('.seg.shop-c0') && !!document.querySelector('.chart-legend .shop-tag')`));
+await check('統計：訂單紀錄開始前的日子畫成「沒有資料」（不是 0），標題寫資料從哪天開始、有圖例', await js(`document.querySelectorAll('.chart .bar-none').length > 0 && document.querySelector('.chart .bar-none .seg') === null && document.querySelector('.stats-head .card-meta').textContent.includes('資料從') && !!document.querySelector('.legend-none')`), await js(`document.querySelectorAll('.chart .bar-none').length + ' / ' + document.querySelector('.stats-head .card-meta')?.textContent`));
 await click('.stat-list a[data-list="expiring"]');
 await check('統計：總覽庫存欄點「快過期」直接到庫存分頁的那張清單', (await js('location.hash')) === '#stats=stock' && (await js(`document.querySelector('.stock-tiles .stat-tile.active')?.dataset.list`)) === 'expiring');
+await check('統計：庫存「壓的錢」寫清楚成本和用售價估的各多少', await js(`(() => { const t = document.querySelector('.stock-tiles .stat-tile[data-list="worth"]')?.textContent ?? ''; return t.includes('成本') && (t.includes('售價估') || t.includes('都用成本算')); })()`), await js(`document.querySelector('.stock-tiles .stat-tile[data-list="worth"]')?.textContent`));
 await click('.stock-tiles .stat-tile[data-list="low"]');
 await go('#stats');
 await click('.stat-see-all[href="#stats=products"]');
