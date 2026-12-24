@@ -306,7 +306,8 @@ export const shopeeBrands = (products) => [...new Set(products.map((p) => normBr
 
 /**
  * 揀貨單用：蝦皮商品鍵 → { location, note, image, productId }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }；normal：正常的狀況，清單第一個）。地點取可以出貨的批（goodLots）裡最早到期的那一批（先到期先出），有好幾個地點就列前兩個
- * 也帶對應檢查要的（keys.matchIssue）：brand 這個商品的品牌、brands 所有商品的品牌、ok 確認過沒錯的身分、owners 這個身分記在幾個商品上（只有好幾個時才有）
+ * 也帶對應檢查要的（keys.matchIssue）：brand／nbrand 這個商品的品牌（原樣／normBrand 過）、brands 所有商品的品牌、ok 確認過沒錯的身分、owners 這個身分記在幾個商品上（只有好幾個時才有）。
+ * stock 給空的 Map 也可以（只要對應、不要庫存時，例如 catalog.learnKeys）
  */
 export function shopeeIndex(products, stock, { photos = {}, normal = LIST_DEFAULTS.condition[0], today = '', ok = new Set() } = {}) {
   const out = {};
@@ -318,7 +319,7 @@ export function shopeeIndex(products, stock, { photos = {}, normal = LIST_DEFAUL
     const good = goodLots(stockOf(stock, p.id), normal, today);
     const locs = [...new Set(good.map((l) => l.location).filter(Boolean))];
     // available：可以出的件數（狀況正常、沒過期的批相加），揀貨單比要拿的少就提醒
-    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', available: good.reduce((n, l) => n + (Number(l.qty) || 0), 0), productId: p.id, label: productLabel(p), image: photos[p.id] || p.image || '', brand: p.brand ?? '', brands, ok }; // 照片：自己拍的 > 商品的圖片網址（揀貨單沒有才用蝦皮的）
+    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', available: good.reduce((n, l) => n + (Number(l.qty) || 0), 0), productId: p.id, label: productLabel(p), image: photos[p.id] || p.image || '', brand: p.brand ?? '', nbrand: normBrand(p.brand), brands, ok }; // 照片：自己拍的 > 商品的圖片網址（揀貨單沒有才用蝦皮的）
     for (const k of shopeeOf(p)) out[k] = owners.get(k) > 1 ? { ...info, owners: owners.get(k) } : info;
   }
   return out;

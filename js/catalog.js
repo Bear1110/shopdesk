@@ -3,7 +3,7 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { shopeeOf, shopeeBrands, joinKeys, productLabel, priceChanges } from './inventory.js';
+import { shopeeOf, shopeeIndex, joinKeys, productLabel, priceChanges } from './inventory.js';
 import * as auth from './cloud/auth.js';
 import { sameKey } from './stock-import.js';
 import { itemKeys, matchIssue } from './keys.js';
@@ -84,23 +84,16 @@ export function confirmMatch(keys) {
  * 錯的對應一學就擴散到其他身分，越錯越多。回傳有沒有改
  */
 export function learnKeys(lines) {
-  const products = db.all('catalog');
-  const owner = new Map();
-  const shared = new Set(); // 記在好幾個商品上的身分
-  for (const p of products) for (const k of shopeeOf(p)) { if (owner.has(k)) shared.add(k); owner.set(k, p.id); }
-  const brands = shopeeBrands(products);
-  const ok = matchOk();
+  const index = shopeeIndex(db.all('catalog'), new Map(), { ok: matchOk() }); // 跟揀貨、包好用同一份對應（含 owners、品牌）
   const add = new Map(); // 商品 id → 要加的鍵
   for (const l of lines) {
     const keys = itemKeys(l);
-    if (keys.some((k) => shared.has(k))) continue;
-    const ids = new Set(keys.map((k) => owner.get(k)).filter(Boolean));
-    if (ids.size !== 1) continue;
-    const [id] = ids;
-    if (matchIssue(l, { brand: db.get('catalog', id)?.brand, brands, ok })) continue;
+    const hits = keys.map((k) => index[k]).filter(Boolean);
+    if (new Set(hits.map((h) => h.productId)).size !== 1 || matchIssue(l, index, keys)) continue;
+    const id = hits[0].productId;
     for (const k of keys) {
-      if (owner.has(k)) continue;
-      owner.set(k, id);
+      if (index[k]) continue;
+      index[k] = hits[0];
       if (!add.has(id)) add.set(id, []);
       add.get(id).push(k);
     }

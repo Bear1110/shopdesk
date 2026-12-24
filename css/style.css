@@ -1054,11 +1054,11 @@ details.guide .pick-list { margin-top: 8px; }
 .shop-dot.late.active .seg-sub { opacity: 1; font-weight: 600; }
 /* 訂單裡對到自己商品的：下面一行小字寫蝦皮的名稱 */
 .item-shopee { display: block; font-size: 0.8rem; }
-/* 「還沒進來」那行（view.fetchLine）：AI agent 那次過了一小時還沒進來的賣場才列（各賣場更新時間寫在賣場分頁裡） */
 @keyframes spin { to { transform: rotate(360deg); } }
 /* 讀取中的按鈕（重新讀取）：圖示轉圈、不能按 */
-.btn.is-busy .i { animation: spin 1s linear infinite; }
+.btn.is-busy .i, .data-status .ds-busy .i { animation: spin 1s linear infinite; }
 .btn.is-busy { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .btn.is-busy .i, .data-status .ds-busy .i { animation: none; } }
 /* 資料狀態（view.dataStatus）：每個賣場一段、試算表一段，窄的時候換行 */
 .data-status { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: -4px 0 10px; padding: 0; font-size: 0.82rem; color: var(--text-secondary); }
 .data-status li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
@@ -1067,7 +1067,6 @@ details.guide .pick-list { margin-top: 8px; }
 .data-status .ds-ok { color: var(--green); }
 .data-status .ds-late { color: var(--yellow); font-weight: 600; }
 .data-status .ds-bad { color: var(--red); font-weight: 600; }
-.data-status .ds-busy .i { animation: spin 1s linear infinite; }
 /* 賣場的顏色：照順序給，跑過 dataviz 的 validate_palette（色弱也分得開、在淺色底上夠清楚）；避開主色（橘），不然選著的分頁上色點看不到 */
 .shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #c2416b; } .shop-c2 { --shop: #2a9d8f; } .shop-c3 { --shop: #8a5cc7; } .shop-c4 { --shop: #b0892a; } .shop-cx { --shop: var(--text-secondary); }
 /* 商品列表：品牌跟名稱同一行（少一行，一個畫面看得到多一點）；沒庫存的數量淡掉 */

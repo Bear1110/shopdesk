@@ -8,7 +8,7 @@ import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
-import { $, modal, esc, icon, toast, formModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
+import { $, modal, esc, icon, toast, formModal, confirmModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
 import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, zoomThumb } from './view.js';
 import { URGENCY_TAG, itemsBrief } from './order-view.js';
 import { shortAt } from './time.js';
@@ -211,7 +211,7 @@ function endBatch() {
     title: '結束這批',
     fields: [],
     extra: `<p>${esc(m.batch.no)}：揀好 <b>${st.picked}</b>／${st.units} 件。</p>
-      ${st.unfinished.length ? `<div class="alert-row alert-warn">${icon('alert')}<div><b>還有 ${st.units - st.picked} 件沒揀（${st.unfinished.length} 筆訂單）</b><span>結束後這幾筆留到下一批；已經揀好的那幾件照樣打勾。結束不會算包好、不會扣庫存。</span></div></div>` : '<p class="form-hint">這批都揀完了。結束不會算包好、不會扣庫存。</p>'}
+      ${st.unfinished.length ? alertRow({ title: `還有 ${st.units - st.picked} 件沒揀（${st.unfinished.length} 筆訂單）`, sub: '結束後這幾筆留到下一批；已經揀好的那幾件照樣打勾。結束不會算包好、不會扣庫存。' }) : '<p class="form-hint">這批都揀完了。結束不會算包好、不會扣庫存。</p>'}
       <p class="form-hint">會在試算表的「${esc(sync.tabTitle(PICK_LOG_TAB))}」分頁記一列（開始、結束、件數）。</p>`,
     submitLabel: st.unfinished.length ? `沒揀完也結束` : '結束這批',
     onSave() {
@@ -227,15 +227,14 @@ function cancelBatch() {
   const m = current();
   if (!m.batch) return;
   const st = batchStats(m.batch.orders, m.allLines, m.marks);
-  formModal({
+  confirmModal({
     title: '取消這批',
-    fields: [],
-    extra: `<p>${esc(m.batch.no)}（${m.batch.orders.size} 筆訂單）當作沒開始過：</p>
+    body: `<p>${esc(m.batch.no)}（${m.batch.orders.size} 筆訂單）當作沒開始過：</p>
       <ul class="plain-list"><li><b>不記</b>揀貨紀錄（統計不會多一批）</li><li>這批還沒包好的訂單，揀貨的勾拿掉（目前揀好 ${st.picked} 件），回到還沒揀</li><li>已經包好的不動、庫存不動</li></ul>
       <p class="form-hint">開錯、試按的才用。真的揀完了請用「結束這批」。</p>`,
-    submitLabel: '取消這批',
-    onSave() { const now = current(); if (now.batch) batches.cancel(now.batch, now.marks); },
-    afterSave() { toast(`${m.batch.no} 已取消`); render(); },
+    label: '取消這批',
+    run() { const now = current(); if (now.batch) batches.cancel(now.batch, now.marks); },
+    after() { toast(`${m.batch.no} 已取消`); render(); },
   });
 }
 
@@ -252,7 +251,7 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc =
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}
     ${img}
-    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key, keys: p.keys, held: p.held, go: !img })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length
+    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key, keys: p.keys, held: p.held, shopee: [p.product, p.variant].filter(Boolean).join(' · '), go: !img })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`

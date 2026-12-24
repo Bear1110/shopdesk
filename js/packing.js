@@ -31,7 +31,7 @@ export function pack(orderNo, { lines: all, products, marks }) {
   let held = 0;
   for (const l of lines) {
     const info = infoOf(l, products);
-    if (info && matchIssue(l, info)) held += l.qty;
+    if (matchIssue(l, products)) held += l.qty;
     else if (info?.productId) need.set(info.productId, (need.get(info.productId) ?? 0) + l.qty);
     else unmapped += l.qty;
   }
@@ -52,29 +52,26 @@ export function pack(orderNo, { lines: all, products, marks }) {
   return { shipped, short, unmapped, held };
 }
 
-/** 包好時扣了幾件（取消包好會加回去的）：確認視窗寫影響用 */
-export function shippedUnits(orderNo) {
-  try { return JSON.parse(db.getSetting(shippedKey(orderNo)) || '[]').reduce((n, r) => n + r.taken.reduce((k, t) => k + t.n, 0), 0); } catch { return 0; }
+/** 包好時扣了哪幾批（settings shipped.<訂單>）：[{ id: 商品, taken: [{ lot, n }] }]，商品刪掉了的不算（加不回去）。壞掉的當沒扣過 */
+function shippedRecord(orderNo) {
+  try { return JSON.parse(db.getSetting(shippedKey(orderNo)) || '[]').filter((r) => db.get('catalog', r.id)); } catch { return []; }
 }
+const unitsOf = (record) => record.reduce((n, r) => n + r.taken.reduce((k, t) => k + t.n, 0), 0);
+
+/** 取消包好會加回幾件：確認視窗寫影響用（跟 unpack 算法一樣） */
+export const shippedUnits = (orderNo) => unitsOf(shippedRecord(orderNo));
 
 /** 這筆訂單現在是不是包好了（照資料庫現在的勾選） */
-export const isPacked = (orderNo) => db.where('marks', (r) => r.key === packMark(orderNo)).length > 0;
+export const isPacked = (orderNo) => !!db.findBy('marks', 'key', packMark(orderNo));
 
 /** 取消包好：拿掉包好的勾（揀貨的勾留著），扣掉的庫存原樣加回去。回傳加回去幾件 */
 export function unpack(orderNo) {
   if (!isPacked(orderNo)) return 0; // 已經取消過了（連點、別台裝置）：不要再加一次庫存
   db.removeWhere('marks', (r) => r.key === packMark(orderNo));
-  let record = [];
-  try { record = JSON.parse(db.getSetting(shippedKey(orderNo)) || '[]'); } catch { /* 壞掉的當沒扣過 */ }
-  let back = 0;
-  for (const { id, taken } of record) {
-    const product = db.get('catalog', id);
-    if (!product) continue; // 商品刪掉了：沒地方加回去
-    stock.unship(product, taken, { note: `訂單 ${orderNo} 取消包好` });
-    back += taken.reduce((n, t) => n + t.n, 0);
-  }
+  const record = shippedRecord(orderNo);
+  for (const { id, taken } of record) stock.unship(db.get('catalog', id), taken, { note: `訂單 ${orderNo} 取消包好` });
   forget(orderNo);
-  return back;
+  return unitsOf(record);
 }
 
 /** 不用再記這筆訂單扣了什麼（出貨離開清單了） */

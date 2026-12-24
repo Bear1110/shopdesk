@@ -51,11 +51,14 @@ export function end(b, lines, marks) {
  */
 export function cancel(b, marks) {
   const keep = new Set([...marks].filter((k) => k.startsWith('pack:')).map((k) => parseMark(k).order));
-  const mine = (r) => r.key.startsWith('pick:') && b.orders.has(parseMark(r.key).order) && !keep.has(parseMark(r.key).order) && localTime(r.at) >= b.started_at; // marks.at 是 UTC、started_at 是台灣時間
-  const n = db.where('marks', mine).length;
+  const mine = (r) => { // 這批開始後、這批還沒包好的訂單的揀貨勾（marks.at 是 UTC、started_at 是台灣時間）
+    if (!r.key.startsWith('pick:')) return false;
+    const { order } = parseMark(r.key);
+    return b.orders.has(order) && !keep.has(order) && localTime(r.at) >= b.started_at;
+  };
   db.removeWhere('settings', (r) => r.key === META);
-  db.removeWhere('marks', (r) => r.key.startsWith('batch:') || mine(r));
-  return n;
+  db.removeWhere('marks', (r) => r.key.startsWith('batch:'));
+  return db.removeWhere('marks', mine);
 }
 
 /** 這批是不是前幾天開始、到今天都還沒結束（遺留的批次要提醒）。started_at 是台灣時間 'YYYY-MM-DD HH:MM…' */

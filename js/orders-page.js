@@ -5,9 +5,9 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
-import { quickFilters, applyFilter } from './orders.js';
+import { quickFilters, applyFilter, unitsOf } from './orders.js';
 import { voidMark, sentMark } from './keys.js';
-import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, info, formModal, confirmTyped } from './ui.js';
+import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped } from './ui.js';
 import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo } from './view.js';
 import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packMessage } from './order-view.js';
 
@@ -25,7 +25,7 @@ MOBILE.addEventListener('change', () => { if (state.tab === 'orders') render(); 
  * 不跟「寄出了／取消了」這些每天按的放在一起
  */
 function bulkSentRow(gone) {
-  return `<details class="bulk-sent danger-box"${gone >= BULK_SENT_MIN ? ' open' : ''}><summary>${icon('alert')}剛開始用？以前就出過的貨一次清掉（${gone} 筆）</summary>
+  return `<details class="danger-box"${gone >= BULK_SENT_MIN ? ' open' : ''}><summary>${icon('alert')}剛開始用？以前就出過的貨一次清掉（${gone} 筆）</summary>
     <p class="form-hint">只有「這些都是開始用這個網站之前就寄出的」才用：全部標成寄出了、<b>不扣庫存</b>，之後不能一筆一筆分開復原。不確定的請一筆一筆按上面的「寄出了／取消了」。</p>
     <button type="button" class="btn btn-danger btn-sm" data-action="gone-all-sent">全部當作寄出了（不扣庫存）…</button></details>`;
 }
@@ -142,11 +142,11 @@ export function renderOrders() {
   if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view); applyIcons(page); };
 }
 
-/** 確認視窗（沒有欄位的 formModal）：寫清楚會發生什麼，按了才做 */
-const confirmDo = (title, body, label, run) => formModal({ title, fields: [], extra: body, submitLabel: label, onSave: run, afterSave: render });
+/** 確認了才做（ui.confirmModal），做完重畫 */
+const confirmDo = (title, body, label, run) => confirmModal({ title, body, label, run, after: render });
 
 /** 這筆訂單裡對到商品、會扣庫存的件數（確認視窗寫影響） */
-const stockUnits = (o) => o.items.reduce((n, i) => n + (i.productId && !i.held ? i.qty : 0), 0);
+const stockUnits = (o) => unitsOf(o.items.filter((i) => i.productId && !i.held));
 
 /** 取消包好：先確認（會加回庫存），再做；別台裝置已經取消的話不會重複加（packing.unpack 會擋） */
 function unpackOrder(orderNo) {

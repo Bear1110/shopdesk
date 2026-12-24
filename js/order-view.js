@@ -34,7 +34,7 @@ export const packBtn = (o) => (o.packed
   : `<button type="button" class="btn btn-sm btn-primary" data-action="pack-open" data-order="${esc(o.order_no)}">${icon('box')}去包這筆</button>`);
 /** 有訂單連結就是「在蝦皮開啟」（訂單卡、包貨）。試算表來的：只收 https */
 export const shopeeLink = (o, cls = 'btn-ghost') => (/^https:\/\//i.test(o.link ?? '') ? `<a class="btn ${cls} btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '');
-/** 訂單的按鈕：清單上的「包好了」；要確認的「寄出了／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
+/** 訂單的按鈕：清單上的「去包這筆／取消包好」（packBtn）；要確認的「寄出了／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
 export const orderActions = (o) => [
   shopeeLink(o),
   o.state === 'open' ? packBtn(o) : '',
@@ -46,7 +46,7 @@ export const finished = (o) => o.packed || o.state === 'shipped' || o.state === 
  * 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣）。
  * 名稱旁的「›」「未對應」（view.nameWithMark）。包好了、寄出了、取消了的不標「未對應」（finished：已經沒事要做）。link false 只標不連（包貨視窗的品項本身是打勾按鈕）
  */
-export const itemLabel = (i, o, link = true) => `<span class="item-label">${nameWithMark(i.name || i.product, { productId: i.productId, key: itemKey(i), keys: itemKeys(i), held: i.held, link, flag: !finished(o) })}${i.name
+export const itemLabel = (i, o, link = true) => `<span class="item-label">${nameWithMark(i.name || i.product, { productId: i.productId, key: itemKey(i), keys: i.held && itemKeys(i), held: i.held, shopee: [i.product, i.variant].filter(Boolean).join(' · '), link, flag: !finished(o) })}${i.name
   ? `<span class="text-muted item-shopee">${esc(shopeeSub({ ...i, sku: i.option_sku || i.sku }))}</span>`
   : i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
 /**
@@ -66,6 +66,8 @@ export const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單�
 /** 包好一筆：扣庫存（js/packing.js），有在用商品的話提示扣了什麼、可以復原 */
 export function packOne(orderNo, m = current()) {
   const r = packing.pack(orderNo, { lines: m.allLines, products: m.products, marks: m.marks });
+  // 已經包好了（連點、別台裝置剛包好）：不給「復原」，不然會把別人的包好撤掉、庫存加回去
+  if (r.already) { toast('這筆已經包好了，沒有重複扣庫存', 'info'); return; }
   if (!db.count('catalog')) return; // 沒在用商品／庫存：跟以前一樣，不提示
   const warn = r.short.length || r.unmapped || r.held;
   toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } }, timeout: warn ? 10000 : 6000 });

@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList } from './lists.js';
-import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
+import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, SELL_FIELDS, priceInputs, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, pickSub } from './orders.js';
@@ -575,8 +575,8 @@ function checkMatch(el) {
   const id = Number(el.dataset.id);
   const keys = el.dataset.keys.split('\n');
   const p = db.get('catalog', id);
-  const shopeeName = (keys.findLast((k) => k.includes('｜')) ?? keys[0]).replace('｜', ' · '); // 名稱｜規格那個身分（揀貨單合併的列有好幾列的身分）
-  const multi = el.dataset.why.includes('同時對到');
+  const shopeeName = el.dataset.shopee;
+  const multi = !!el.dataset.multi;
   const body = `<dl class="match-compare">
       <dt>蝦皮</dt><dd>${esc(shopeeName)}</dd>
       <dt>對到的商品</dt><dd>${p ? esc(productLabel(p)) : '（商品刪掉了）'}</dd>
@@ -585,7 +585,7 @@ function checkMatch(el) {
     <p class="form-hint">${multi ? '到商品頁把錯的那個商品的這個蝦皮商品拿掉。' : '不對的話，到這個商品把這個蝦皮商品拿掉，再對到正確的商品。'}</p>
     <p><a href="#product=${id}" data-action="goto-product" data-id="${id}">到這個商品 ›</a></p>`;
   if (multi) { openModal(`<div class="modal">${modalHeader('對應待確認')}${body}<div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn-outline" data-action="close-modal">關閉</button></div></div>`); return; }
-  formModal({ title: '對應待確認', fields: [], extra: body, submitLabel: '對應沒錯', onSave: () => catalog.confirmMatch(keys), afterSave: () => { toast('記下了：之後包好會扣這個商品的庫存', 'success'); app.render(); } });
+  confirmModal({ title: '對應待確認', body, label: '對應沒錯', run: () => catalog.confirmMatch(keys), after: () => { toast('記下了：之後包好會扣這個商品的庫存', 'success'); app.render(); } });
 }
 
 // ---------------------------------------------------------------- 事件

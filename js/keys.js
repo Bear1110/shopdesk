@@ -23,21 +23,24 @@ export const infoOf = (line, index) => itemKeys(line).map((k) => index[k] ?? (in
 export const normBrand = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
 
 /**
- * 對到的商品能不能直接用（包好時扣它的庫存）。沒問題回傳 ''；有疑慮回傳原因，畫面標「待確認對應」、包好時不扣這一項：
- * - 這個蝦皮身分同時記在好幾個商品上（info.owners > 1，shopeeIndex 算的）：不知道該扣哪個。要到商品頁拿掉錯的那個
- * - 蝦皮標題沒有這個商品的品牌、卻寫了別的商品的品牌（info.brands：所有商品的品牌，normBrand 過；4 個字以上才算，太短容易誤判）。
- *   例：蝦皮「Zestor 洗碗機清潔劑 原味經典」對到「Sparko 洗碗機清潔劑 原味」。使用者確認過沒錯的身分（info.ok）不再擋
+ * 這一列對到的商品能不能直接用（包好時扣它的庫存）。index：shopeeIndex。沒問題（或沒對到）回傳 null；
+ * 有疑慮回傳 { multi, why }，畫面標「待確認對應」、包好時不扣這一項、learnKeys 不學：
+ * - multi：這一列的任何一個身分同時記在好幾個商品上（index 的 owners，shopeeIndex 算的）：不知道該扣哪個，只能到商品頁拿掉錯的
+ * - 蝦皮標題沒有對到的商品的品牌、卻寫了別的商品的品牌（brands：所有商品的品牌，normBrand 過；4 個字以上才算，太短容易誤判）。
+ *   例：蝦皮「Zestor 洗碗機清潔劑 原味經典」對到「Sparko 洗碗機清潔劑 原味」。使用者確認過沒錯的身分（ok）不再擋
  * 名稱、規格只當輔助：選項ID 一樣但品牌不一樣，一樣要確認
  */
-export function matchIssue(line, info) {
-  if (!info) return '';
-  if (info.owners > 1) return `這個蝦皮商品同時對到 ${info.owners} 個商品，不知道該扣哪個`;
-  if (info.ok?.size && itemKeys(line).some((k) => info.ok.has(k))) return '';
-  const own = normBrand(info.brand);
+export function matchIssue(line, index, keys = itemKeys(line)) {
+  const hits = keys.map((k) => index[k]).filter(Boolean);
+  const info = hits[0];
+  if (!info) return null;
+  const owners = Math.max(...hits.map((h) => h.owners ?? 1));
+  if (owners > 1) return { multi: true, why: `這個蝦皮商品同時對到 ${owners} 個商品，不知道該扣哪個` };
+  if (keys.some((k) => info.ok?.has(k))) return null;
   const title = normBrand(line.product);
-  if (!own || title.includes(own)) return '';
-  const other = (info.brands ?? []).find((b) => b !== own && b.length >= 4 && title.includes(b));
-  return other ? `蝦皮標題的品牌看起來不是「${info.brand}」` : '';
+  if (!info.nbrand || title.includes(info.nbrand)) return null;
+  const other = info.brands.some((b) => b !== info.nbrand && b.length >= 4 && title.includes(b));
+  return other ? { multi: false, why: `蝦皮標題的品牌看起來不是「${info.brand}」` } : null;
 }
 
 /** 揀貨單上這一列是哪一個（pickList 的 key）：對到商品的用商品（兩個賣場、好幾個身分合成一列），沒對到的用 itemKey */

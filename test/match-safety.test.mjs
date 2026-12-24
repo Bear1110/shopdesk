@@ -25,21 +25,24 @@ test('normBrand：大小寫、符號、空白都不管', () => {
 test('matchIssue：品牌對不上（標題寫的是別的商品的品牌）→ 待確認；品牌對得上、標題沒寫品牌 → 沒事', () => {
   const i = idx();
   const wrong = line({ option_id: '10', product: '英國進口 Zestor 洗碗機清潔劑 250ml', variant: '原味經典' });
-  assert.match(matchIssue(wrong, i['opt:10']), /品牌看起來不是「Sparko」/);
-  assert.equal(matchIssue(line({ option_id: '50', product: 'SPARKO 洗碗精' }), i['opt:50']), '');
-  assert.equal(matchIssue(line({ option_id: '50', product: '洗碗精 大容量' }), i['opt:50']), ''); // 標題沒寫品牌：不擋
-  assert.equal(matchIssue(line({ option_id: '50', product: '洗碗精' }), undefined), ''); // 沒對到：不是這裡管（未對應）
+  assert.match(matchIssue(wrong, i).why, /品牌看起來不是「Sparko」/);
+  assert.equal(matchIssue(line({ option_id: '50', product: 'SPARKO 洗碗精' }), i), null);
+  assert.equal(matchIssue(line({ option_id: '50', product: '洗碗精 大容量' }), i), null); // 標題沒寫品牌：不擋
+  assert.equal(matchIssue(line({ option_id: '99', product: '洗碗精' }), i), null); // 沒對到：不是這裡管（未對應）
 });
 
 test('matchIssue：同一個選項ID 對到兩個商品 → 待確認，確認過也照樣擋（不知道該扣哪個）', () => {
   const l = line({ option_id: '30', product: 'Arm & Hammer 小蘇打' });
-  assert.match(matchIssue(l, idx()['opt:30']), /同時對到 2 個商品/);
-  assert.match(matchIssue(l, idx(new Set(['opt:30']))['opt:30']), /同時對到/);
+  assert.deepEqual(matchIssue(l, idx()), { multi: true, why: '這個蝦皮商品同時對到 2 個商品，不知道該扣哪個' });
+  assert.ok(matchIssue(l, idx(new Set(['opt:30']))).multi);
+  // 選項ID 只對到一個商品，但名稱｜規格記在兩個商品上：一樣要確認（任何一個身分有好幾個主人都算）
+  const p2 = [{ id: 8, brand: 'Bo', name: 'a', shopee: 'opt:80\nX｜1' }, { id: 9, brand: 'Bo', name: 'b', shopee: 'X｜1' }];
+  assert.ok(matchIssue(line({ option_id: '80', product: 'X', variant: '1' }), shopeeIndex(p2, new Map()))?.multi);
 });
 
 test('matchIssue：使用者確認過對應沒錯（match.ok）就不再擋', () => {
   const wrong = line({ option_id: '10', product: 'Zestor 洗碗機清潔劑', variant: '原味經典' });
-  assert.equal(matchIssue(wrong, idx(new Set(['opt:10']))['opt:10']), '');
+  assert.equal(matchIssue(wrong, idx(new Set(['opt:10']))), null);
 });
 
 test('pickList、withOwnItems 帶 held；兩邊名稱都還在（自己的商品名、蝦皮的名稱）', () => {
@@ -47,7 +50,7 @@ test('pickList、withOwnItems 帶 held；兩邊名稱都還在（自己的商品
   const picks = pickList(lines, { products: idx() });
   const held = picks.find((p) => p.productId === 1);
   assert.ok(held.held && held.name.includes('Sparko') && held.product.includes('Zestor'));
-  assert.equal(picks.find((p) => p.productId === 5).held, '');
+  assert.equal(picks.find((p) => p.productId === 5).held, null);
   const [o] = withOwnItems([{ order_no: 'A', items: [lines[0]] }], idx());
   assert.ok(o.items[0].held);
 });

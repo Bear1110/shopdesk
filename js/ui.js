@@ -365,6 +365,9 @@ export function initTapTips() {
  * onSave(values) 丟錯誤時顯示在視窗裡、不關閉；成功後關閉並呼叫 afterSave（通常是重畫畫面）。
  * onDelete 有給就顯示「刪除」：回傳 false 表示取消。
  */
+/** 確認視窗（沒有欄位的 formModal）：body 寫清楚會發生什麼（HTML），按 label 才做 run。危險、不能輕易復原的用 confirmTyped */
+export const confirmModal = ({ title, body, label, run, after = () => {} }) => formModal({ title, fields: [], extra: body, submitLabel: label, onSave: run, afterSave: after });
+
 export function formModal({ title, subtitle = '', fields, values = {}, onSave, onDelete, afterSave = () => {}, extra = '', submitLabel = '儲存', wide = false }) {
   const field = (f) => {
     const v = values[f.name] ?? '';

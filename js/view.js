@@ -1,8 +1,9 @@
 // 各頁共用的：畫面狀態（state）、這次畫面的資料（current，js/model.js）、重畫（render，app.js 設定）、
-// 清單來源的說明（撈取時間、排定的那次還沒進來、沒有清單）、賣場小分頁、「要確認」的提醒。
+// 清單來源的說明（撈取時間、排定的那次還沒進來、沒有清單）、賣場小分頁、「待確認」的提醒。
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
+import * as inbox from './inbox.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, fmt, icon, local, modal, openModal, modalHeader, thumb, dataAttrs } from './ui.js';
 import { fullImage } from './sheet.js';
@@ -53,8 +54,10 @@ export function sourceMeta(m) {
   return at ? `更新 ${shortAt(at)}` : `${shortTime(m.box.readAt)} 讀取`;
 }
 
-/** 「甲店 今天 19:50、乙店 今天 20:21」：最近一次清單是哪時撈的（選了賣場只寫那個賣場） */
-const latestRuns = (m) => shopRuns(m).filter((s) => !m.shop || s.shop === m.shop)
+/** 要寫狀態的賣場：選了賣場只有那個 */
+const shownRuns = (m) => shopRuns(m).filter((s) => !m.shop || s.shop === m.shop);
+/** 「甲店 今天 19:50、乙店 今天 20:21」：最近一次清單是哪時撈的 */
+const latestRuns = (m) => shownRuns(m)
   .map((s) => `${s.shop && m.shopNames.length > 1 && !m.shop ? `${shopName(s.shop, m.shopNames)} ` : ''}${runLabel(s.run, m.today)}`).join('、');
 
 /** 撈取時間（'YYYY-MM-DD HH:MM'）寫成「今天 15:00」「12/14 09:00」；todayWord 傳 '' 就是「15:00」 */
@@ -74,7 +77,7 @@ const LATE_TIP = 'AI agent 跑完後按「重新讀取」；一直沒進來的�
  */
 export function dataStatus(m) {
   if (!m.box || m.box.pending || !m.parsed) return '';
-  const runs = shopRuns(m).filter((s) => !m.shop || s.shop === m.shop);
+  const runs = shownRuns(m);
   const many = m.shopNames.length > 1;
   const item = (s) => {
     const zero = !m.allLines.some((l) => l.shop === s.shop);
@@ -82,13 +85,13 @@ export function dataStatus(m) {
       : zero ? '<span class="ds-ok">✓ 確認 0 單</span>' : '<span class="ds-ok">✓ 最新</span>';
     return `<li>${many ? shopTag(s.shop, null, m.shopNames) : '<span>蝦皮</span>'}<span>更新 ${esc(runLabel(s.run, m.today))}</span>${st}</li>`;
   };
-  return `<ul class="data-status" aria-label="資料狀態">${runs.map(item).join('')}<li id="data-sync">${syncText(m)}</li></ul>`;
+  return `<ul class="data-status" aria-label="資料狀態">${runs.map(item).join('')}<li id="data-sync">${syncText(m.box.readAt)}</li></ul>`;
 }
 
-/** 試算表讀取狀態那一段（dataStatus）：沒事的時候寫幾點讀的 */
-function syncText(m) {
+/** 試算表讀取狀態那一段（dataStatus）：沒事的時候寫幾點讀的（readAt：存的清單是哪時讀的） */
+function syncText(readAt) {
   const { status, error } = sync.state;
-  const read = m.box?.readAt ? shortTime(m.box.readAt) : '';
+  const read = readAt ? shortTime(readAt) : '';
   const kept = read ? `，畫面是 ${read} 讀到的` : '';
   if (status === 'syncing') return `<span class="ds-busy">${icon('refresh')}試算表讀取中…</span>`;
   if (status === 'error') return `<span class="ds-bad" title="${esc(error ?? '')}">⚠ 試算表讀取失敗${kept}</span>`;
@@ -99,12 +102,12 @@ function syncText(m) {
 /** 同步狀態變了：只換資料狀態的試算表那段（整頁重畫會打斷正在勾的人；app.js 的 onSyncStatus 呼叫） */
 export function drawDataSync() {
   const el = document.getElementById('data-sync');
-  if (el) el.innerHTML = syncText(current());
+  if (el) el.innerHTML = syncText(inbox.current()?.readAt);
 }
 
 /**
  * 沒有清單、欄位對不上時的說明（整頁都不能看）。沒問題回傳 ''。
- * 最新一次沒有待出貨不算：以前的訂單、這批揀貨、要確認的訂單都還要看得到，各頁自己寫空的時候（noPending）
+ * 最新一次沒有待出貨不算：以前的訂單、這批揀貨、待確認的訂單都還要看得到，各頁自己寫空的時候（noPending）
  */
 export function sourceProblem(m) {
   if (!m.box) {
@@ -134,7 +137,7 @@ export const headerBtn = ({ action, ic, label, cls = 'btn-outline', disabled = f
 
 /** 卡片右上角的主要按鈕：有登入就是「重新讀取」，沒有就是「貼上清單」 */
 export const refreshBtn = (cls = 'btn-primary') => (sync.auth.getEmail()
-  ? headerBtn({ action: 'sync-now', ic: 'refresh', label: '重新讀取', cls })
+  ? headerBtn({ action: 'sync-now', ic: 'refresh', label: '重新讀取', cls: sync.state.status === 'syncing' ? `${cls} is-busy` : cls, disabled: sync.state.status === 'syncing' }) // 讀取中重畫也還是轉圈、不能按
   : headerBtn({ action: 'paste-list', ic: 'clipboard', label: '貼上清單', cls }));
 
 const SHOP_COLORS = 5; // css 的 .shop-c0～c4；第 6 個賣場開始重複（旁邊都寫名稱，不會看錯）
@@ -202,10 +205,10 @@ export const GONE_LABEL = '待確認';
 export const goneTag = (last = '') => `<span class="tag tag-warn tag-long"${last ? ` title="最後一次出現在清單：${esc(last)}"` : ''}>待確認：訂單未出現在最近一次待出貨清單</span>`;
 export const GONE_TAG = '<span class="tag tag-warn">待確認</span>';
 
-/** 最新一次沒撈到、還沒確認的訂單有幾筆（訂單頁的「要確認」） */
+/** 最新一次沒撈到、還沒確認的訂單有幾筆（訂單頁的「待確認」） */
 export const goneCount = (m) => m.orders.filter((o) => o.state === 'gone').length;
 
-/** 最新一次沒撈到、還沒確認的訂單：提醒確認（寄出了？取消了？），點「去確認」跳到訂單頁的「要確認」。標籤跟訂單卡上的一樣 */
+/** 最新一次沒撈到、還沒確認的訂單：提醒確認（寄出了？取消了？），點「去確認」跳到訂單頁的「待確認」。標籤跟訂單卡上的一樣 */
 export function goneNote(m) {
   const n = goneCount(m);
   const at = latestRuns(m);
@@ -217,13 +220,14 @@ export function goneNote(m) {
  * productId：對到的商品（沒有就算還沒對到）。link false：只標不連（本身是打勾按鈕的包貨品項）。
  * go false：對到的不放「›」（那一列已經有別的地方進商品，例如揀貨單的照片；少一個小按鈕，長輩不會點錯）。
  * flag false：不標「未對應」（已經沒事要做的訂單：包好了、寄出了、取消了，事後對應也不會補扣庫存）；一個商品都還沒建的也不標（全部都是，標了只是吵）
- * held：對應有疑慮的原因（keys.matchIssue）：標「待確認對應」，點了看兩邊名稱、確認或去改（products-page 的 check-match）；keys 這一列所有的蝦皮身分（確認時全部記下來）
+ * held：對應有疑慮（keys.matchIssue 的 { multi, why }）：標「待確認對應」，點了看兩邊名稱、確認或去改（products-page 的 check-match）；
+ * keys 這一列所有的蝦皮身分（確認時全部記下來）、shopee 蝦皮的名稱（視窗裡跟自己的商品並排）
  */
-function mapMark({ productId, key, keys = [key], held = '', link = true, flag = true, go = true }) {
+function mapMark({ productId, key, keys = [key], held = null, shopee = '', link = true, flag = true, go = true }) {
   if (productId && held) {
     if (!flag) return '';
-    return link ? ` <span class="tag tag-warn tag-link" role="button" tabindex="0" data-action="check-match" data-id="${productId}" data-keys="${esc(keys.join('\n'))}" data-why="${esc(held)}" title="${esc(held)}">待確認對應 ›</span>`
-      : ` <span class="tag tag-warn" title="${esc(held)}：包好了不會扣這一項的庫存">待確認對應</span>`;
+    return link ? ` <span class="tag tag-warn tag-link" role="button" tabindex="0" data-action="check-match" ${dataAttrs({ id: productId, keys: keys.join('\n'), why: held.why, multi: held.multi ? '1' : '', shopee })} title="${esc(held.why)}">待確認對應 ›</span>`
+      : ` <span class="tag tag-warn" title="${esc(held.why)}：包好了不會扣這一項的庫存">待確認對應</span>`;
   }
   if (productId) return link && go ? ` <span class="pick-go" data-action="goto-product" data-id="${productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : '';
   if (!flag || !db.count('catalog')) return '';

@@ -112,9 +112,9 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     const keys = itemKeys(l);
     const info = infoOf(l, products);
     const gk = pickKeyOf(l, products, info);
-    const g = groups.get(gk) ?? { key: gk, info, held: '', keys: new Set(), product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
+    const g = groups.get(gk) ?? { key: gk, info, held: null, keys: new Set(), product: l.product, variant: l.variant, sku: l.option_sku || l.sku, product_id: '', image: '', qty: 0, orders: new Set(), shops: new Map(), lineKeys: [], pickedQty: 0 };
     if (!g.image) g.image = l.image;
-    g.held ||= matchIssue(l, info);
+    g.held ??= matchIssue(l, products, keys);
     for (const x of keys) g.keys.add(x);
     if (!g.product_id) g.product_id = l.product_id ?? '';
     g.qty += l.qty;
@@ -130,7 +130,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     orders: g.orders.size,
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
     mapped: !!info, // 有對到自己的商品
-    // held：對應有疑慮的原因（keys.matchIssue；空字串＝沒問題）。畫面標「待確認對應」，包好時不扣這一項
+    // held：對應有疑慮（keys.matchIssue 的 { multi, why }；null＝沒問題）。畫面標「待確認對應」，包好時不扣這一項
     ...ownFields(info, g.image),
     available: info?.available ?? null, // 可以出的件數（對到商品才有）
     lowStock: info?.available > 0 && info.available < g.qty, // 有庫存但比要拿的少（0 件的在 pickGroups 的「沒有庫存」那段）
@@ -246,5 +246,5 @@ export function summary(picks, orders) {
 
 /** 訂單的商品對到自己的商品時，帶上自己的名稱、照片（ownFields，跟 pickList 一樣）；沒給 products 原樣回傳 */
 export const withOwnItems = (orders, products) => (products
-  ? orders.map((o) => ({ ...o, items: o.items.map((i) => { const info = infoOf(i, products); return info ? { ...i, ...ownFields(info, i.image), held: matchIssue(i, info) } : i; }) }))
+  ? orders.map((o) => ({ ...o, items: o.items.map((i) => { const info = infoOf(i, products); return info ? { ...i, ...ownFields(info, i.image), held: matchIssue(i, products) } : i; }) }))
   : orders);

@@ -214,7 +214,7 @@ await check('導覽列的目前賣場：從那裡換也會換（頁面分頁跟�
 await choose('#shop-ctx select', ''); await sleep(350);
 await go('#pick');
 
-await check('各賣場更新時間：寫在賣場分頁裡（色點＋名稱、下面小字時間），不另外列一行（只有還沒進來的才有）', await js(`(() => { const b = [...document.querySelectorAll('#shop-tab + .seg-select button')]; return b.filter((e) => e.classList.contains('shop-dot') && /\\d\\d:\\d\\d/.test(e.querySelector('.seg-sub')?.textContent ?? '')).length === 2 && [...document.querySelectorAll('#page .shop-runs > span')].every((e) => e.querySelector('.late')); })()`));
+await check('各賣場更新時間：寫在賣場分頁裡（色點＋名稱、下面小字時間），資料狀態每個賣場一段', await js(`(() => { const b = [...document.querySelectorAll('#shop-tab + .seg-select button')]; return b.filter((e) => e.classList.contains('shop-dot') && /\\d\\d:\\d\\d/.test(e.querySelector('.seg-sub')?.textContent ?? '')).length === 2 && document.querySelectorAll('#page .data-status li .shop-tag').length === 2; })()`));
 await check('揀貨單：「怎麼用」收成標題旁的 ⓘ，不佔一行', await js(`!!document.querySelector('.card-header h3 .info') && !document.querySelector('#page details.guide')`));
 
 // 開始揀貨（先選這批要哪幾筆）、打勾
@@ -285,7 +285,7 @@ await check('訂單頁：「要確認」的提醒是一行提醒列，搜尋和�
 await check('訂單頁：篩選膠囊沒有「全部」（範圍已經有）、要確認的提醒點得到「去確認」', await js(`!document.querySelector('.filter-chip[data-filter=all]') && !!document.querySelector('#order-list') && !!document.querySelector('[data-action=show-gone]')`));
 await check('訂單卡：右上角寫這筆多少錢、貨到付款不標紅字、買家備註放大（有底色的一塊）、多件寫共幾件', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A1')); return !!c && c.querySelector('.order-top .order-total')?.textContent === '$598' && !c.textContent.includes('貨到付款') && [...c.querySelectorAll('.order-alert')].some((a) => a.textContent.includes('不要放發票')) && c.querySelector('.order-count')?.textContent.includes('共 2 件'); })()`));
 await check('訂單頁：對到的商品大字寫自己的名稱、小字寫蝦皮的', await js(`[...document.querySelectorAll('.item-label')].some((e) => e.textContent.includes('Woody 軟木杯墊') && e.textContent.includes('蝦皮：軟木杯墊'))`));
-await check('訂單頁：沒有一鍵「包好了」，是「去包這筆」（到包貨頁逐項勾）', await js(`!document.querySelector('#order-list [data-action=toggle-pack]') && !!document.querySelector('[data-action=pack-open][data-order="A1"]')`));
+await check('訂單頁：沒有一鍵「包好了」，是「去包這筆」（到包貨頁逐項勾）', await js(`!document.querySelector('#order-list [data-action=pack-done]') && !!document.querySelector('[data-action=pack-open][data-order="A1"]')`));
 await click('[data-action=pack-open][data-order="A1"]');
 await check('「去包這筆」：到包貨頁打開 A1，還沒勾完「包好了」不能按', await js(`location.hash === '#pack' && document.querySelector('#pack-cur')?.textContent.includes('A1') && document.querySelector('[data-action=pack-done]').disabled`), await js('location.hash'));
 await js(`document.querySelector('#pack-cur [data-action=pack-done]').removeAttribute('disabled')`); await click('#pack-cur [data-action=pack-done]'); // 硬按（像是畫面沒更新）：還是不能包
