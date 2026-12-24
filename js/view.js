@@ -7,7 +7,7 @@ import * as inbox from './inbox.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, fmt, icon, local, modal, openModal, modalHeader, thumb, dataAttrs } from './ui.js';
 import { fullImage } from './sheet.js';
-import { shopShort } from './orders.js';
+import { shopShort, ordersToPick, batchStats } from './orders.js';
 import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
@@ -110,19 +110,31 @@ export function drawDataSync() {
  * 最新一次沒有待出貨不算：以前的訂單、這批揀貨、待確認的訂單都還要看得到，各頁自己寫空的時候（noPending）
  */
 export function sourceProblem(m) {
-  if (!m.box) {
-    const signedIn = !!sync.auth.getEmail();
-    return `<div class="empty-state">還沒有待出貨清單。<br>${signedIn
-      ? `AI agent 把資料接在試算表的「${esc(sync.tabTitle(ARCHIVE_TAB))}」分頁後，按「重新讀取」。`
-      : '用 Google 登入後，網站會建立一份試算表給 AI agent 寫；也可以先貼上清單試試看。'}
-      <div class="settings-actions empty-actions"><a class="btn btn-outline btn-sm" href="#settings">設定 AI agent</a>
-      <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單</button></div></div>`;
-  }
+  if (!m.box) return onboarding();
   if (m.parsed.missing.length) {
     return `<div class="empty-state">清單的第一列找不到「${esc(m.parsed.missing.join('、'))}」欄。<br>到「設定 → 欄位對應」告訴網站這些欄位在分頁裡叫什麼。
       <div class="settings-actions empty-actions"><button type="button" class="btn btn-outline btn-sm" data-action="edit-mapping">欄位對應</button></div></div>`;
   }
   return '';
+}
+
+/**
+ * 還沒有清單時的開始三步驟（新手）：登入 Google → 設定 AI agent 撈單 → 讀進訂單。做過的打勾、下一步的按鈕是主要按鈕。
+ * 不登入也能先「貼上清單試試看」（只存在這台）
+ */
+function onboarding() {
+  const signedIn = !!sync.auth.getEmail();
+  const agentSet = !!db.getSetting('agent.copiedTimes'); // 複製過給 AI agent 的指令
+  const step = (done, now, title, body, action) => `<li class="onb-step${done ? ' done' : now ? ' now' : ''}">
+    <span class="onb-mark" aria-hidden="true">${done ? icon('tick') : ''}</span>
+    <div><b>${title}${done ? '<span class="sr-only">（做好了）</span>' : ''}</b><p class="form-hint">${body}</p>${!done && action ? `<div class="settings-actions">${action(now)}</div>` : ''}</div></li>`;
+  const btn = (now, html) => html.replace('class="btn ', `class="btn ${now ? 'btn-primary' : 'btn-outline'} `);
+  return `<div class="onboarding"><h4>開始用：三個步驟</h4><ol class="onb-steps">
+    ${step(signedIn, !signedIn, '用 Google 登入', '網站會建一份自己的試算表，資料存在你的 Google 雲端硬碟、換台裝置也看得到。', (now) => btn(now, '<button type="button" class="btn btn-sm" data-action="sign-in">用 Google 登入</button>'))}
+    ${step(agentSet, signedIn && !agentSet, '設定 AI agent 自動撈單', `到設定頁複製指令，貼到 AI agent 的排程。它會定時把蝦皮的待出貨接在試算表的「${esc(sync.tabTitle(ARCHIVE_TAB))}」分頁。`, (now) => btn(now, '<a class="btn btn-sm" href="#settings">去設定</a>'))}
+    ${step(false, signedIn && agentSet, '讀進訂單', 'AI agent 跑完後按「重新讀取」。還沒設定好也可以先貼上蝦皮的待出貨清單試試看。', (now) => `${signedIn ? btn(now, `<button type="button" class="btn btn-sm" data-action="sync-now">${icon('refresh')}重新讀取</button>`) : ''}
+      <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單試試看</button>`)}
+  </ol></div>`;
 }
 
 /** 最新一次沒有待出貨時的一句話（選了賣場寫那個賣場撈的時間） */
@@ -294,6 +306,27 @@ export function zoomPhoto(el) {
 export function shipTabs(m, active) {
   const todo = m.orders.filter(isTodo).length;
   return subTabs([['pick', '#pick', '① 揀貨', m.batch ? '揀貨中' : ''], ['pack', '#pack', '② 包貨', todo ? `還沒包 ${todo}` : '']], active, '出貨', 'ship-tabs');
+}
+
+/**
+ * 出貨總覽（出貨區兩頁的最上面）：待揀／待包／待確認三張卡，點了到那裡。照選的賣場算。
+ * 待揀：還有商品沒揀的訂單（揀貨中寫這批揀到幾件）；待包：還沒包的訂單；待確認：沒出現在最近一次清單的訂單＋對應待確認的商品（包好不會扣的）
+ */
+export function shipOverview(m) {
+  if (!m.box) return '';
+  const lines = m.lines;
+  const toPick = ordersToPick(lines, m.marks).size;
+  const todo = m.orders.filter(isTodo);
+  const gone = goneCount(m);
+  const held = new Set(todo.flatMap((o) => o.items.filter((i) => i.held).map((i) => i.productId))).size;
+  const b = m.batch && batchStats(m.batch.orders, m.allLines, m.marks);
+  const card = (href, label, n, unit, sub, tone = '', action = '') => `<a class="ship-card${n ? ` ${tone}` : ' done'}" href="${href}"${action ? ` data-action="${action}"` : ''}>
+    <span class="ship-card-label">${label}</span><b>${n}<small> ${unit}</small></b><span class="ship-card-sub">${sub}</span></a>`;
+  return `<nav class="ship-overview" aria-label="出貨總覽">
+    ${card('#pick', '待揀', toPick, '筆', b ? `${esc(m.batch.no.replace(/^\d{4}-\d{2}-\d{2} /, ''))}：揀好 ${b.picked}／${b.units} 件` : toPick ? '還沒開始揀' : '都揀好了 ✓')}
+    ${card('#pack', '待包', todo.length, '筆', todo.length ? `今天要出 ${todo.filter((o) => o.urgency === 'today' || o.urgency === 'late').length} 筆` : '都包好了 ✓')}
+    ${card('#orders', '待確認', gone + held, '項', [gone && `${gone} 筆訂單去向`, held && `${held} 個商品對應`].filter(Boolean).join('・') || '沒有要確認的 ✓', 'warn', gone ? 'show-gone' : '')}
+  </nav>`;
 }
 
 /** 數字卡：label、大字、底下一行小字 */

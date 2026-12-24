@@ -514,6 +514,21 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
 .modal .form-group { margin-bottom: 0.85rem; }
 .modal .form-grid .form-group { margin-bottom: 0; }
 
+/* 新手三步驟（view.onboarding）：做好的打勾變淡、現在這一步有框 */
+.onboarding { padding: 8px 4px; }
+.onboarding h4 { margin: 0 0 12px; font-size: 1.05rem; }
+.onb-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; counter-reset: onb; }
+.onb-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); counter-increment: onb; }
+.onb-step.now { border-color: var(--accent); background: var(--accent-subtle); }
+.onb-step.done { opacity: 0.7; }
+.onb-step b { font-size: 1rem; }
+.onb-step .form-hint { margin: 4px 0 0; }
+.onb-step .settings-actions { margin: 10px 0 0; flex-wrap: wrap; }
+.onb-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border-light); font-weight: 700; color: var(--text-secondary); }
+.onb-mark:empty::before { content: counter(onb); }
+.onb-step.now .onb-mark { border-color: var(--accent); color: var(--accent); }
+.onb-step.done .onb-mark { background: var(--green); border-color: var(--green); color: #fff; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .steps { padding-left: 1.25rem; margin-bottom: 0.5rem; }
 .steps li { margin-bottom: 0.85rem; }
 .steps .settings-actions { margin: 8px 0 0; }
@@ -904,6 +919,18 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .pack-queue { grid-area: queue; }
 }
 /* 出貨區上面的揀貨／包貨分頁 */
+/* 出貨總覽（view.shipOverview）：待揀／待包／待確認三張可以點的卡。沒事的變淡、寫 ✓（不只靠顏色） */
+.ship-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ship-card { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary, inherit); text-decoration: none; min-width: 0; }
+@media (hover: hover) { .ship-card:hover { border-color: var(--accent); } }
+.ship-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ship-card-label { font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; }
+.ship-card b { font-size: 1.6rem; line-height: 1.15; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.ship-card b small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+.ship-card-sub { font-size: 0.78rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ship-card.warn { border-color: var(--yellow); background: var(--yellow-bg); }
+.ship-card.done b { color: var(--text-secondary); }
+@media (max-width: 420px) { .ship-card { padding: 8px; } .ship-card b { font-size: 1.3rem; } }
 .ship-tabs { margin-bottom: 12px; background: var(--bg-card); }
 .ship-tabs .chart-type-btn { padding: 9px 0; font-size: 0.95rem; }
 .ship-tabs .chart-type-btn small { margin-left: 6px; font-size: 0.78rem; opacity: 0.85; }

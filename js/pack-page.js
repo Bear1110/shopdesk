@@ -7,7 +7,7 @@
 import * as batches from './batch.js';
 import { pickKeyOf, infoOf } from './keys.js';
 import { $, esc, icon, info, thumb, matches, toast } from './ui.js';
-import { page, state, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender, zoomThumb } from './view.js';
+import { page, state, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, shipOverview, isTodo, scrollAfterRender, zoomThumb } from './view.js';
 import { orderTop, orderTags, metaLine, orderNotes, countLine, itemLabel, packOne, itemsBrief, URGENCY_TAG, shopeeLink } from './order-view.js';
 
 const pk = { orderNo: '', checked: new Set(), skipped: new Set(), q: '', shown: '' }; // 正在包哪一筆、勾了哪幾個商品、跳過的（排到最後）、找訂單打的字、上次畫的是哪一筆（換了才播換場，從別頁回來同一筆不播）
@@ -41,6 +41,7 @@ export function renderPack(arg) {
   const of = scope.length;
   const pct = of ? Math.round((done / of) * 100) : 0;
   page.innerHTML = `
+    ${shipOverview(m)}
     ${shipTabs(m, 'pack')}
     ${problem ? `<section class="card">${problem}</section>` : `<div class="pack-layout">
       <section class="card pack-top">

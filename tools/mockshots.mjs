@@ -154,5 +154,5 @@ for (const [w, h] of WIDTHS) {
 console.log(`截圖在 ${OUT}${errors.length ? `\n問題：\n${errors.join('\n')}` : '（沒有錯誤）'}`);
 browser.kill();
 server.close();
-rmSync(PROFILE, { recursive: true, force: true });
+await sleep(500); try { rmSync(PROFILE, { recursive: true, force: true, maxRetries: 5 }); } catch { /* 瀏覽器還在寫：留著，系統暫存會清 */ }
 process.exit(0);

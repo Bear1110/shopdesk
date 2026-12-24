@@ -9,7 +9,7 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, modal, esc, icon, toast, formModal, confirmModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
-import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, zoomThumb } from './view.js';
+import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, shipOverview, zoomThumb } from './view.js';
 import { URGENCY_TAG, itemsBrief } from './order-view.js';
 import { shortAt } from './time.js';
 
@@ -74,6 +74,7 @@ export function renderPick() {
   const missing = new Set(m.split.missing);
   const batchOrders = active ? [...m.batch.orders].filter((o) => !missing.has(o)) : [];
   page.innerHTML = `
+    ${shipOverview(m)}
     ${shipTabs(m, 'pick')}
     <section class="card">
       <div class="card-header">
