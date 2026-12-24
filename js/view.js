@@ -19,7 +19,7 @@ export const page = $('#page');
 // 訂單的顯示方式（卡片／清單）、選的賣場每台裝置自己記（local）：手機跟電腦習慣可能不一樣
 // shop：好幾個賣場時，頁面上面的小分頁選哪個（'' 全部）
 export const state = {
-  tab: 'pick', pickDue: false, orderScope: 'todo', orderFilter: 'all', orderView: local.get('orderView') === 'list' ? 'list' : 'card',
+  tab: 'pick', pickDue: false, orderScope: 'todo', orderFilter: 'all', orderSort: 'urgency', orderView: local.get('orderView') === 'list' ? 'list' : 'card',
   q: { orders: '' }, shop: local.get('shop', ''),
 };
 

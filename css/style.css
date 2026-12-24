@@ -340,6 +340,7 @@ select option { background: var(--bg-card); color: var(--text-primary); }
 /* 搜尋在最上面，旁邊放篩選、切換（商品頁、訂單頁，docs/ui-guidelines.md） */
 .list-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .list-toolbar .search-input { flex: 1 1 14rem; max-width: none; margin: 0; }
+.list-toolbar .sort-select { width: auto; flex: 0 0 auto; min-height: 40px; margin: 0; }
 
 .form-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
 .form-error { color: var(--red); font-size: 0.85rem; }

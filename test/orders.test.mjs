@@ -373,3 +373,20 @@ test('shortAt：年份拿掉、月日用斜線，時間照留', () => {
   assert.equal(shortAt(''), '');
   assert.equal(shortAt(undefined), '');
 });
+
+test('訂單排序：期限早的先、照賣場、物流、蝦皮狀態；空的放最後，一樣的維持原本順序；認不得的照原本', async () => {
+  const { sortOrders, applyFilter, quickFilters } = await import('../js/orders.js');
+  const os = [
+    { order_no: '1', ship_by: '2026-12-26', shop: '乙', carrier: '', status: '已處理' },
+    { order_no: '2', ship_by: '', shop: '甲', carrier: '全家', status: '待處理' },
+    { order_no: '3', ship_by: '2026-12-24', shop: '乙', carrier: '7-ELEVEN', status: '待處理' },
+  ];
+  const ids = (list) => list.map((o) => o.order_no).join('');
+  assert.equal(ids(sortOrders(os, 'ship_by')), '312');
+  assert.equal(ids(sortOrders(os, 'shop')), '132'); // 中文照筆畫：乙（1 畫）在甲前面
+  assert.equal(ids(sortOrders(os, 'carrier')), '321');
+  assert.equal(ids(sortOrders(os, 'urgency')), '123');
+  assert.equal(ids(sortOrders(os, 'x')), '123');
+  assert.equal(ids(applyFilter(os, 'status:已處理')), '1');
+  assert.ok(quickFilters(os).some((f) => f.label === '蝦皮：已處理'));
+});

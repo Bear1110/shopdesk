@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
-import { quickFilters, applyFilter, unitsOf } from './orders.js';
+import { quickFilters, applyFilter, unitsOf, ORDER_SORTS, sortOrders } from './orders.js';
 import { voidMark, sentMark } from './keys.js';
 import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped } from './ui.js';
 import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo } from './view.js';
@@ -42,7 +42,7 @@ const SCOPES = {
 function ordersFor(m, scope) {
   const all = m.orders;
   const scoped = all.filter(SCOPES[scope].test);
-  return { all, scoped, filtered: applyFilter(scoped, state.orderFilter) };
+  return { all, scoped, filtered: sortOrders(applyFilter(scoped, state.orderFilter), state.orderSort) };
 }
 
 /** 搜尋：打字時只重跑這一步 */
@@ -109,8 +109,8 @@ export function renderOrders() {
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('clipboard')}訂單${problem ? '' : info(`一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → 你在這裡按「包好了」 → 從蝦皮的待出貨消失（寄出了）。
-揀貨和「還沒包」只看你有沒有按「包好了」；標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。
+        <h3>${icon('clipboard')}訂單${problem ? '' : info(`一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → 你在出貨區逐項勾完、按「包好了」 → 從蝦皮的待出貨消失（寄出了）。
+揀貨和「還沒包」只看你有沒有按「包好了」；「本站記：」是在這裡按的紀錄；標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。
 「全部」還有之前在蝦皮出現過的（最近約一個半月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
 包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${todo} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
@@ -127,6 +127,7 @@ export function renderOrders() {
         ${problem ? '' : `<input class="search-input" id="search" type="search" placeholder="搜尋訂單、買家、商品…" title="可以搜訂單編號、買家、商品、物流單號" value="${esc(state.q.orders)}">`}
         <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
           `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
+        ${problem ? '' : `<select id="order-sort" class="sort-select" aria-label="排序">${Object.entries(ORDER_SORTS).map(([k, v]) => `<option value="${k}" ${state.orderSort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`}
         ${mobile || problem ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
       </div>
       ${problem || `${orderFilterChips(scoped)}
@@ -136,6 +137,8 @@ export function renderOrders() {
   bindShopTab();
   const scopeEl = $('#order-scope');
   scopeEl.onchange = () => { state.orderScope = scopeEl.value; render(); };
+  const sortEl = $('#order-sort');
+  if (sortEl) sortEl.onchange = () => { state.orderSort = sortEl.value; render(); };
   const viewEl = $('#order-view');
   if (viewEl) viewEl.onchange = () => { state.orderView = viewEl.value; local.set('orderView', viewEl.value); render(); };
   const search = $('#search');

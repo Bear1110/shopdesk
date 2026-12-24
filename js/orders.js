@@ -174,8 +174,32 @@ export const ORDER_FILTERS = [
 ];
 
 /** 依清單上出現的值自動長出來的篩選（id 是 前綴＋值）。之後要「依買家」「依付款方式」就在這裡加一筆 */
-const DYNAMIC_FILTERS = [{ prefix: 'carrier:', field: 'carrier' }]; // 賣場用頁面最上面的小分頁切
-const valueFilter = ({ prefix, field }, value) => ({ id: prefix + value, label: value, test: (o) => o[field] === value });
+const DYNAMIC_FILTERS = [ // 賣場用頁面最上面的小分頁切
+  { prefix: 'carrier:', field: 'carrier' },
+  { prefix: 'status:', field: 'status', label: (v) => `蝦皮：${v}` }, // 蝦皮那邊的狀態（待處理／已處理），加前綴分得出來
+];
+const valueFilter = ({ prefix, field, label = (v) => v }, value) => ({ id: prefix + value, label: label(value), test: (o) => o[field] === value });
+
+/**
+ * 訂單的排序（訂單頁）。urgency：原本的順序（急的先：過期、今天要出，再照狀態，order-state.allOrders 排好的）；
+ * 其他照欄位排，空的放最後，一樣的維持原本順序
+ */
+export const ORDER_SORTS = {
+  urgency: { label: '急的先' },
+  ship_by: { label: '期限早的先', key: (o) => o.ship_by },
+  shop: { label: '照賣場', key: (o) => o.shop },
+  carrier: { label: '照物流', key: (o) => o.carrier },
+  status: { label: '照蝦皮狀態', key: (o) => o.status },
+};
+export function sortOrders(orders, id) {
+  const key = ORDER_SORTS[id]?.key;
+  if (!key) return orders;
+  return orders.map((o, i) => [o, i]).sort(([a, i], [b, j]) => {
+    const x = key(a) || '';
+    const y = key(b) || '';
+    return (x === '') - (y === '') || x.localeCompare(y, 'zh-Hant') || i - j;
+  }).map(([o]) => o);
+}
 
 /** id → 篩選；認不得的回傳 null（當成全部） */
 export function resolveFilter(id) {
