@@ -172,7 +172,7 @@ export function drawBanner() {
 
 export const ACTIONS = {
   'sync-pill': () => onSyncPillClick(),
-  reload: () => location.reload(),
+  reload: () => { db.saveNow(); location.reload(); },
   'sign-in': () => signIn(), // 必須在點擊事件中同步呼叫（會開 Google 彈窗）
   'choose-sheet': () => chooseSheet(),
   'sync-now': () => {

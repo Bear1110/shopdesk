@@ -129,7 +129,7 @@ db.load();
 render();
 sync.onStatus(onSyncStatus);
 sync.initSync();
-watchForUpdate(syncUi.markUpdateReady);
+watchForUpdate({ ask: syncUi.markUpdateReady, save: db.saveNow });
 onInstallChange(settingsPage.refreshSettingsIfIdle);
 db.onChange(() => { syncUi.drawBanner(); syncUi.renderSyncPill(); });
 
