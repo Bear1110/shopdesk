@@ -212,26 +212,30 @@ function syncCard() {
 export function renderSettings() {
   const email = sync.auth.getEmail();
   const total = db.dataCount();
+  // 分三組（每組一個標題）：訂單從哪來 → 商品與這台裝置 → 備份與救援。會整個取代、刪掉資料的（匯入、清除、刪除）都放危險區，各自要打字確認
   page.innerHTML = `<div class="settings-page">
+    <h2 class="settings-group">訂單從哪來</h2>
     ${sourceCard()}
     ${syncCard()}
+    <h2 class="settings-group">商品與這台裝置</h2>
     ${productsPage.listsCard()}
     ${fontSizeCard()}
     ${installCard()}
+    <h2 class="settings-group">備份與救援</h2>
     <section class="card">
-      <div class="card-header"><h3>${icon('database')}匯出／匯入<small class="card-meta">約 ${fmt(db.storedBytes() / 1024, 0)} KB</small></h3></div>
+      <div class="card-header"><h3>${icon('database')}匯出備份<small class="card-meta">約 ${fmt(db.storedBytes() / 1024, 0)} KB</small></h3></div>
       <p class="form-hint card-hint">檔案可能含個人資料，不要放進 GitHub。</p>
       <div class="settings-row">
-        <div><b>匯出</b><p class="form-hint">把所有資料存成一個檔案，用來備份或搬到別台電腦。</p></div>
+        <div><b>匯出</b><p class="form-hint">把所有資料存成一個檔案，用來備份或搬到別台電腦。只是存一份，不會改到任何資料。</p></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="export">${icon('download')}匯出</button>
-      </div>
-      <div class="settings-row">
-        <div><b>匯入</b><p class="form-hint">用匯出的檔案<b>整個取代</b>這裡的資料（有登入的話試算表也會跟著換）。匯入前會先顯示檔案內容讓你確認。</p></div>
-        <label class="btn btn-outline btn-sm">${icon('upload')}匯入…<input type="file" id="import-file" accept=".json,application/json" hidden></label>
       </div>
     </section>
     <section class="card danger-zone">
-      <div class="card-header"><h3>${icon('alert')}危險區</h3></div>
+      <div class="card-header"><h3>${icon('alert')}危險區<small class="card-meta">每一項都要打字確認</small></h3></div>
+      <div class="settings-row">
+        <div><b>從備份檔匯入</b><p class="form-hint">用匯出的檔案<b>整個取代</b>這裡的資料（有登入的話試算表也會跟著換）。會先顯示檔案內容讓你確認；建議先匯出一份目前的。</p></div>
+        <label class="btn btn-outline btn-sm">${icon('upload')}匯入…<input type="file" id="import-file" accept=".json,application/json" hidden></label>
+      </div>
       <div class="settings-row">
         <div><b>清除這台電腦的資料</b><p class="form-hint">${email ? '試算表裡的資料不受影響，之後會重新下載。還沒同步的修改會不見。' : '你沒有登入，這些資料沒有備份，清掉就救不回來。建議先匯出。'}</p></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="clear-local">清除</button>

@@ -174,6 +174,20 @@ await size(390, 600); // 手機：商品頁比畫面長，才看得出有沒有�
 await js(`[...document.querySelectorAll('[data-action=goto-unmapped]')].find((e) => e.closest('.pick-row').textContent.includes('手作木湯匙')).click()`);
 await sleep(400);
 await check('揀貨單點「未對應」：跳到商品頁、捲到那個蝦皮商品（看得到它，不是停在最上面）', (await js('location.hash')) === '#products' && await flashedInView('手作木湯匙'), await js(`JSON.stringify({ y: scrollY, top: document.querySelector('[data-shopee].flash')?.getBoundingClientRect().top })`));
+// 訂單頁：選了篩選、排序、往下捲，點商品看完按上一頁，回來還是同一個篩選、排序和位置（新手最怕「剛剛看到哪」不見）
+await go('#orders'); await choose('#order-sort', 'ship_by'); await sleep(300);
+await js(`document.querySelector('[data-action=order-filter]')?.click()`); await sleep(300);
+const filterBefore = await js(`document.querySelector('[data-action=order-filter].active, [data-action=order-filter][aria-pressed=true]')?.dataset.filter ?? ''`);
+await js('scrollTo(0, 300)'); await sleep(300);
+const yBefore = await js('scrollY');
+await js(`document.querySelector('#page [data-action=goto-product]')?.click()`); await sleep(400);
+const leftOrders = (await js('location.hash')).startsWith('#product=');
+await js('history.back()'); await sleep(600);
+await check('訂單：看完商品按上一頁，篩選、排序、捲動位置都還在', leftOrders && !!filterBefore && yBefore > 0 && (await js('location.hash')) === '#orders' && (await js(`document.querySelector('#order-sort').value`)) === 'ship_by'
+  && (await js(`document.querySelector('[data-action=order-filter].active, [data-action=order-filter][aria-pressed=true]')?.dataset.filter ?? ''`)) === filterBefore && Math.abs((await js('scrollY')) - yBefore) < 5,
+  await js(`JSON.stringify({ h: location.hash, y: scrollY, sort: document.querySelector('#order-sort')?.value })`) + ` before y=${yBefore} f=${filterBefore}`);
+await choose('#order-sort', 'urgency'); await sleep(200);
+if (filterBefore) { await js(`document.querySelector('[data-action=order-filter][data-filter="${filterBefore}"]')?.click()`); await sleep(200); }
 // 訂單頁也有：對到的「›」看商品、還沒對到的「未對應 ›」跳到商品頁那一個；包貨頁只標不連（品項本身是打勾按鈕）
 await go('#orders'); await js('scrollTo(0, 0)');
 await check('訂單：對到的商品名稱旁有 › 看那個商品', await js(`[...document.querySelectorAll('#page .item-label')].some((e) => e.textContent.includes('洗碗精') && e.querySelector('[data-action=goto-product]'))`));
