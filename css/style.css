@@ -132,6 +132,17 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .tab-btn.active { color: var(--accent); background: var(--accent-subtle); }
 .tab-icon { width: 16px; height: 16px; flex-shrink: 0; }
 
+/* --- 導覽列上的目前賣場（view.drawShopCtx）：全部賣場時淡淡的；選了某個賣場時主色框＋色點，換頁也一直看得到。下拉選單透明蓋在上面 --- */
+.shop-ctx { position: relative; flex-shrink: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; margin-left: 0.5rem; padding: 5px 10px; border: 1px solid var(--border-color); border-radius: 999px; font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; cursor: pointer; }
+.shop-ctx-k { font-size: 0.75rem; color: var(--text-muted); }
+.shop-ctx-v { min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-primary); }
+.shop-ctx-caret { font-size: 0.7rem; color: var(--text-muted); }
+.shop-ctx:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; } /* 透明下拉選單同 .seg-more select */
+@media (hover: hover) { .shop-ctx:hover { border-color: var(--accent); } }
+.shop-ctx.on { border-color: var(--accent); background: var(--accent-subtle); }
+.shop-ctx.on .shop-ctx-v { color: var(--accent-hover); }
+.shop-ctx.on .shop-ctx-v::before { display: inline-block; margin-right: 5px; } /* 色點同賣場標籤 */
+
 /* --- 右上角同步狀態（renderSyncPill）：圖示看狀態，寬螢幕加文字，手機只有圖示＋待同步數 --- */
 .sync-pill {
   margin-left: 0.5rem;
@@ -395,7 +406,7 @@ select option { background: var(--bg-card); color: var(--text-primary); }
 .chart-type-btn.active { background: var(--accent); color: #fff; }
 @media (hover: hover) { .chart-type-btn:hover:not(.active) { color: var(--text-primary); } }
 .seg-more { position: relative; display: inline-flex; align-items: center; white-space: nowrap; }
-.seg-more select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.seg-more select, .shop-ctx select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .seg-more:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .seg-select { width: fit-content; max-width: 100%; flex-wrap: wrap; }
 .form-group .seg-select .chart-type-btn { padding: 8px 14px; font-size: 0.85rem; }
@@ -1013,7 +1024,7 @@ details.guide .pick-list { margin-top: 8px; }
 /* 賣場：色點＋名稱（view.shopTag）。揀貨列下面一排「甲店 6 · 乙店 2」 */
 .shop-split { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .shop-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; vertical-align: middle; }
-.shop-tag::before, .shop-dot .seg-label::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
+.shop-tag::before, .shop-dot .seg-label::before, .shop-ctx.on .shop-ctx-v::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
 .shop-tag b { font-size: 0.95rem; }
 /* 賣場名很長時：標籤和上面的賣場分頁都截斷成「…」，不撐寬、不折行（滑過看全名） */
 .shop-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -1021,6 +1032,7 @@ details.guide .pick-list { margin-top: 8px; }
 #shop-tab + .seg-select button { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 賣場分頁：● 名稱（色點同上面賣場標籤），下面小字寫哪時更新、還沒進來的黃色（view.shopTabs runs） */
 .shop-dot .seg-label { padding-left: 2px; } /* 選著時色點的白邊不被切掉 */
+.active.shop-dot .seg-label { font-weight: 600; } /* 選著的賣場名加粗：比只靠底色更看得出選的是哪個 */
 .shop-dot .seg-label::before { display: inline-block; margin-right: 5px; vertical-align: 0; }
 .active.shop-dot .seg-label::before { box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgb(0 0 0 / 0.2); } /* 選著的底色是主色：色點加白邊（外面再一圈淡黑）才看得到，換主色也一樣 */
 .shop-dot.late:not(.active) .seg-sub { color: var(--yellow); opacity: 1; font-weight: 600; }

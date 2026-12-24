@@ -203,10 +203,17 @@ await sleep(350);
 await check('賣場小分頁：換賣場時標題列不會變高變矮、時間不變', (await headerH()) === allH && (await meta()) === allMeta, `${allH}/${await headerH()} ${allMeta}/${await meta()}`);
 const shopNote = () => js(`[...document.querySelectorAll('#page .alert-row')].find((e) => e.textContent.includes('只看'))?.textContent ?? ''`);
 await check('選了賣場：頁首寫「只看甲店，別的賣場還有幾筆還沒包」（換頁時不會忘了有篩）', /只看 甲店，別的賣場還有 \d+ 筆還沒包/.test(await shopNote()), await shopNote());
+const ctx = () => js(`(() => { const b = document.querySelector('#shop-ctx'); return b.hidden ? 'hidden' : (b.classList.contains('on') ? 'on:' : '') + b.querySelector('.shop-ctx-v').textContent; })()`);
+await check('導覽列的目前賣場：選了甲店就寫「甲店」、凸顯（換頁也看得到）', (await ctx()) === 'on:甲店', await ctx());
+await go('#products');
+await check('導覽列的目前賣場：商品頁不分賣場，不顯示', (await ctx()) === 'hidden', await ctx());
 await go('#orders');
 await check('選了賣場：換到訂單頁也寫「只看甲店」', (await shopNote()).includes('只看 甲店'));
 await click('[data-action=shop-all]');
-await check('「看全部賣場」：回到全部、那行不見', !(await shopNote()) && await js(`document.querySelector('#shop-tab').value === ''`));
+await check('「看全部賣場」：回到全部、那行不見，導覽列寫「全部賣場」', !(await shopNote()) && await js(`document.querySelector('#shop-tab').value === ''`) && (await ctx()) === '全部賣場', await ctx());
+await choose('#shop-ctx select', '甲店'); await sleep(350);
+await check('導覽列的目前賣場：從那裡換也會換（頁面分頁跟著變）', (await ctx()) === 'on:甲店' && await js(`document.querySelector('#shop-tab').value === '甲店'`));
+await choose('#shop-ctx select', ''); await sleep(350);
 await go('#pick');
 
 await check('各賣場更新時間：寫在賣場分頁裡（色點＋名稱、下面小字時間），不另外列一行（只有還沒進來的才有）', await js(`(() => { const b = [...document.querySelectorAll('#shop-tab + .seg-select button')]; return b.filter((e) => e.classList.contains('shop-dot') && /\\d\\d:\\d\\d/.test(e.querySelector('.seg-sub')?.textContent ?? '')).length === 2 && [...document.querySelectorAll('#page .shop-runs > span')].every((e) => e.querySelector('.late')); })()`));

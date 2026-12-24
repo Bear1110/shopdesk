@@ -8,7 +8,7 @@ import { APP_NAME } from './config.js';
 import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
-import { page, state, current, setRender, runPendingScroll, zoomPhoto, setShop } from './view.js';
+import { page, state, current, setRender, runPendingScroll, zoomPhoto, setShop, drawShopCtx } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as packPage from './pack-page.js';
@@ -77,6 +77,7 @@ function render() {
   PAGES[state.tab](arg);
   applyIcons(page);
   initSegmented(page);
+  drawShopCtx();
 }
 
 const ACTIONS = {

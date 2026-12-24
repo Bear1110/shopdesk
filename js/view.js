@@ -94,7 +94,7 @@ export function sourceProblem(m) {
 
 /** 最新一次沒有待出貨時的一句話（選了賣場寫那個賣場撈的時間） */
 export function noPending(m) {
-  const at = m.shop ? m.parsed.shops.find((s) => s.shop === m.shop)?.fetchedAt : m.parsed.fetchedAt;
+  const at = m.shop ? m.parsed?.shops.find((s) => s.shop === m.shop)?.fetchedAt : m.parsed?.fetchedAt; // 還沒有清單（parsed 是 null）：寫「清單是空的」，不要整頁壞掉
   return at ? `${esc(at)} 撈的時候沒有待出貨的訂單。` : '清單是空的。';
 }
 
@@ -142,6 +142,25 @@ export const setShop = (v) => { state.shop = v; local.set('shop', v); render(); 
 export function bindShopTab() {
   const el = $('#shop-tab');
   if (el) el.onchange = () => setShop(el.value);
+}
+
+/**
+ * 導覽列上的「目前賣場」：賣場選擇各頁共用、也記在這台裝置，換頁時一直寫在上面，不用自己記；點它直接換。
+ * 照這頁有沒有賣場分頁（shopTabs）決定要不要出現：商品、設定、統計的庫存這些不分賣場的不放，免得以為也篩了
+ */
+export function drawShopCtx() {
+  const box = $('#shop-ctx');
+  const tabs = page.querySelector('#shop-tab');
+  box.hidden = !tabs;
+  if (!tabs) return;
+  const on = tabs.selectedOptions[0];
+  box.className = `shop-ctx${on.value ? ` on ${shopColor(on.value, [...tabs.options].map((o) => o.value).filter(Boolean))}` : ''}`;
+  box.title = on.value ? `只看 ${on.textContent}（點這裡換賣場）` : '全部賣場（點這裡換賣場）';
+  $('#shop-ctx-v').textContent = on.dataset.short || on.textContent;
+  const sel = box.querySelector('select');
+  sel.innerHTML = tabs.innerHTML;
+  sel.value = tabs.value;
+  sel.onchange = () => setShop(sel.value);
 }
 
 /**

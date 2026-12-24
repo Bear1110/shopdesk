@@ -50,6 +50,8 @@
       <a class="tab-btn" href="#stats" data-tab="stats"><span class="tab-icon" data-icon="chart"></span><span class="tab-label">統計</span></a>
       <a class="tab-btn" href="#settings" data-tab="settings"><span class="tab-icon" data-icon="gear"></span><span class="tab-label">設定</span></a>
     </div>
+    <!-- 目前賣場（view.drawShopCtx）：有分賣場的頁面才出現；點了用下拉選單換 -->
+    <label id="shop-ctx" class="shop-ctx" hidden><span class="shop-ctx-k">賣場</span><span id="shop-ctx-v" class="shop-ctx-v"></span><span class="shop-ctx-caret" aria-hidden="true">▾</span><select aria-label="目前賣場"></select></label>
     <button type="button" id="sync-pill" class="sync-pill" data-action="sync-pill" title="雲端同步狀態"><svg aria-hidden="true"><use id="sync-icon" href="#i-cloud-off"/></svg><span id="sync-count" class="sync-count"></span><span id="sync-pill-text" class="sync-text">本機</span></button>
   </nav>
   <main id="app-content">
