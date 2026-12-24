@@ -1,23 +1,24 @@
 // 訂單的勾選（marks）從畫面寫的都走這裡：揀好了、包好了／取消包好（＋自動扣庫存，js/stock.js 的 ship，記「出貨」）、不在清單上的訂單確認寄出／取消。
 // （揀貨批次的 batch: 在 js/batch.js、出貨後清掉勾選在 js/history.js）
 // 扣了哪幾批記在 settings shipped.<訂單編號>（會同步，換台裝置取消也加得回去），取消包好時原樣加回去；
-// 訂單出貨、離開清單後（js/history.js）一起清掉。還沒對到商品的蝦皮商品不扣，回報件數讓畫面提醒。
+// 訂單出貨、離開清單後（js/history.js）一起清掉。還沒對到商品的蝦皮商品不扣，回報件數讓畫面提醒；
+// 對應有疑慮的（keys.matchIssue：好幾個商品都對到、品牌對不上）也不扣，回報 held 讓使用者自己去調庫存。
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { packMark, pickMark, lineKey, infoOf } from './keys.js';
+import { packMark, pickMark, lineKey, infoOf, matchIssue } from './keys.js';
 import { lotPlace } from './inventory.js';
 
 const shippedKey = (orderNo) => `shipped.${orderNo}`;
 
 /**
  * 包好：lines 是清單的列（會挑出這筆訂單的；不在清單上的訂單給它最後一次撈到的列），products 蝦皮商品鍵 → 商品（js/model.js），marks 現在的勾選。
- * 回傳 { shipped: [{ product, n, places }], short: [{ product, n }], unmapped: 沒對到商品的件數 }
+ * 回傳 { shipped: [{ product, n, places }], short: [{ product, n }], unmapped: 沒對到商品的件數, held: 對應待確認、沒扣的件數 }
  */
 export function pack(orderNo, { lines: all, products, marks }) {
   // 已經包好（連點兩下、兩個分頁、另一台裝置剛包好同步進來）：什麼都不做，不然庫存會扣兩次、扣了哪幾批的紀錄也會被蓋掉。
   // 看資料庫現在的（不是畫面那時候的 marks）
-  if (isPacked(orderNo)) return { shipped: [], short: [], unmapped: 0, already: true };
+  if (isPacked(orderNo)) return { shipped: [], short: [], unmapped: 0, held: 0, already: true };
   const lines = all.filter((l) => l.order_no === orderNo);
   const at = db.nowSQL();
   db.insert('marks', { key: packMark(orderNo), at });
@@ -27,9 +28,11 @@ export function pack(orderNo, { lines: all, products, marks }) {
   }
   const need = new Map(); // 商品 id → 件數
   let unmapped = 0;
+  let held = 0;
   for (const l of lines) {
-    const id = infoOf(l, products)?.productId;
-    if (id) need.set(id, (need.get(id) ?? 0) + l.qty);
+    const info = infoOf(l, products);
+    if (info && matchIssue(l, info)) held += l.qty;
+    else if (info?.productId) need.set(info.productId, (need.get(info.productId) ?? 0) + l.qty);
     else unmapped += l.qty;
   }
   const record = [];
@@ -46,7 +49,7 @@ export function pack(orderNo, { lines: all, products, marks }) {
     if (r.short) short.push({ product, n: r.short });
   }
   if (record.length) db.setSetting(shippedKey(orderNo), JSON.stringify(record));
-  return { shipped, short, unmapped };
+  return { shipped, short, unmapped, held };
 }
 
 /** 包好時扣了幾件（取消包好會加回去的）：確認視窗寫影響用 */

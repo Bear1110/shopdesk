@@ -252,7 +252,7 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc =
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}
     ${img}
-    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key, go: !img })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length
+    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key, keys: p.keys, held: p.held, go: !img })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`

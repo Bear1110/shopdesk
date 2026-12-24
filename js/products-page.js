@@ -567,10 +567,32 @@ function importModal() {
   };
 }
 
+/**
+ * 「待確認對應」點進去（view.mapMark）：兩邊名稱並排、為什麼要確認。好幾個商品都對到的只能去商品頁拿掉錯的；
+ * 品牌對不上的可以按「對應沒錯」（catalog.confirmMatch），之後包好照扣。不對就去那個商品拿掉這個蝦皮商品
+ */
+function checkMatch(el) {
+  const id = Number(el.dataset.id);
+  const keys = el.dataset.keys.split('\n');
+  const p = db.get('catalog', id);
+  const shopeeName = keys.at(-1).replace('｜', ' · '); // itemKeys 的最後一個是名稱｜規格
+  const multi = el.dataset.why.includes('同時對到');
+  const body = `<dl class="match-compare">
+      <dt>蝦皮</dt><dd>${esc(shopeeName)}</dd>
+      <dt>對到的商品</dt><dd>${p ? esc(productLabel(p)) : '（商品刪掉了）'}</dd>
+    </dl>
+    ${alertRow({ title: esc(el.dataset.why), sub: '確認之前，包好時不會扣這一項的庫存', tone: 'warn' })}
+    <p class="form-hint">${multi ? '到商品頁把錯的那個商品的這個蝦皮商品拿掉。' : '不對的話，到這個商品把這個蝦皮商品拿掉，再對到正確的商品。'}</p>
+    <p><a href="#product=${id}" data-action="goto-product" data-id="${id}">到這個商品 ›</a></p>`;
+  if (multi) { openModal(`<div class="modal">${modalHeader('對應待確認')}${body}<div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn-outline" data-action="close-modal">關閉</button></div></div>`); return; }
+  formModal({ title: '對應待確認', fields: [], extra: body, submitLabel: '對應沒錯', onSave: () => catalog.confirmMatch(keys), afterSave: () => { toast('記下了：之後包好會扣這個商品的庫存', 'success'); app.render(); } });
+}
+
 // ---------------------------------------------------------------- 事件
 
 export const ACTIONS = {
   ...shopeeUi.ACTIONS,
+  'check-match': (el) => checkMatch(el),
   'goto-missing': () => $('#pf-missing')?.scrollIntoView({ behavior: 'smooth' }),
   'goto-unmapped': (el) => { // 揀貨單點「未對應」：到商品頁，捲到「還沒對應」裡的那個蝦皮商品、閃一下
     const key = el.dataset.key;

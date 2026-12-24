@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import * as packing from './packing.js';
 import { shopeeSub } from './orders.js';
-import { itemKey } from './keys.js';
+import { itemKey, itemKeys } from './keys.js';
 import { productLabel } from './inventory.js';
 import { orderRevenue } from './stats.js';
 import { esc, fmt, icon, toast } from './ui.js';
@@ -45,7 +45,7 @@ export const finished = (o) => o.packed || o.state === 'shipped' || o.state === 
  * 商品名稱＋規格（揀好的前面有 ✓，css 的 .picked > .item-label）；對到自己的商品：大字寫自己的、下面小字寫蝦皮的（跟揀貨單一樣）。
  * 名稱旁的「›」「未對應」（view.nameWithMark）。包好了、寄出了、取消了的不標「未對應」（finished：已經沒事要做）。link false 只標不連（包貨視窗的品項本身是打勾按鈕）
  */
-export const itemLabel = (i, o, link = true) => `<span class="item-label">${nameWithMark(i.name || i.product, { productId: i.productId, key: itemKey(i), link, flag: !finished(o) })}${i.name
+export const itemLabel = (i, o, link = true) => `<span class="item-label">${nameWithMark(i.name || i.product, { productId: i.productId, key: itemKey(i), keys: itemKeys(i), held: i.held, link, flag: !finished(o) })}${i.name
   ? `<span class="text-muted item-shopee">${esc(shopeeSub({ ...i, sku: i.option_sku || i.sku }))}</span>`
   : i.variant ? `<span class="text-muted"> · ${esc(i.variant)}</span>` : ''}</span>`;
 /**
@@ -66,7 +66,7 @@ export const trackingBtn = (o) => (o.tracking ? copyBtn(o.tracking, '物流單�
 export function packOne(orderNo, m = current()) {
   const r = packing.pack(orderNo, { lines: m.allLines, products: m.products, marks: m.marks });
   if (!db.count('catalog')) return; // 沒在用商品／庫存：跟以前一樣，不提示
-  const warn = r.short.length || r.unmapped;
+  const warn = r.short.length || r.unmapped || r.held;
   toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } }, timeout: warn ? 10000 : 6000 });
 }
 
@@ -76,6 +76,7 @@ export function packMessage(r, done = '已包好') {
     r.shipped.length && `扣庫存：${r.shipped.map((s) => `${productLabel(s.product)} −${s.n}（${s.places.join('、')}）`).join('、')}`,
     r.short.length && `庫存不夠：${r.short.map((s) => `${productLabel(s.product)} 差 ${s.n}`).join('、')}`,
     r.unmapped && `${r.unmapped} 件還沒對到商品，沒扣（到「商品」對應）`,
+    r.held && `${r.held} 件對應待確認，沒扣（確認後到「商品」自己扣）`,
   ].filter(Boolean);
   return `${done}。${parts.join('；') || '沒有要扣的庫存。'}`;
 }

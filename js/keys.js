@@ -19,6 +19,27 @@ export function itemKeys(line) {
 /** 這一列對到的商品資訊（index：蝦皮商品鍵 → 資訊，例如 shopeeIndex）：任何一個身分對上就算 */
 export const infoOf = (line, index) => itemKeys(line).map((k) => index[k] ?? (index.get ? index.get(k) : undefined)).find(Boolean);
 
+/** 品牌比對用：小寫、只留英數字和中文（Arm & Hammer → armhammer，跟商品的 ArmHam 比得起來） */
+export const normBrand = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+
+/**
+ * 對到的商品能不能直接用（包好時扣它的庫存）。沒問題回傳 ''；有疑慮回傳原因，畫面標「待確認對應」、包好時不扣這一項：
+ * - 這個蝦皮身分同時記在好幾個商品上（info.owners > 1，shopeeIndex 算的）：不知道該扣哪個。要到商品頁拿掉錯的那個
+ * - 蝦皮標題沒有這個商品的品牌、卻寫了別的商品的品牌（info.brands：所有商品的品牌，normBrand 過；4 個字以上才算，太短容易誤判）。
+ *   例：蝦皮「Zestor 洗碗機清潔劑 原味經典」對到「Sparko 洗碗機清潔劑 原味」。使用者確認過沒錯的身分（info.ok）不再擋
+ * 名稱、規格只當輔助：選項ID 一樣但品牌不一樣，一樣要確認
+ */
+export function matchIssue(line, info) {
+  if (!info) return '';
+  if (info.owners > 1) return `這個蝦皮商品同時對到 ${info.owners} 個商品，不知道該扣哪個`;
+  if (info.ok?.size && itemKeys(line).some((k) => info.ok.has(k))) return '';
+  const own = normBrand(info.brand);
+  const title = normBrand(line.product);
+  if (!own || title.includes(own)) return '';
+  const other = (info.brands ?? []).find((b) => b !== own && b.length >= 4 && title.includes(b));
+  return other ? `蝦皮標題的品牌看起來不是「${info.brand}」` : '';
+}
+
 /** 揀貨單上這一列是哪一個（pickList 的 key）：對到商品的用商品（兩個賣場、好幾個身分合成一列），沒對到的用 itemKey */
 export const pickKeyOf = (line, products, info = infoOf(line, products)) => (info?.productId ? `prod:${info.productId}` : itemKey(line));
 

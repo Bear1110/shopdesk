@@ -254,6 +254,10 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .alert-row > div > span { color: var(--text-secondary); }
 .alert-row > a { flex: none; font-weight: 600; white-space: nowrap; }
 .alert-row .tag { margin-right: 4px; }
+/* 待確認對應：蝦皮名稱、對到的商品並排（窄的時候上下） */
+.match-compare { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; }
+.match-compare dt { color: var(--text-secondary); white-space: nowrap; }
+.match-compare dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
 .alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 
 /* --- 表格 --- */

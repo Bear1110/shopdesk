@@ -181,8 +181,14 @@ export function goneNote(m) {
  * productId：對到的商品（沒有就算還沒對到）。link false：只標不連（本身是打勾按鈕的包貨品項）。
  * go false：對到的不放「›」（那一列已經有別的地方進商品，例如揀貨單的照片；少一個小按鈕，長輩不會點錯）。
  * flag false：不標「未對應」（已經沒事要做的訂單：包好了、寄出了、取消了，事後對應也不會補扣庫存）；一個商品都還沒建的也不標（全部都是，標了只是吵）
+ * held：對應有疑慮的原因（keys.matchIssue）：標「待確認對應」，點了看兩邊名稱、確認或去改（products-page 的 check-match）；keys 這一列所有的蝦皮身分（確認時全部記下來）
  */
-function mapMark({ productId, key, link = true, flag = true, go = true }) {
+function mapMark({ productId, key, keys = [key], held = '', link = true, flag = true, go = true }) {
+  if (productId && held) {
+    if (!flag) return '';
+    return link ? ` <span class="tag tag-warn tag-link" role="button" tabindex="0" data-action="check-match" data-id="${productId}" data-keys="${esc(keys.join('\n'))}" data-why="${esc(held)}" title="${esc(held)}">待確認對應 ›</span>`
+      : ` <span class="tag tag-warn" title="${esc(held)}：包好了不會扣這一項的庫存">待確認對應</span>`;
+  }
   if (productId) return link && go ? ` <span class="pick-go" data-action="goto-product" data-id="${productId}" title="看這個商品（庫存、地點）">${icon('chevron-right')}</span>` : '';
   if (!flag || !db.count('catalog')) return '';
   return link ? ` <span class="tag tag-warn tag-link" data-action="goto-unmapped" data-key="${esc(key)}" title="到商品頁對應">未對應 ›</span>`
@@ -195,7 +201,7 @@ const LAST_CHUNK = /([\u3000-\u9fff\uff00-\uffef]|[^\s\u3000-\u9fff\uff00-\uffef
 /** 商品名稱＋mapMark（揀貨單、訂單頁）：名稱太長換行時，› 不會自己掉到下一行 */
 export function nameWithMark(name, opts) {
   const mark = mapMark(opts);
-  const m = opts.productId && opts.link !== false && name.match(LAST_CHUNK);
+  const m = opts.productId && !opts.held && opts.link !== false && name.match(LAST_CHUNK);
   if (!m) return esc(name) + mark;
   return `${esc(name.slice(0, m.index))}<span class="nowrap">${esc(m[1])}${mark}</span>`;
 }

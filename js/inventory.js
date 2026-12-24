@@ -6,6 +6,7 @@
 // - 每次改數量都有原因，另外記一列到試算表「庫存異動」（js/stock.js）；現在的數字不靠紀錄去算
 // 狀況、原因、商品狀態、地點都是使用者可以自己加的清單（settings list.*，見 LIST_DEFAULTS）
 import { daysBetween } from './time.js';
+import { normBrand } from './keys.js';
 
 /** 中文排序（建一次重複用） */
 export const collator = new Intl.Collator('zh-Hant');
@@ -296,21 +297,29 @@ export const SORTS = {
   value: { label: '壓的錢多', cmp: (a, b) => b.worth.value - a.worth.value }, // 成本×數量（沒成本用售價估）：哪些商品壓了最多錢
 };
 
-/**
- * 揀貨單用：蝦皮商品鍵 → { location, note, image, productId }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }；normal：正常的狀況，清單第一個）。地點取可以出貨的批（goodLots）裡最早到期的那一批（先到期先出），有好幾個地點就列前兩個
- */
 /** 可以出貨的批：有數量、狀況正常（normal：清單第一個；沒寫的也算）、沒過期。先到期的在前（照 stockByProduct 排的順序）。揀貨地點和扣庫存都用這個 */
 export const goodLots = (s, normal, today) =>
   s.lots.filter((l) => l.qty > 0 && (l.condition || normal) === normal && expiryStatus(l.expiry, today) !== 'expired');
 
-export function shopeeIndex(products, stock, { photos = {}, normal = LIST_DEFAULTS.condition[0], today = '' } = {}) {
+/** 所有商品的品牌（normBrand 過、不重複）：keys.matchIssue 比對蝦皮標題用 */
+export const shopeeBrands = (products) => [...new Set(products.map((p) => normBrand(p.brand)).filter(Boolean))];
+
+/**
+ * 揀貨單用：蝦皮商品鍵 → { location, note, image, productId }（image：自己拍的照片優先，photos：{ 商品id: 第一張 }；normal：正常的狀況，清單第一個）。地點取可以出貨的批（goodLots）裡最早到期的那一批（先到期先出），有好幾個地點就列前兩個
+ * 也帶對應檢查要的（keys.matchIssue）：brand 這個商品的品牌、brands 所有商品的品牌、ok 確認過沒錯的身分、owners 這個身分記在幾個商品上（只有好幾個時才有）
+ */
+export function shopeeIndex(products, stock, { photos = {}, normal = LIST_DEFAULTS.condition[0], today = '', ok = new Set() } = {}) {
   const out = {};
+  // 同一個身分記在幾個商品上：應該只有一個，有好幾個就標待確認（不知道該扣哪個）
+  const owners = new Map();
+  for (const p of products) for (const k of shopeeOf(p)) owners.set(k, (owners.get(k) ?? 0) + 1);
+  const brands = shopeeBrands(products);
   for (const p of products) {
     const good = goodLots(stockOf(stock, p.id), normal, today);
     const locs = [...new Set(good.map((l) => l.location).filter(Boolean))];
     // available：可以出的件數（狀況正常、沒過期的批相加），揀貨單比要拿的少就提醒
-    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', available: good.reduce((n, l) => n + (Number(l.qty) || 0), 0), productId: p.id, label: productLabel(p), image: photos[p.id] || p.image || '' }; // 照片：自己拍的 > 商品的圖片網址（揀貨單沒有才用蝦皮的）
-    for (const k of shopeeOf(p)) out[k] = info;
+    const info = { location: locs.slice(0, 2).join('、') + (locs.length > 2 ? '…' : ''), note: p.note ? String(p.note).split('\n')[0] : '', available: good.reduce((n, l) => n + (Number(l.qty) || 0), 0), productId: p.id, label: productLabel(p), image: photos[p.id] || p.image || '', brand: p.brand ?? '', brands, ok }; // 照片：自己拍的 > 商品的圖片網址（揀貨單沒有才用蝦皮的）
+    for (const k of shopeeOf(p)) out[k] = owners.get(k) > 1 ? { ...info, owners: owners.get(k) } : info;
   }
   return out;
 }

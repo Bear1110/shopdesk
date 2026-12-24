@@ -11,6 +11,7 @@ import { batchSplit, withOwnItems } from './orders.js';
 import { allOrders } from './order-state.js';
 import { stockByProduct, shopeeIndex } from './inventory.js';
 import { firstOf } from './lists.js';
+import { matchOk } from './catalog.js';
 
 // 解析過的清單留著：訂單紀錄一千多列，每點一下都會重畫。存的清單（inbox.current() 回傳同一個物件）、欄位對應、今天都沒變就不重算
 let memo = { box: undefined, key: '', parsed: null };
@@ -53,6 +54,6 @@ export function model({ shop: wanted = '' } = {}) {
       return split;
     },
     get orders() { return (orders ??= withOwnItems(allOrders({ lines, past }, { marks, today }), this.products)); }, // 商品對到的帶上自己的名稱、照片
-    get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), { photos: photos.firsts(), normal: firstOf('condition'), today })); },
+    get products() { return (products ??= shopeeIndex(db.all('catalog'), stockByProduct(db.all('lots'), today), { photos: photos.firsts(), normal: firstOf('condition'), today, ok: matchOk() })); },
   };
 }

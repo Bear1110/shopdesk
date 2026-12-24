@@ -3,10 +3,10 @@
 
 import * as db from './db.js';
 import * as stock from './stock.js';
-import { shopeeOf, joinKeys, productLabel, priceChanges } from './inventory.js';
+import { shopeeOf, shopeeBrands, joinKeys, productLabel, priceChanges } from './inventory.js';
 import * as auth from './cloud/auth.js';
 import { sameKey } from './stock-import.js';
-import { itemKeys } from './keys.js';
+import { itemKeys, matchIssue } from './keys.js';
 import { localTime } from './time.js';
 import { firstOf } from './lists.js';
 
@@ -69,19 +69,35 @@ export function unlinkShopee(id, keys) {
   return db.update('catalog', id, { shopee: joinKeys(shopeeOf(p).filter((k) => !drop.has(k))) });
 }
 
+/** 使用者確認過「對應沒錯」的蝦皮身分（settings match.ok，JSON 陣列）：keys.matchIssue 不再擋 */
+export const matchOk = () => { try { return new Set(JSON.parse(db.getSetting('match.ok') || '[]')); } catch { return new Set(); } };
+
+/** 確認對應沒錯（「待確認對應」點進去按的）：這一列的蝦皮身分都記下來，之後照扣庫存 */
+export function confirmMatch(keys) {
+  db.setSetting('match.ok', JSON.stringify([...new Set([...matchOk(), ...keys])]));
+}
+
 /**
  * 清單上的一列有任何一個身分已經對到商品，就把它其他的身分也記上去（同步時跑，js/cloud/sync.js）。
- * 例如以前只記了選項ID：之後貼上的清單（沒有選項ID）靠名稱｜規格也對得到。對到兩個商品的不猜。回傳有沒有改
+ * 例如以前只記了選項ID：之後貼上的清單（沒有選項ID）靠名稱｜規格也對得到。
+ * 不猜的：對到兩個商品、有一個身分本來就記在好幾個商品上、對應待確認的（keys.matchIssue：例如 A 牌的標題對到 B 牌的商品）——
+ * 錯的對應一學就擴散到其他身分，越錯越多。回傳有沒有改
  */
 export function learnKeys(lines) {
+  const products = db.all('catalog');
   const owner = new Map();
-  for (const p of db.all('catalog')) for (const k of shopeeOf(p)) owner.set(k, p.id);
+  const shared = new Set(); // 記在好幾個商品上的身分
+  for (const p of products) for (const k of shopeeOf(p)) { if (owner.has(k)) shared.add(k); owner.set(k, p.id); }
+  const brands = shopeeBrands(products);
+  const ok = matchOk();
   const add = new Map(); // 商品 id → 要加的鍵
   for (const l of lines) {
     const keys = itemKeys(l);
+    if (keys.some((k) => shared.has(k))) continue;
     const ids = new Set(keys.map((k) => owner.get(k)).filter(Boolean));
     if (ids.size !== 1) continue;
     const [id] = ids;
+    if (matchIssue(l, { brand: db.get('catalog', id)?.brand, brands, ok })) continue;
     for (const k of keys) {
       if (owner.has(k)) continue;
       owner.set(k, id);

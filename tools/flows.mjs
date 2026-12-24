@@ -621,6 +621,24 @@ await go('#orders'); await choose('#order-scope', 'gone'); await sleep(350);
 await check('訂單：那個賣場最新一次沒有待出貨，要確認的訂單一筆一筆列出來', await js(`[...document.querySelectorAll('[data-action=gone-cancel]')].length >= 2`), (await pageText()).slice(0, 200));
 await choose('#order-scope', 'todo'); await sleep(350);
 await check('訂單「還沒包」：寫那個賣場哪時撈的、沒有待出貨', (await pageText()).includes(`${EMPTY_AT} 撈的時候沒有待出貨的訂單`), (await pageText()).slice(0, 300));
+// 對應安全：甲店的「Fairy 洗碗精」（opt:111）被記到別的品牌（Sparko）的商品上 → 標「待確認對應」、包好不扣；確認後照扣
+{
+  const cat = (await table('catalog')).map((p) => (p.id === 1 ? { ...p, shopee: 'opt:222' } : p));
+  cat.push({ id: 7, brand: 'Sparko', name: '洗碗精', spec: '原味', status: '在賣', shopee: 'opt:111' });
+  await js(`localStorage.setItem('shopdesk.t.catalog.v1', ${JSON.stringify(JSON.stringify(cat))}); localStorage.setItem('shopdesk.t.lots.v1', JSON.stringify([...JSON.parse(localStorage.getItem('shopdesk.t.lots.v1')), { id: 77, product_id: 7, location: 'C倉', qty: 4, expiry: '', condition: '正常', cost: 0, moved_at: '' }])); location.reload()`);
+  await sleep(1500); await go('#orders'); await choose('#shop-tab', ''); await choose('#order-scope', 'todo'); await sleep(350);
+  const tagged = () => js(`(() => { const t = document.querySelector('#page [data-action=check-match]'); return t ? t.closest('.item-label').textContent.replace(/\\s+/g, ' ') : ''; })()`);
+  const a1 = await tagged();
+  await check('對應安全：品牌對不上的標「待確認對應」，自己的名稱（Sparko）跟蝦皮的名稱（Fairy）都看得到', a1.includes('待確認對應') && a1.includes('Sparko') && a1.includes('Fairy'), a1);
+  await click('#page [data-action=check-match]');
+  await check('對應安全：點「待確認對應」看兩邊名稱、原因，按鈕是「對應沒錯」', await js(`(() => { const d = document.querySelector('dialog[open]'); return !!d?.querySelector('.match-compare') && d.textContent.includes('品牌看起來不是') && d.querySelector('button[type=submit]')?.textContent.includes('對應沒錯'); })()`));
+  await click('dialog[open] [data-action=close-modal]');
+  await go('#pack'); await js(`[...document.querySelectorAll('[data-action=pack-goto]')].find((e) => e.dataset.order === 'A1')?.click()`); await sleep(350);
+  await check('對應安全：包貨的品項也標「待確認對應」（只標、不連：品項本身是打勾按鈕）', await js(`[...document.querySelectorAll('#pack-cur .pack-item .tag')].some((t) => t.textContent.includes('待確認對應') && !t.dataset.action)`));
+  await go('#orders'); await click('#page [data-action=check-match]');
+  await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(400);
+  await check('對應安全：確認沒錯之後不再標，記在 match.ok', !(await tagged()) && (await table('settings')).some((r) => r.key === 'match.ok' && r.value.includes('opt:111')));
+}
 await check('整個過程沒有錯誤', !errors.length, errors.join(' / '));
 
 const failed = results.filter((r) => !r.ok).length;
