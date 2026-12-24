@@ -999,6 +999,16 @@ details.guide .pick-list { margin-top: 8px; }
 @media (hover: hover) { .next-batch > summary:hover { border-color: var(--yellow); } }
 
 /* 開始揀貨／結束這批：清單上下一整條的大按鈕（手機上好按、不用捲回頂端） */
+/* 這批的其他操作（pick-page batchOps）：清單最下面一排次要按鈕，沒揀完時不給醒目的「結束」 */
+.batch-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 4px; padding-top: 12px; border-top: 1px dashed var(--border-color); }
+.batch-ops .form-hint { flex: 1 1 12em; margin: 0; }
+/* 確認視窗裡的條列（會發生什麼） */
+.plain-list { margin: 6px 0 10px; padding-left: 1.2em; line-height: 1.7; }
+/* 高風險、一次性的操作（訂單頁「全部當作寄出了」）：紅框、預設收起來 */
+.danger-box { margin-top: 16px; padding: 10px 14px; border: 1px solid rgba(207, 75, 69, 0.4); border-radius: var(--radius-sm); }
+.danger-box > summary { cursor: pointer; color: var(--red); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.danger-box > summary svg { width: 16px; height: 16px; }
+.danger-box[open] > summary { margin-bottom: 8px; }
 .batch-cta { display: flex; width: 100%; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 12px 0; padding: 14px 16px; font-size: 1.1rem; font-weight: 700; border-radius: var(--radius); }
 .batch-cta .i, .batch-cta svg { width: 20px; height: 20px; }
 .batch-cta small { font-size: 0.85rem; font-weight: 500; opacity: 0.9; }

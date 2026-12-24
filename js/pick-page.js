@@ -11,6 +11,7 @@ import { pickMark } from './keys.js';
 import { $, modal, esc, icon, toast, formModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
 import { page, state, render, current, sourceMeta, fetchLine, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, zoomThumb } from './view.js';
 import { URGENCY_TAG, itemsBrief } from './order-view.js';
+import { shortAt } from './time.js';
 
 /** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
 const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
@@ -85,6 +86,7 @@ export function renderPick() {
       </div>
       ${fetchLine(m)}
       ${alertsOf([
+        active && batches.isStale(m.batch, m.today) && alertRow({ title: `${esc(m.batch.no)} 是 ${esc(shortAt(String(m.batch.started_at).slice(0, 10)))} 開始的，還沒結束`, sub: '揀完、包完了就按「結束這批」；開錯或試按的可以「取消這批」（不記紀錄）', link: '<button type="button" class="btn btn-outline btn-sm" data-action="end-batch">處理…</button>' }),
         !problem && goneNote(m),
         active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單在蝦皮的待出貨裡沒看到了，商品不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
       ])}
@@ -94,7 +96,7 @@ export function renderPick() {
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${toPick} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
       ${active && allPicked ? pickedCard(batchOrders, s.units) : ''}
       ${picks.length ? pickSections(picks, active, opts, { quiet: allPicked }) : `<div class="empty-state">${emptyPick(m)}</div>`}
-      ${active ? `<button type="button" class="btn ${allPicked ? 'btn-outline' : 'btn-primary'} batch-cta" data-action="end-batch">${icon('tick')}結束這批<small>揀好 ${s.pickedUnits}／${s.units} 件</small></button>` : ''}
+      ${active ? batchOps(s, allPicked) : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
     </section>`;
   // CSP 不允許 inline style 屬性以外的寫法也沒問題，但進度條寬度用 JS 設，避免在 HTML 裡寫 style
@@ -102,6 +104,19 @@ export function renderPick() {
   const doneBox = $('#pick-done');
   if (doneBox) doneBox.ontoggle = () => { doneOpen = doneBox.open; };
   bindShopTab();
+}
+
+/**
+ * 這批的其他操作：放在清單最下面、都是次要按鈕。沒揀完時不給醒目的「結束這批」（容易誤按、還沒揀的會被丟到下一批）；
+ * 揀完了，主要的下一步是上面的「開始包這批」
+ */
+function batchOps(s, allPicked) {
+  const left = s.units - s.pickedUnits;
+  return `<div class="batch-ops">
+    <span class="form-hint">${allPicked ? '這批都揀好了，包完再結束。' : `還有 <b>${left}</b> 件沒揀。`}</span>
+    <button type="button" class="btn btn-outline btn-sm" data-action="end-batch">${icon('tick')}結束這批…</button>
+    <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-batch">取消這批…</button>
+  </div>`;
 }
 
 /** '2026-12-15 15:00' 這類文字裡的時:分（試算表可能改過格式） */
@@ -196,14 +211,31 @@ function endBatch() {
     title: '結束這批',
     fields: [],
     extra: `<p>${esc(m.batch.no)}：揀好 <b>${st.picked}</b>／${st.units} 件。</p>
-      ${st.unfinished.length ? `<p class="form-hint">還有 ${st.unfinished.length} 筆訂單沒揀完，會留到下一批（已經揀好的那幾件照樣打勾）。</p>` : '<p class="form-hint">這批都揀完了。</p>'}
+      ${st.unfinished.length ? `<div class="alert-row alert-warn">${icon('alert')}<div><b>還有 ${st.units - st.picked} 件沒揀（${st.unfinished.length} 筆訂單）</b><span>結束後這幾筆留到下一批；已經揀好的那幾件照樣打勾。結束不會算包好、不會扣庫存。</span></div></div>` : '<p class="form-hint">這批都揀完了。結束不會算包好、不會扣庫存。</p>'}
       <p class="form-hint">會在試算表的「${esc(sync.tabTitle(PICK_LOG_TAB))}」分頁記一列（開始、結束、件數）。</p>`,
-    submitLabel: '結束這批',
+    submitLabel: st.unfinished.length ? `沒揀完也結束` : '結束這批',
     onSave() {
       const now = current(); // 開著視窗時別台裝置可能又勾了：用按下去當下的
       if (now.batch) batches.end(now.batch, now.allLines, now.marks);
     },
     afterSave() { sync.syncNow(); toast(`${m.batch.no} 結束`); render(); },
+  });
+}
+
+/** 取消這批（開錯、試按的）：不記揀貨紀錄，這批沒包好的訂單的揀貨勾選拿掉（batch.cancel） */
+function cancelBatch() {
+  const m = current();
+  if (!m.batch) return;
+  const st = batchStats(m.batch.orders, m.allLines, m.marks);
+  formModal({
+    title: '取消這批',
+    fields: [],
+    extra: `<p>${esc(m.batch.no)}（${m.batch.orders.size} 筆訂單）當作沒開始過：</p>
+      <ul class="plain-list"><li><b>不記</b>揀貨紀錄（統計不會多一批）</li><li>這批還沒包好的訂單，揀貨的勾拿掉（目前揀好 ${st.picked} 件），回到還沒揀</li><li>已經包好的不動、庫存不動</li></ul>
+      <p class="form-hint">開錯、試按的才用。真的揀完了請用「結束這批」。</p>`,
+    submitLabel: '取消這批',
+    onSave() { const now = current(); if (now.batch) batches.cancel(now.batch, now.marks); },
+    afterSave() { toast(`${m.batch.no} 已取消`); render(); },
   });
 }
 
@@ -265,5 +297,6 @@ export const ACTIONS = {
   'batch-set': (el) => batchSet(el.dataset.set),
   'batch-go': () => go(new Set([...modal.querySelectorAll('.batch-orders input:checked')].map((el) => el.value))),
   'end-batch': () => endBatch(),
+  'cancel-batch': () => cancelBatch(),
   'pick-due': () => { state.pickDue = !state.pickDue; render(); }, // 再點一次取消
 };

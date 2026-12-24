@@ -54,3 +54,23 @@ test('揀貨中新進來的訂單：開網頁後第一次只記下來，之後�
   assert.equal(batch.arrivals([...lines, L('N1', '杯墊')]), 0);
   assert.equal(batch.arrivals([...lines, L('N1', '杯墊'), L('N2', '碗')]), 1);
 });
+
+test('取消這批：不記揀貨紀錄、清掉批次和這批沒包好的揀貨勾；包好的不動、別批的不動', () => {
+  db._reset({});
+  const lines = [L('A1', '杯子'), L('A2', '杯墊'), L('C3', '碗')];
+  batch.start(lines.slice(0, 2), marksOf(), { today });
+  for (const l of lines) db.insert('marks', { key: pickMark(lineKey(l)), at: db.nowSQL() });
+  db.insert('marks', { key: 'pack:A2', at: db.nowSQL() });
+  const before = db.all('pending_log').length;
+  const n = batch.cancel(batch.current(marksOf()), marksOf());
+  assert.equal(n, 1); // 只拿掉 A1 的（A2 包好了、C3 不在這批）
+  assert.equal(batch.current(marksOf()), null);
+  assert.deepEqual([...marksOf()].sort(), ['pack:A2', pickMark(lineKey(lines[1])), pickMark(lineKey(lines[2]))].sort());
+  assert.equal(db.all('pending_log').length, before);
+});
+
+test('遺留的批次：前幾天開始還沒結束的要提醒，今天開始的不用', () => {
+  assert.equal(batch.isStale({ started_at: '2026-12-23 15:00' }, '2026-12-24'), true);
+  assert.equal(batch.isStale({ started_at: '2026-12-24 09:00' }, '2026-12-24'), false);
+  assert.equal(batch.isStale(null, '2026-12-24'), false);
+});
