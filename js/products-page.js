@@ -602,7 +602,7 @@ export const ACTIONS = {
     const key = el.dataset.key;
     scrollAfterRender(() => {
       const row = [...document.querySelectorAll('#page [data-shopee]')].find((r) => r.dataset.shopee === key);
-      if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); }
+      if (row) { row.scrollIntoView({ block: 'center', behavior: 'instant' }); row.classList.add('flash'); }
     });
     go('#products');
   },

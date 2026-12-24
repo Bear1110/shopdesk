@@ -8,21 +8,22 @@
 
 /* --- 顏色與尺寸：開新專案時改 --accent 就好 --- */
 :root {
-  /* 奶油色亮色系。主題色改 --accent 一行就好，hover／淡色用 color-mix 跟著算 */
-  --bg-primary: #f6efe2;
-  --bg-secondary: #fbf7ef;
-  --bg-card: #fffdf8;
-  --bg-card-hover: #f8f1e4;
-  --bg-input: #faf5ec;
-  --border-color: #e7dcc9;
-  --border-light: #d5c7ae;
+  /* 設計 token（docs/ui-guidelines.md）：暖灰底、白卡、焦橘主色。文字顏色在底色和卡片上都過 WCAG AA（4.5:1）。
+     主題色改 --accent 一行就好，hover／淡色用 color-mix 跟著算 */
+  --bg-primary: #f6f5f2;
+  --bg-secondary: #fbfaf8;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f3f1ec;
+  --bg-input: #faf9f6;
+  --border-color: #e4e1da;
+  --border-light: #cfcac0;
 
-  --text-primary: #3a3226;
-  --text-secondary: #6f6453;
-  --text-muted: #9b8f7c;
-  --text-heading: #2a241b;
+  --text-primary: #252525;
+  --text-secondary: #626262;
+  --text-muted: #707070; /* 白底 4.9:1、底色 4.5:1：再淡就不能拿來寫字 */
+  --text-heading: #1d1d1d;
 
-  --accent: #d9743a;
+  --accent: #b45326; /* 白字在上面 5:1 */
   /* 舊瀏覽器（iOS 16.2、Chrome 111 以前）不認得 color-mix：用前一行（hover 同主題色、沒有淡底），不寫死顏色才不會跟主題色不一致 */
   --accent-hover: var(--accent);
   --accent-hover: color-mix(in srgb, var(--accent) 82%, #000);
@@ -31,15 +32,17 @@
   --accent-shadow: transparent;
   --accent-shadow: color-mix(in srgb, var(--accent) 30%, transparent);
 
-  --green: #2f9467;
-  --green-bg: rgba(47, 148, 103, 0.12);
-  --red: #cf4b45;
-  --red-bg: rgba(207, 75, 69, 0.1);
-  --yellow: #b7790a;
-  --yellow-bg: rgba(214, 150, 20, 0.14);
+  --green: #16794f;
+  --green-bg: rgba(22, 121, 79, 0.1);
+  --red: #b42318;
+  --red-bg: rgba(180, 35, 24, 0.08);
+  --yellow: #b7791f; /* 框線、圖示用（3:1 夠）；字用 --yellow-ink */
+  --yellow-ink: #8a5a12; /* 黃色的字：淡黃底上也過 4.5:1 */
+  --yellow-bg: rgba(183, 121, 31, 0.12);
 
-  --radius: 10px;
-  --radius-sm: 6px;
+  --radius: 12px; /* 卡片、視窗 */
+  --radius-sm: 8px; /* 按鈕、輸入框、小卡 */
+  --space: 8px; /* 間距用 8 的倍數 */
   --shadow: 0 2px 12px rgba(90, 70, 40, 0.08);
   --shadow-lg: 0 8px 32px rgba(90, 70, 40, 0.16);
   --transition: 0.2s ease;
@@ -55,10 +58,10 @@
 
 /* --- Reset & Base --- */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { font-size: 14px; scroll-behavior: smooth; }
+html { font-size: 15px; scroll-behavior: smooth; }
 /* 字體大小（設定頁，js/fontsize.js）：全站用 rem，換根字級就好 */
-html[data-font="l"] { font-size: 16px; }
-html[data-font="xl"] { font-size: 18px; }
+html[data-font="l"] { font-size: 17px; }
+html[data-font="xl"] { font-size: 19px; }
 body {
   font-family: var(--font);
   background: var(--bg-primary);
@@ -168,7 +171,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 .sync-pill[data-status="synced"] { color: var(--green); }
 .sync-pill[data-status="pending"],
 .sync-pill[data-status="syncing"] { color: var(--accent); }
-.sync-pill[data-status="expired"] { color: var(--yellow); }
+.sync-pill[data-status="expired"] { color: var(--yellow-ink); }
 .sync-pill[data-status="error"] { color: var(--red); }
 .sync-pill[data-status="syncing"] svg { animation: syncPulse 1.2s ease-in-out infinite; }
 @keyframes syncPulse { 50% { opacity: 0.35; } }
@@ -231,7 +234,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-.card-header h3 { font-size: 1.05rem; font-weight: 600; color: var(--text-heading); }
+.card-header h3 { font-size: 1.2rem; font-weight: 600; color: var(--text-heading); }
 .card-header h3 .card-meta { margin-left: 6px; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
 .card-hint { margin: 0 0 12px; line-height: 1.6; }
 .card-header:has(+ .card-hint) { margin-bottom: 0.5rem; }
@@ -304,7 +307,7 @@ tr.row-skip td { opacity: 0.5; }
   white-space: nowrap;
 }
 .tag.tag-long { white-space: normal; } /* 長的標籤（待確認：訂單未出現在…）：手機上換行，不撐出畫面 */
-.tag-warn { background: var(--yellow-bg); color: var(--yellow); }
+.tag-warn { background: var(--yellow-bg); color: var(--yellow-ink); }
 .tag-bad { background: var(--red-bg); color: var(--red); }
 
 /* --- 表單 --- */
@@ -845,6 +848,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 /* 小膠囊，點的範圍往外多 8px（手指點得到） */
 .pick-orders { position: absolute; right: 12px; bottom: 10px; color: var(--accent); background: var(--accent-subtle); text-decoration: none; }
 .pick-orders::after { content: ''; position: absolute; inset: -8px; }
+.pick-item:has(> .pick-issue-btn) .pick-orders { bottom: calc(10px + 46px); } /* 列下面有「找不到、不夠？」（44px＋2px）：膠囊跟著往上，留在列裡 */
 .order-actions { gap: 6px; flex-wrap: wrap; }
 .o-act { white-space: nowrap; text-align: right; }
 .o-act .btn + .btn, .o-act a + .btn { margin-left: 6px; }
@@ -873,7 +877,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 /* 包貨要注意的（貨到付款、備註）：有底色的一塊，一眼看到 */
 .order-alert { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--text-primary); font-size: 0.9rem; overflow-wrap: anywhere; }
 .order-alert .i { flex: none; margin: 2px 0 0; color: var(--yellow); }
-.order-alert b { color: var(--yellow); }
+.order-alert b { color: var(--yellow-ink); }
 /* 出貨區的包貨（pack-page.js）：一筆訂單、大字、一個商品一顆可以打勾的按鈕（照片大、數量大，2 件以上紅字） */
 .pack-nth { margin: 0 0 6px; font-size: 0.85rem; color: var(--text-secondary); }
 .pack-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.25rem; margin-bottom: 2px; }
@@ -1083,7 +1087,7 @@ details.guide .pick-list { margin-top: 8px; }
 .active.shop-dot .seg-label { font-weight: 600; } /* 選著的賣場名加粗：比只靠底色更看得出選的是哪個 */
 .shop-dot .seg-label::before { display: inline-block; margin-right: 5px; vertical-align: 0; }
 .active.shop-dot .seg-label::before { box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgb(0 0 0 / 0.2); } /* 選著的底色是主色：色點加白邊（外面再一圈淡黑）才看得到，換主色也一樣 */
-.shop-dot.late:not(.active) .seg-sub { color: var(--yellow); opacity: 1; font-weight: 600; }
+.shop-dot.late:not(.active) .seg-sub { color: var(--yellow-ink); opacity: 1; font-weight: 600; }
 .shop-dot.late.active .seg-sub { opacity: 1; font-weight: 600; }
 /* 訂單裡對到自己商品的：下面一行小字寫蝦皮的名稱 */
 .item-shopee { display: block; font-size: 0.8rem; }
@@ -1098,7 +1102,7 @@ details.guide .pick-list { margin-top: 8px; }
 .data-status li:empty { display: none; }
 .data-status .shop-tag { font-size: inherit; color: var(--text-secondary); max-width: 14em; }
 .data-status .ds-ok { color: var(--green); }
-.data-status .ds-late { color: var(--yellow); font-weight: 600; }
+.data-status .ds-late { color: var(--yellow-ink); font-weight: 600; }
 .data-status .ds-bad { color: var(--red); font-weight: 600; }
 /* 賣場的顏色：照順序給，跑過 dataviz 的 validate_palette（色弱也分得開、在淺色底上夠清楚）；避開主色（橘），不然選著的分頁上色點看不到 */
 .shop-c0 { --shop: #3b7dd8; } .shop-c1 { --shop: #c2416b; } .shop-c2 { --shop: #2a9d8f; } .shop-c3 { --shop: #8a5cc7; } .shop-c4 { --shop: #b0892a; } .shop-cx { --shop: var(--text-secondary); }
@@ -1271,7 +1275,7 @@ details.guide .pick-list { margin-top: 8px; }
 .stat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 14px; }
 .stat-tile { background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .stat-tile > span { font-size: 0.8rem; color: var(--text-secondary); }
-.stat-tile b { font-size: 1.5rem; line-height: 1.2; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.stat-tile b { font-size: 1.65rem; line-height: 1.2; color: var(--text-heading); font-variant-numeric: tabular-nums; }
 .stat-tile b small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
 /* 三格的（商品頁、揀貨單）：手機上也排一排，字小一點 */
 .stat-tiles.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1341,4 +1345,12 @@ button.stat-tile.active { border-color: var(--accent); background: var(--accent-
   /* 表格比畫面寬時在卡片裡左右滑，不要撐開整頁（整頁變寬，手機瀏覽器會縮小、下面的分頁列跟著跑掉） */
   .stat-table .shop-tag { max-width: 9em; }
   .bars { height: 110px; }
+}
+
+/* 無障礙基本款（P2）：鍵盤焦點一律看得到；手機（手指點）的按鈕、選單、篩選至少 44px 高 */
+:where(a, button, select, summary, [tabindex], label.btn):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .btn, .btn-sm, .filter-chip, .chart-type-btn, select, input:not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 44px; }
+  .list-toolbar .sort-select { min-height: 44px; }
+  .btn-icon { min-width: 44px; }
 }

@@ -140,6 +140,7 @@ await sleep(1200);
 await js(`localStorage.clear(); ${Object.entries(SEED).map(([t, rows]) => `localStorage.setItem('shopdesk.t.${t}.v1', ${JSON.stringify(JSON.stringify(rows))});`).join(' ')}`);
 for (const [w, h] of WIDTHS) {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: w < 600 });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: w < 900, maxTouchPoints: 5 }); // 手機、平板是手指點（pointer: coarse）
   await send('Page.reload'); await sleep(1500);
   for (const hash of PAGES) {
     await js(`location.hash = ${JSON.stringify(hash)}`); await sleep(600);

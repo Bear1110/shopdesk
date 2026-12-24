@@ -76,7 +76,7 @@ const js = async (expr) => {
   if (r.result?.exceptionDetails) errors.push(`操作出錯：${r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text}`);
   return r.result?.result?.value;
 };
-const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }); await send('Emulation.setTouchEmulationEnabled', { enabled: w < 600, maxTouchPoints: 5 }); }; // 手機是手指點（pointer: coarse）
 const shot = async (name) => {
   const r = await send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(OUT, `${name}.png`), Buffer.from(r.result.data, 'base64'));
@@ -501,6 +501,12 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   for (const hash of ['#pick', '#pack', '#orders', '#products', '#product=1', '#reprice', '#stats', '#stats=products', '#stats=buyers', '#stats=stock', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
+    if (prefix === '手機') {
+      const overlap = await js(`[...document.querySelectorAll('#page .pick-item')].some((it) => { const o = it.querySelector('.pick-orders')?.getBoundingClientRect(), r = it.querySelector('.pick-row')?.getBoundingClientRect(); return o && r && o.bottom > r.bottom + 1; })`);
+      await check(`手機 ${hash}：揀貨單「N 單」留在那一列裡（不會壓到下面的按鈕）`, !overlap);
+      const small = await js(`[...document.querySelectorAll('#page .btn, #page .filter-chip, #page select:not([hidden]), #page .chart-type-btn, #page .pick-issue-btn')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => (e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().height)).slice(0, 5).join(' ')`);
+      await check(`手機 ${hash}：按鈕、篩選、選單至少 44px 高（手指點得到）`, !small, small);
+    }
     if (prefix === '手機' && hash === '#orders') {
       await check('手機訂單頁：沒有「卡片／清單」切換', await js(`!document.querySelector('#order-view')`));
       await check('手機訂單頁：包貨在出貨區，這裡沒有整條的「開始包」', await js(`!document.querySelector('#page .batch-cta')`));
