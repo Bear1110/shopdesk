@@ -179,11 +179,12 @@ function dailyChart(s, m, start) {
   const n = s.days.length;
   const step = Math.ceil(n / 6); // x 軸最多寫 6、7 個日期（手機放得下）；最後一天一定寫，太靠近它的那個不寫
   const tick = (i) => i === n - 1 || (i % step === 0 && n - 1 - i >= step * 0.6);
+  const list = s.days.map((d) => ({ label: shortAt(d.day), ...(start && d.day < start
+    ? { title: `${d.day}：沒有資料（訂單紀錄從 ${start} 開始）`, segs: [], none: true }
+    : { title: title(d), segs: segsOf(d) }) }));
   return `<div class="stat-h-row"><h4 class="stat-h">每天</h4>${seg('stats-metric', '看什麼', METRICS, metric)}</div>
-    ${bars(s.days.map((d) => (start && d.day < start
-    ? { label: shortAt(d.day), title: `${d.day}：沒有資料（訂單紀錄從 ${start} 開始）`, segs: [], none: true }
-    : { label: shortAt(d.day), title: title(d), segs: segsOf(d) })), { ticks: tick, maxLabel: show })}
-    ${start && s.days[0]?.day < start ? `<p class="chart-legend"><span><span class="legend-none" aria-hidden="true"></span>斜線：沒有資料（訂單紀錄從 ${esc(shortAt(start))} 開始），不是沒賣</span></p>` : ''}
+    ${bars(list, { ticks: tick, maxLabel: show })}
+    ${list.some((b) => b.none) ? `<p class="chart-legend"><span><span class="legend-none" aria-hidden="true"></span>斜線：沒有資料（訂單紀錄從 ${esc(shortAt(start))} 開始），不是沒賣</span></p>` : ''}
     ${stacked ? `<p class="chart-legend">${m.shopNames.map((x) => shopTag(x, null, m.shopNames)).join('')}</p>` : ''}`;
 }
 

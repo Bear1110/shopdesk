@@ -668,6 +668,12 @@ await check('揀貨例外：回報只拿到一部分，列上標「只拿到 0�
 await js(`[...document.querySelectorAll('.pick-issue-btn')].find((e) => e.dataset.key === ${JSON.stringify(issueKey)}).click()`); await sleep(350);
 await click('dialog[open] [data-role=delete]');
 await check('揀貨例外：清掉問題，標籤不見', !(await issueRow()).includes('只拿到'));
+// 回報了「找不到」，後來找到、打勾了：問題自動清掉（結束這批時不會再列成有問題）；取消打勾回來測別的
+await js(`[...document.querySelectorAll('.pick-issue-btn')].find((e) => e.dataset.key === ${JSON.stringify(issueKey)}).click()`); await sleep(350);
+await choose('dialog[open] #f-kind', 'missing'); await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(400);
+await js(`document.querySelector('.pick-row[data-key=${JSON.stringify(issueKey)}]')?.click()`); await sleep(400);
+await check('揀貨例外：回報找不到後又打勾，問題自動清掉', (await js(`JSON.parse((JSON.parse(localStorage.getItem('shopdesk.t.settings.v1')) ?? []).find((r) => r.key === 'batch.issues')?.value ?? '{}')[${JSON.stringify(issueKey)}] ?? null`)) === null && !(await js(`document.querySelector('.batch-ops')?.textContent ?? ''`)).includes('有問題'));
+await js(`document.querySelector('.pick-row[data-key=${JSON.stringify(issueKey)}]')?.click()`); await sleep(400);
 // 對應安全：甲店的「Fairy 洗碗精」（opt:111）被記到別的品牌（Sparko）的商品上 → 標「待確認對應」、包好不扣；確認後照扣
 {
   const cat = (await table('catalog')).map((p) => (p.id === 1 ? { ...p, shopee: 'opt:222' } : p));

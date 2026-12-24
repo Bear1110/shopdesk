@@ -43,6 +43,7 @@
   --radius: 12px; /* 卡片、視窗 */
   --radius-sm: 8px; /* 按鈕、輸入框、小卡 */
   --space: 8px; /* 間距用 8 的倍數 */
+  --no-data-fill: repeating-linear-gradient(135deg, var(--border-color) 0 2px, transparent 2px 6px); /* 統計圖「沒有資料」的斜線 */
   --shadow: 0 2px 12px rgba(90, 70, 40, 0.08);
   --shadow-lg: 0 8px 32px rgba(90, 70, 40, 0.16);
   --transition: 0.2s ease;
@@ -343,7 +344,7 @@ select option { background: var(--bg-card); color: var(--text-primary); }
 /* 搜尋在最上面，旁邊放篩選、切換（商品頁、訂單頁，docs/ui-guidelines.md） */
 .list-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .list-toolbar .search-input { flex: 1 1 14rem; max-width: none; margin: 0; }
-.list-toolbar .sort-select { width: auto; flex: 0 0 auto; min-height: 40px; margin: 0; }
+.list-toolbar .sort-select { width: auto; flex: 0 0 auto; margin: 0; }
 
 .form-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem; }
 .form-error { color: var(--red); font-size: 0.85rem; }
@@ -838,17 +839,17 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-qty small { color: var(--text-muted); font-size: 0.75rem; }
 .pick-row.done { opacity: 0.55; }
 /* 揀貨單一列外面包一層：右下角「N 單」是連到訂單頁的連結，蓋在按鈕上（按鈕裡不能放連結），位置由按鈕裡的 .pick-orders-slot 留著 */
-.pick-item { position: relative; }
+.pick-item { display: grid; } /* 列和「N 單」放同一格（疊著），下面的「找不到、不夠？」自己一列：膠囊永遠貼著列的右下角 */
+.pick-item > .pick-row, .pick-item > .pick-orders { grid-area: 1 / 1; }
 .pick-orders-slot { visibility: hidden; }
 .pick-orders-slot, .pick-orders { display: inline-block; padding: 2px 8px; font-size: 0.75rem; border-radius: 999px; }
 /* 揀貨單的「找不到、不夠？」：列下面一個小按鈕（點的範圍 44px 高） */
-.pick-issue-btn { display: block; margin: 2px 0 0 auto; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.pick-issue-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.pick-issue-btn { justify-self: end; margin: 2px 0 0; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pick-issue-btn:focus-visible { border-radius: var(--radius-sm); } /* 焦點框用全站的（檔案最下面） */
 .tag .i { width: 0.9em; height: 0.9em; margin-right: 2px; vertical-align: -0.1em; }
 /* 小膠囊，點的範圍往外多 8px（手指點得到） */
-.pick-orders { position: absolute; right: 12px; bottom: 10px; color: var(--accent); background: var(--accent-subtle); text-decoration: none; }
+.pick-orders { position: relative; align-self: end; justify-self: end; margin: 0 12px 10px 0; color: var(--accent); background: var(--accent-subtle); text-decoration: none; }
 .pick-orders::after { content: ''; position: absolute; inset: -8px; }
-.pick-item:has(> .pick-issue-btn) .pick-orders { bottom: calc(10px + 46px); } /* 列下面有「找不到、不夠？」（44px＋2px）：膠囊跟著往上，留在列裡 */
 .order-actions { gap: 6px; flex-wrap: wrap; }
 .o-act { white-space: nowrap; text-align: right; }
 .o-act .btn + .btn, .o-act a + .btn { margin-left: 6px; }
@@ -933,7 +934,6 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .ship-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .ship-card { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary, inherit); text-decoration: none; min-width: 0; }
 @media (hover: hover) { .ship-card:hover { border-color: var(--accent); } }
-.ship-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ship-card-label { font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; }
 .ship-card b { font-size: 1.6rem; line-height: 1.15; color: var(--text-heading); font-variant-numeric: tabular-nums; }
 .ship-card b small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
@@ -1322,8 +1322,8 @@ button.stat-tile.active { border-color: var(--accent); background: var(--accent-
 .settings-group { margin: 16px 4px -8px; font-size: 0.95rem; font-weight: 600; color: var(--text-muted); letter-spacing: 0.02em; }
 .settings-page > .settings-group:first-child { margin-top: 0; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; }
-.bar-none .bar-stack { background: repeating-linear-gradient(135deg, var(--border-color) 0 2px, transparent 2px 6px); opacity: 0.7; border-radius: 4px 4px 0 0; }
-.legend-none { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; background: repeating-linear-gradient(135deg, var(--border-color) 0 2px, transparent 2px 6px); border: 1px solid var(--border-color); }
+.bar-none .bar-stack { background: var(--no-data-fill); opacity: 0.7; border-radius: 4px 4px 0 0; }
+.legend-none { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; background: var(--no-data-fill); border: 1px solid var(--border-color); }
 .stat-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 4px; }
 .stat-table th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 0.8rem; padding: 4px 6px; border-bottom: 1px solid var(--border-color); }
 .stat-table td { padding: 6px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
@@ -1351,6 +1351,5 @@ button.stat-tile.active { border-color: var(--accent); background: var(--accent-
 :where(a, button, select, summary, [tabindex], label.btn):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (pointer: coarse) {
   .btn, .btn-sm, .filter-chip, .chart-type-btn, select, input:not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 44px; }
-  .list-toolbar .sort-select { min-height: 44px; }
   .btn-icon { min-width: 44px; }
 }

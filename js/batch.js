@@ -44,6 +44,9 @@ export function start(lines, marks, { only = null, today }) {
  */
 export const ISSUE_KINDS = { missing: '找不到', nostock: '架上沒貨', partial: '只拿到一部分' };
 export const issues = () => parse(db.getSetting(ISSUES)) ?? {};
+/** 問題寫成一句（揀貨單的標籤、結束這批的清單共用）：「只拿到 1／3」「找不到」 */
+export const issueText = (issue, qty) => (issue.kind === 'partial' ? `只拿到 ${issue.got}／${qty ?? '?'}` : ISSUE_KINDS[issue.kind] ?? '有問題');
+const clearBatch = () => db.removeWhere('settings', (r) => r.key === META || r.key === ISSUES);
 export function setIssue(key, issue) {
   const all = issues();
   if (issue) all[key] = issue; else delete all[key];
@@ -54,7 +57,7 @@ export function setIssue(key, issue) {
 /** 結束這批：記下揀貨紀錄那一列（等同步寫上去），清掉批次。沒揀完的訂單沒有 batch: 標記，自然進下一批 */
 export function end(b, lines, marks) {
   logs.queue(PICK_LOG_TAB, [batchLogRow(b, batchStats(b.orders, lines, marks), localTime(db.nowSQL()))]);
-  db.removeWhere('settings', (r) => r.key === META || r.key === ISSUES);
+  clearBatch();
   db.removeWhere('marks', (r) => r.key.startsWith('batch:'));
 }
 
@@ -70,7 +73,7 @@ export function cancel(b, marks) {
     const { order } = parseMark(r.key);
     return b.orders.has(order) && !keep.has(order) && localTime(r.at) >= b.started_at;
   };
-  db.removeWhere('settings', (r) => r.key === META || r.key === ISSUES);
+  clearBatch();
   db.removeWhere('marks', (r) => r.key.startsWith('batch:'));
   return db.removeWhere('marks', mine);
 }

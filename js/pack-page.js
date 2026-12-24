@@ -103,7 +103,7 @@ function emptyPack(m, packedN, key) {
 }
 
 /** 正在包的這一筆：注意事項在最上面，商品一個一顆大按鈕（照片、去哪裡拿、數量），下面跳過／包好了 */
-function currentCard(o, m, shops, enter, [nth, total] = [1, 1]) {
+function currentCard(o, m, shops, enter, [nth, total]) {
   const notPicked = !o.picked;
   const links = (notPicked && !m.batch ? `<button type="button" class="btn btn-outline btn-sm" data-action="pack-pick-one">${icon('box')}開揀貨單，只揀這筆</button>` : '') + shopeeLink(o, 'btn-outline'); // 揀貨中不能再開一批
   const left = o.items.length - pk.checked.size;

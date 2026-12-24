@@ -7,7 +7,7 @@ import * as inbox from './inbox.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, fmt, icon, local, modal, openModal, modalHeader, thumb, dataAttrs } from './ui.js';
 import { fullImage } from './sheet.js';
-import { shopShort, ordersToPick, batchStats } from './orders.js';
+import { shopShort, ordersToPick, batchStats, applyFilter } from './orders.js';
 import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
@@ -127,12 +127,11 @@ function onboarding() {
   const agentSet = !!db.getSetting('agent.copiedTimes'); // 複製過給 AI agent 的指令
   const step = (done, now, title, body, action) => `<li class="onb-step${done ? ' done' : now ? ' now' : ''}">
     <span class="onb-mark" aria-hidden="true">${done ? icon('tick') : ''}</span>
-    <div><b>${title}${done ? '<span class="sr-only">（做好了）</span>' : ''}</b><p class="form-hint">${body}</p>${!done && action ? `<div class="settings-actions">${action(now)}</div>` : ''}</div></li>`;
-  const btn = (now, html) => html.replace('class="btn ', `class="btn ${now ? 'btn-primary' : 'btn-outline'} `);
+    <div><b>${title}${done ? '<span class="sr-only">（做好了）</span>' : ''}</b><p class="form-hint">${body}</p>${!done && action ? `<div class="settings-actions">${action(now ? 'btn-primary' : 'btn-outline')}</div>` : ''}</div></li>`;
   return `<div class="onboarding"><h4>開始用：三個步驟</h4><ol class="onb-steps">
-    ${step(signedIn, !signedIn, '用 Google 登入', '網站會建一份自己的試算表，資料存在你的 Google 雲端硬碟、換台裝置也看得到。', (now) => btn(now, '<button type="button" class="btn btn-sm" data-action="sign-in">用 Google 登入</button>'))}
-    ${step(agentSet, signedIn && !agentSet, '設定 AI agent 自動撈單', `到設定頁複製指令，貼到 AI agent 的排程。它會定時把蝦皮的待出貨接在試算表的「${esc(sync.tabTitle(ARCHIVE_TAB))}」分頁。`, (now) => btn(now, '<a class="btn btn-sm" href="#settings">去設定</a>'))}
-    ${step(false, signedIn && agentSet, '讀進訂單', 'AI agent 跑完後按「重新讀取」。還沒設定好也可以先貼上蝦皮的待出貨清單試試看。', (now) => `${signedIn ? btn(now, `<button type="button" class="btn btn-sm" data-action="sync-now">${icon('refresh')}重新讀取</button>`) : ''}
+    ${step(signedIn, !signedIn, '用 Google 登入', '網站會建一份自己的試算表，資料存在你的 Google 雲端硬碟、換台裝置也看得到。', (cls) => `<button type="button" class="btn ${cls} btn-sm" data-action="sign-in">用 Google 登入</button>`)}
+    ${step(agentSet, signedIn && !agentSet, '設定 AI agent 自動撈單', `到設定頁複製指令，貼到 AI agent 的排程。它會定時把蝦皮的待出貨接在試算表的「${esc(sync.tabTitle(ARCHIVE_TAB))}」分頁。`, (cls) => `<a class="btn ${cls} btn-sm" href="#settings">去設定</a>`)}
+    ${step(false, signedIn && agentSet, '讀進訂單', 'AI agent 跑完後按「重新讀取」。還沒設定好也可以先貼上蝦皮的待出貨清單試試看。', (cls) => `${signedIn ? `<button type="button" class="btn ${cls} btn-sm" data-action="sync-now">${icon('refresh')}重新讀取</button>` : ''}
       <button type="button" class="btn btn-outline btn-sm" data-action="paste-list">${icon('clipboard')}貼上清單試試看</button>`)}
   </ol></div>`;
 }
@@ -324,7 +323,7 @@ export function shipOverview(m) {
     <span class="ship-card-label">${label}</span><b>${n}<small> ${unit}</small></b><span class="ship-card-sub">${sub}</span></a>`;
   return `<nav class="ship-overview" aria-label="出貨總覽">
     ${card('#pick', '待揀', toPick, '筆', b ? `${esc(m.batch.no.replace(/^\d{4}-\d{2}-\d{2} /, ''))}：揀好 ${b.picked}／${b.units} 件` : toPick ? '還沒開始揀' : '都揀好了 ✓')}
-    ${card('#pack', '待包', todo.length, '筆', todo.length ? `今天要出 ${todo.filter((o) => o.urgency === 'today' || o.urgency === 'late').length} 筆` : '都包好了 ✓')}
+    ${card('#pack', '待包', todo.length, '筆', todo.length ? `今天要出 ${applyFilter(todo, 'due').length} 筆` : '都包好了 ✓')}
     ${card('#orders', '待確認', gone + held, '項', [gone && `${gone} 筆訂單去向`, held && `${held} 個商品對應`].filter(Boolean).join('・') || '沒有要確認的 ✓', 'warn', gone ? 'show-gone' : '')}
   </nav>`;
 }

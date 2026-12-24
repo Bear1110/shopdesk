@@ -186,7 +186,7 @@ const valueFilter = ({ prefix, field, label = (v) => v }, value) => ({ id: prefi
  */
 export const ORDER_SORTS = {
   urgency: { label: '急的先' },
-  ship_by: { label: '期限早的先', key: (o) => o.ship_by },
+  ship_by: { label: '期限早的先', key: (o) => (isDate(o.ship_by) ? o.ship_by : '') }, // 不是日期的（沒寫、亂寫）放最後
   shop: { label: '照賣場', key: (o) => o.shop },
   carrier: { label: '照物流', key: (o) => o.carrier },
   status: { label: '照蝦皮狀態', key: (o) => o.status },
@@ -194,11 +194,7 @@ export const ORDER_SORTS = {
 export function sortOrders(orders, id) {
   const key = ORDER_SORTS[id]?.key;
   if (!key) return orders;
-  return orders.map((o, i) => [o, i]).sort(([a, i], [b, j]) => {
-    const x = key(a) || '';
-    const y = key(b) || '';
-    return (x === '') - (y === '') || x.localeCompare(y, 'zh-Hant') || i - j;
-  }).map(([o]) => o);
+  return orders.slice().sort((a, b) => naturalCmp(key(a), key(b))); // sort 是穩定的：一樣的維持原本順序
 }
 
 /** id → 篩選；認不得的回傳 null（當成全部） */

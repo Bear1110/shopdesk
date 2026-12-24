@@ -133,13 +133,14 @@ function productRow({ p, s }, photo, defaults) {
   const next = state.sort === 'expiry' && s.nextExpiry && s.expiryStatus !== 'soon' ? `<span class="tag tag-plain">${esc(s.nextExpiry.slice(0, 7))} 到期</span>` : ''; // 先到期排序：每個都看得到下一個到期日
   const bad = [...s.conditions].filter((c) => c !== defaults.condition);
   const img = photo || p.image;
+  const price = priceLine(p);
   return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}">
     ${img ? thumb(img, '', 'product-thumb') : '<span class="product-thumb-none"></span>'}
     <span class="product-main">
-      <b>${p.brand ? `<span class="product-brand">${esc(p.brand)}</span> ` : ''}${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
+      <b>${p.brand ? `<span class="product-brand">${esc(p.brand)}</span> ` : ''}${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${price}
       <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${priceMark(p)}${shopeeUi.listTag(s)}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
-    <span class="product-pricecol">${priceLine(p) || '<span class="text-muted">—</span>'}</span>
+    <span class="product-pricecol">${price || '<span class="text-muted">—</span>'}</span>
     <span class="product-locs text-muted">${locationTotals(s.lots)}</span>
     <span class="product-qty ${s.qty ? '' : 'zero'}"><b>${fmt(s.qty, 0)}</b>${s.qty ? '' : '<small>沒庫存</small>'}</span>
   </a>`;

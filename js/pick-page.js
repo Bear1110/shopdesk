@@ -97,7 +97,7 @@ export function renderPick() {
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${toPick} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
       ${active && allPicked ? pickedCard(batchOrders, s.units) : ''}
       ${picks.length ? pickSections(picks, active, opts, { quiet: allPicked }) : `<div class="empty-state">${emptyPick(m)}</div>`}
-      ${active ? batchOps(s, allPicked) : ''}
+      ${active ? batchOps(s, allPicked, opts.issues) : ''}
       ${nextOrders ? nextBatchSection(next, nextOrders, m) : ''}`}
     </section>`;
   // CSP 不允許 inline style 屬性以外的寫法也沒問題，但進度條寬度用 JS 設，避免在 HTML 裡寫 style
@@ -111,9 +111,9 @@ export function renderPick() {
  * 這批的其他操作：放在清單最下面、都是次要按鈕。沒揀完時不給醒目的「結束這批」（容易誤按、還沒揀的會被丟到下一批）；
  * 揀完了，主要的下一步是上面的「開始包這批」
  */
-function batchOps(s, allPicked) {
+function batchOps(s, allPicked, issues) {
   const left = s.units - s.pickedUnits;
-  const bad = Object.keys(batches.issues()).length;
+  const bad = Object.keys(issues).length;
   return `<div class="batch-ops">
     <span class="form-hint">${allPicked ? '這批都揀好了，包完再結束。' : `還有 <b>${left}</b> 件沒揀${bad ? `（${bad} 項有問題）` : ''}。`}</span>
     <button type="button" class="btn btn-outline btn-sm" data-action="end-batch">${icon('tick')}結束這批…</button>
@@ -275,13 +275,13 @@ function issueList() {
   return `<p><b>回報有問題的 ${keys.length} 項</b>（結束後就不記了）：</p><ul class="plain-list">${keys.map((k) => {
     const p = picks.get(k);
     const i = all[k];
-    return `<li>${esc(p ? p.name || p.product : k)}：${i.kind === 'partial' ? `只拿到 ${i.got}／${p?.qty ?? '?'}` : esc(batches.ISSUE_KINDS[i.kind] ?? '')}</li>`;
+    return `<li>${esc(p ? p.name || p.product : k)}：${esc(batches.issueText(i, p?.qty))}</li>`;
   }).join('')}</ul>`;
 }
 
 /** 揀貨的問題（batch.issues）：列上標出來，不只靠顏色 */
 const issueTag = (issue, qty) => (issue
-  ? ` <span class="tag tag-bad">${icon('alert')}${issue.kind === 'partial' ? `只拿到 ${issue.got}／${qty}` : esc(batches.ISSUE_KINDS[issue.kind] ?? '有問題')}</span>` : '');
+  ? ` <span class="tag tag-bad">${icon('alert')}${esc(batches.issueText(issue, qty))}</span>` : '');
 
 /** 回報揀貨的問題：找不到、架上沒貨、只拿到一部分。不打勾、不扣庫存，記著讓包貨和結束這批的人知道 */
 function pickIssue(el) {
@@ -322,7 +322,10 @@ function togglePick(key) {
   const lks = p.lineKeys.map(pickMark);
   const done = lks.every((k) => m.marks.has(k));
   if (done) packing.removeMarks(lks);
-  else packing.addMarks(lks);
+  else {
+    packing.addMarks(lks);
+    if (batches.issues()[key]) batches.setIssue(key, null); // 找到了、打勾了：問題就解決了（不然結束這批時還會列成「找不到」）
+  }
   render();
 }
 

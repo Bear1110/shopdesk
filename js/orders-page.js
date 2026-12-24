@@ -7,7 +7,7 @@ import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
 import { quickFilters, applyFilter, unitsOf, ORDER_SORTS, sortOrders } from './orders.js';
 import { voidMark, sentMark } from './keys.js';
-import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped } from './ui.js';
+import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped, optionsOf } from './ui.js';
 import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo } from './view.js';
 import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packMessage } from './order-view.js';
 
@@ -127,7 +127,7 @@ export function renderOrders() {
         ${problem ? '' : `<input class="search-input" id="search" type="search" placeholder="搜尋訂單、買家、商品…" title="可以搜訂單編號、買家、商品、物流單號" value="${esc(state.q.orders)}">`}
         <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
           `<option value="${k}" ${scope === k ? 'selected' : ''}>${v.label}${k === 'gone' ? ` ${gone}` : ''}</option>`).join('')}</select>
-        ${problem ? '' : `<select id="order-sort" class="sort-select" aria-label="排序">${Object.entries(ORDER_SORTS).map(([k, v]) => `<option value="${k}" ${state.orderSort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`}
+        ${problem ? '' : `<select id="order-sort" class="sort-select" aria-label="排序">${optionsOf(Object.entries(ORDER_SORTS).map(([k, v]) => [k, v.label]), state.orderSort)}</select>`}
         ${mobile || problem ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
       </div>
       ${problem || `${orderFilterChips(scoped)}
