@@ -837,6 +837,10 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-item { position: relative; }
 .pick-orders-slot { visibility: hidden; }
 .pick-orders-slot, .pick-orders { display: inline-block; padding: 2px 8px; font-size: 0.75rem; border-radius: 999px; }
+/* 揀貨單的「找不到、不夠？」：列下面一個小按鈕（點的範圍 44px 高） */
+.pick-issue-btn { display: block; margin: 2px 0 0 auto; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pick-issue-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.tag .i { width: 0.9em; height: 0.9em; margin-right: 2px; vertical-align: -0.1em; }
 /* 小膠囊，點的範圍往外多 8px（手指點得到） */
 .pick-orders { position: absolute; right: 12px; bottom: 10px; color: var(--accent); background: var(--accent-subtle); text-decoration: none; }
 .pick-orders::after { content: ''; position: absolute; inset: -8px; }

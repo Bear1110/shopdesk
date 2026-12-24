@@ -84,3 +84,20 @@ test('遺留的批次：前幾天開始還沒結束的要提醒，今天開始�
   assert.equal(batch.isStale({ started_at: '2026-12-24 09:00' }, '2026-12-24'), false);
   assert.equal(batch.isStale(null, '2026-12-24'), false);
 });
+
+test('揀貨的問題：記下來、改、清掉；結束或取消這批時一起清掉', () => {
+  db._reset({});
+  const lines = [L('A1', '杯子')];
+  batch.start(lines, marksOf(), { today });
+  batch.setIssue('杯子｜', { kind: 'partial', got: 1 });
+  batch.setIssue('碗｜', { kind: 'missing' });
+  assert.deepEqual(batch.issues(), { '杯子｜': { kind: 'partial', got: 1 }, '碗｜': { kind: 'missing' } });
+  batch.setIssue('碗｜', null);
+  assert.deepEqual(Object.keys(batch.issues()), ['杯子｜']);
+  batch.cancel(batch.current(marksOf()), marksOf());
+  assert.deepEqual(batch.issues(), {});
+  batch.start(lines, marksOf(), { today });
+  batch.setIssue('杯子｜', { kind: 'nostock' });
+  batch.end(batch.current(marksOf()), lines, marksOf());
+  assert.deepEqual(batch.issues(), {});
+});

@@ -31,7 +31,7 @@ function emptyPick(m) {
 }
 
 
-const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames });
+const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames, issues: m.batch ? batches.issues() : {} });
 
 let doneOpen = false; // 「已揀好」那段有沒有展開：打勾會重畫，展開了就一直開著
 
@@ -113,8 +113,9 @@ export function renderPick() {
  */
 function batchOps(s, allPicked) {
   const left = s.units - s.pickedUnits;
+  const bad = Object.keys(batches.issues()).length;
   return `<div class="batch-ops">
-    <span class="form-hint">${allPicked ? '這批都揀好了，包完再結束。' : `還有 <b>${left}</b> 件沒揀。`}</span>
+    <span class="form-hint">${allPicked ? '這批都揀好了，包完再結束。' : `還有 <b>${left}</b> 件沒揀${bad ? `（${bad} 項有問題）` : ''}。`}</span>
     <button type="button" class="btn btn-outline btn-sm" data-action="end-batch">${icon('tick')}結束這批…</button>
     <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-batch">取消這批…</button>
   </div>`;
@@ -213,6 +214,7 @@ function endBatch() {
     fields: [],
     extra: `<p>${esc(m.batch.no)}：揀好 <b>${st.picked}</b>／${st.units} 件。</p>
       ${st.unfinished.length ? alertRow({ title: `還有 ${st.units - st.picked} 件沒揀（${st.unfinished.length} 筆訂單）`, sub: '結束後這幾筆留到下一批；已經揀好的那幾件照樣打勾。結束不會算包好、不會扣庫存。' }) : '<p class="form-hint">這批都揀完了。結束不會算包好、不會扣庫存。</p>'}
+      ${issueList()}
       <p class="form-hint">會在試算表的「${esc(sync.tabTitle(PICK_LOG_TAB))}」分頁記一列（開始、結束、件數）。</p>`,
     submitLabel: st.unfinished.length ? `沒揀完也結束` : '結束這批',
     onSave() {
@@ -244,7 +246,8 @@ function cancelBatch() {
  * showLoc：列上寫地點（「已揀好」那段；還沒揀的地點寫在分段標題）；noThumb：這張單都沒照片，不留照片欄
  * showShop：看全部賣場、有好幾個賣場時，每列都寫來自哪個賣場、各幾件（例：共 8 件＝甲店 6＋乙店 2；只有一個賣場也寫「甲店 8」：揀的時候要分開放）
  */
-function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false } = {}) {
+function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false, issues = {} } = {}) {
+  const issue = !p.picked && issues[p.key];
   const sub = shopeeSub(p); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」（只留一行、滑鼠移上去看全部，.pick-shopee）
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
   const img = noThumb ? '' : zoomThumb(p, { sub, loc: p.location, qty: p.picked ? '' : p.qty - (p.pickedQty || 0) }) // 放大裡寫「還要拿」幾件：揀了一部分的寫差幾件，揀好的不寫; // 對到的商品點照片放大，裡面有「看商品詳細」：名稱旁就不再放 ›
@@ -252,13 +255,58 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc =
     <span class="pick-check">${icon('tick')}</span>
     ${showLoc ? `<span class="pick-loc ${p.location ? '' : 'none'}">${esc(p.location) || '—'}</span>` : ''}
     ${img}
-    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key, keys: p.keys, held: p.held, shopee: [p.product, p.variant].filter(Boolean).join(' · '), go: !img })}${shortTag(p)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length
+    <span class="pick-main"><b>${nameWithMark(p.name || p.product, { productId: p.productId, key: p.key, keys: p.keys, held: p.held, shopee: [p.product, p.variant].filter(Boolean).join(' · '), go: !img })}${shortTag(p)}${issueTag(issue, p.qty)}</b>${sub ? `<span class="text-muted ${p.name ? 'pick-shopee' : ''}" title="${esc(sub)}">${esc(sub)}</span>` : ''}${p.productNote ? `<span class="text-muted">${esc(p.productNote)}</span>` : ''}${showShop && p.shops.length
       ? `<span class="shop-split">${p.shops.map(([shop, n]) => shopTag(shop, n, shopNames)).join('')}</span>` : ''}</span>
     <span class="pick-qty">${p.pickedQty && p.pickedQty < p.qty // 揀了一部分（例如新進來一筆）：大字寫還差幾件
       ? `<b>差 ${p.qty - p.pickedQty}</b><small>共 ${p.qty} · ${orders}</small>`
       : `<b>×${p.qty}</b><small>${orders}</small>`}</span>
   </button>
-    <a class="pick-orders" href="#pack=${encodeURIComponent(p.key)}" title="包有這個商品的訂單">${p.orders} 單</a></div>`;
+    <a class="pick-orders" href="#pack=${encodeURIComponent(p.key)}" title="包有這個商品的訂單">${p.orders} 單</a>
+    ${active && !p.picked ? `<button type="button" class="pick-issue-btn" data-action="pick-issue" data-key="${esc(p.key)}" data-qty="${p.qty}">${issue ? '改問題…' : '找不到、不夠？'}</button>` : ''}</div>`;
+}
+
+/** 結束這批時列出有問題的（找不到、沒貨、只拿到一部分）：結束後問題記錄就清掉了，先看一眼 */
+function issueList() {
+  const all = batches.issues();
+  const keys = Object.keys(all);
+  if (!keys.length) return '';
+  const m = current();
+  const picks = new Map(pickList(m.split.batch, { products: m.products }).map((p) => [p.key, p]));
+  return `<p><b>回報有問題的 ${keys.length} 項</b>（結束後就不記了）：</p><ul class="plain-list">${keys.map((k) => {
+    const p = picks.get(k);
+    const i = all[k];
+    return `<li>${esc(p ? p.name || p.product : k)}：${i.kind === 'partial' ? `只拿到 ${i.got}／${p?.qty ?? '?'}` : esc(batches.ISSUE_KINDS[i.kind] ?? '')}</li>`;
+  }).join('')}</ul>`;
+}
+
+/** 揀貨的問題（batch.issues）：列上標出來，不只靠顏色 */
+const issueTag = (issue, qty) => (issue
+  ? ` <span class="tag tag-bad">${icon('alert')}${issue.kind === 'partial' ? `只拿到 ${issue.got}／${qty}` : esc(batches.ISSUE_KINDS[issue.kind] ?? '有問題')}</span>` : '');
+
+/** 回報揀貨的問題：找不到、架上沒貨、只拿到一部分。不打勾、不扣庫存，記著讓包貨和結束這批的人知道 */
+function pickIssue(el) {
+  const key = el.dataset.key;
+  const qty = Number(el.dataset.qty);
+  const cur = batches.issues()[key];
+  formModal({
+    title: '揀貨有問題',
+    fields: [
+      { name: 'kind', label: '怎麼了', type: 'select', required: true, options: Object.entries(batches.ISSUE_KINDS) },
+      { name: 'got', label: `拿到幾件（要 ${qty} 件）`, type: 'number', step: '1', showIf: { kind: ['partial'] } },
+    ],
+    values: cur ?? {},
+    extra: `<p class="form-hint">不會打勾、不會扣庫存，只是記下來：揀貨單、結束這批時看得到。找到了直接點那一列打勾就好。</p>`,
+    submitLabel: '記下來',
+    onDelete: cur ? () => { batches.setIssue(key, null); render(); } : undefined,
+    onSave(v) {
+      if (v.kind === 'partial') {
+        const got = Number(v.got);
+        if (!Number.isInteger(got) || got < 0 || got >= qty) throw new Error(`拿到幾件要填 0 到 ${qty - 1}`);
+        batches.setIssue(key, { kind: 'partial', got });
+      } else batches.setIssue(key, { kind: v.kind });
+    },
+    afterSave: render,
+  });
 }
 
 /** 庫存不夠（orders.pickList 的 lowStock）：包好時才發現就太晚了 */
@@ -298,5 +346,6 @@ export const ACTIONS = {
   'batch-go': () => go(new Set([...modal.querySelectorAll('.batch-orders input:checked')].map((el) => el.value))),
   'end-batch': () => endBatch(),
   'cancel-batch': () => cancelBatch(),
+  'pick-issue': (el) => pickIssue(el),
   'pick-due': () => { state.pickDue = !state.pickDue; render(); }, // 再點一次取消
 };

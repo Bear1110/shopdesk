@@ -634,6 +634,18 @@ await check('資料狀態：試算表讀取中', (await js(`document.querySelect
 await js(`Promise.all([import('/js/cloud/sync.js'), import('/js/view.js')]).then(([s, v]) => { s.state.status = 'error'; s.state.error = '網路斷了'; v.drawDataSync(); })`); await sleep(200);
 await check('資料狀態：試算表讀取失敗，寫「畫面是 X 讀到的」，揀貨單還在（不清掉上次的資料）', (await js(`document.querySelector('#data-sync')?.textContent`))?.match(/讀取失敗，畫面是 .+ 讀到的/) && await js(`!!document.querySelector('#page .pick-row, #page .batch-ops, #page .batch-cta')`), await js(`document.querySelector('#data-sync')?.textContent`));
 await js(`import('/js/cloud/sync.js').then((s) => { s.state.status = 'local'; s.state.error = null; })`);
+// 揀貨例外：只拿到一部分 → 列上標「只拿到 0／N」，不打勾；底下寫幾項有問題；清掉就沒了
+await go('#pick'); await choose('#shop-tab', ''); await sleep(350);
+if (!(await js(`!!document.querySelector('.pick-issue-btn')`))) { await click('[data-action=start-batch]'); if (await js(`!!document.querySelector('#batch-go')`)) await click('#batch-go'); }
+const issueKey = await js(`document.querySelector('.pick-issue-btn')?.dataset.key`);
+await click('.pick-issue-btn');
+await choose('dialog[open] #f-kind', 'partial'); await js(`document.querySelector('dialog[open] #f-got').value = '0'`);
+await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(400);
+const issueRow = () => js(`[...document.querySelectorAll('.pick-item')].find((e) => e.querySelector('.pick-issue-btn')?.dataset.key === ${JSON.stringify(issueKey)})?.textContent.replace(/\\s+/g, ' ') ?? ''`);
+await check('揀貨例外：回報只拿到一部分，列上標「只拿到 0／N」、沒有打勾，底下寫有問題', /只拿到 0／\d/.test(await issueRow()) && (await issueRow()).includes('改問題') && (await js(`document.querySelector('.batch-ops')?.textContent ?? ''`)).includes('1 項有問題'), await issueRow());
+await js(`[...document.querySelectorAll('.pick-issue-btn')].find((e) => e.dataset.key === ${JSON.stringify(issueKey)}).click()`); await sleep(350);
+await click('dialog[open] [data-role=delete]');
+await check('揀貨例外：清掉問題，標籤不見', !(await issueRow()).includes('只拿到'));
 // 對應安全：甲店的「Fairy 洗碗精」（opt:111）被記到別的品牌（Sparko）的商品上 → 標「待確認對應」、包好不扣；確認後照扣
 {
   const cat = (await table('catalog')).map((p) => (p.id === 1 ? { ...p, shopee: 'opt:222' } : p));
