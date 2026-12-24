@@ -55,7 +55,7 @@ export function renderPack(arg) {
           <input class="search-input" id="pack-q" type="search" inputmode="search" enterkeyhint="go" placeholder="打訂單編號（末幾碼也行）" aria-label="找訂單" value="${esc(pk.q)}" autocomplete="off">
         </form>` : ''}
       </section>
-      ${cur ? currentCard(cur, m, shops, enter) : `<section class="card pack-cur">${emptyPack(m, packed.length, key)}</section>`}
+      ${cur ? currentCard(cur, m, shops, enter, [todo.indexOf(cur) + 1, todo.length]) : `<section class="card pack-cur">${emptyPack(m, packed.length, key)}</section>`}
       ${todo.length > 1 || packed.length ? `<section class="card pack-queue">${queueHTML(todo, packed, cur, inBatch, m, shops)}</section>` : ''}
     </div>`}`;
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`; // CSP：寬度用 JS 設
@@ -103,7 +103,7 @@ function emptyPack(m, packedN, key) {
 }
 
 /** 正在包的這一筆：注意事項在最上面，商品一個一顆大按鈕（照片、去哪裡拿、數量），下面跳過／包好了 */
-function currentCard(o, m, shops, enter) {
+function currentCard(o, m, shops, enter, [nth, total] = [1, 1]) {
   const notPicked = !o.picked;
   const links = (notPicked && !m.batch ? `<button type="button" class="btn btn-outline btn-sm" data-action="pack-pick-one">${icon('box')}開揀貨單，只揀這筆</button>` : '') + shopeeLink(o, 'btn-outline'); // 揀貨中不能再開一批
   const left = o.items.length - pk.checked.size;
@@ -116,6 +116,7 @@ function currentCard(o, m, shops, enter) {
       <span class="pack-main">${itemLabel(i, o, false)}${where}</span><b class="pack-qty ${i.qty > 1 ? 'many' : ''}">×${i.qty}</b></button>`;
   };
   return `<section class="card pack-cur ${enter ? 'pack-enter' : ''}" id="pack-cur">
+    <p class="pack-nth">還沒包的第 <b>${nth}</b>／${total} 筆 · 勾了 <b id="pack-ticked">${pk.checked.size}</b>／${o.items.length} 項</p>
     ${orderTop(o, shops, 'pack-head')}
     ${orderTags(o)}${notPicked ? '<p class="pack-unpicked"><span class="tag tag-warn">還沒揀</span> 照每個商品寫的位置去拿，拿了放進箱子就打勾</p>' : ''}
     ${metaLine(o)}
@@ -168,6 +169,7 @@ function tick(el) {
   const left = page.querySelectorAll('.pack-item').length - pk.checked.size;
   btn.disabled = left > 0;
   btn.innerHTML = doneLabel(left);
+  $('#pack-ticked').textContent = pk.checked.size;
 }
 const doneLabel = (left) => (left ? `還有 ${left} 項沒勾` : `${icon('tick')}包好了，下一筆`);
 

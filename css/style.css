@@ -875,6 +875,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-alert .i { flex: none; margin: 2px 0 0; color: var(--yellow); }
 .order-alert b { color: var(--yellow); }
 /* 出貨區的包貨（pack-page.js）：一筆訂單、大字、一個商品一顆可以打勾的按鈕（照片大、數量大，2 件以上紅字） */
+.pack-nth { margin: 0 0 6px; font-size: 0.85rem; color: var(--text-secondary); }
 .pack-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.25rem; margin-bottom: 2px; }
 .pack-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
 .pack-item { display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 1.05rem; }
