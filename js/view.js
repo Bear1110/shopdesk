@@ -138,7 +138,7 @@ export function shopTabs(m, { runs = false } = {}) {
   return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
     `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopName(n, m.shopNames))}" ${opt(n)}>${esc(n)}</option>`).join('')}</select>`;
 }
-export const setShop = (v) => { state.shop = v; local.set('shop', v); render(); };
+const setShop = (v) => { state.shop = v; local.set('shop', v); render(); };
 export function bindShopTab() {
   const el = $('#shop-tab');
   if (el) el.onchange = () => setShop(el.value);
@@ -161,16 +161,6 @@ export function drawShopCtx() {
   sel.innerHTML = tabs.innerHTML;
   sel.value = tabs.value;
   sel.onchange = () => setShop(sel.value);
-}
-
-/**
- * 選了某個賣場時頁首一行：只看哪個賣場、別的賣場還有幾筆還沒包、一鍵回全部。
- * todo：寫別的賣場還沒包的（統計頁不寫）。各頁共用同一個選擇（也記在這台裝置），換頁時分頁按鈕不顯眼，不寫出來會以為訂單變少了
- */
-export function shopOnlyNote(m, { todo = true } = {}) {
-  if (!m.shop) return '';
-  const others = todo && model().orders.filter((o) => isTodo(o) && o.shop !== m.shop).length; // 跟「② 包貨 還沒包 N」同一個算法（isTodo）
-  return alertRow({ tone: 'note', title: `只看 ${shopTag(m.shop, null, m.shopNames)}${others ? `，別的賣場還有 ${others} 筆還沒包` : ''}`, link: '<a href="#" data-action="shop-all">看全部賣場 ›</a>' });
 }
 
 /** 最新一次沒撈到、還沒確認的訂單（state 'gone'）：訂單頁範圍的名稱、訂單和揀貨單上的標籤。用詞規則見 CLAUDE.md（蝦皮那邊的加「蝦皮：」，可能是漏撈，不說死） */

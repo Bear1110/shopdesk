@@ -7,7 +7,7 @@
 import * as batches from './batch.js';
 import { pickKeyOf, infoOf } from './keys.js';
 import { $, esc, icon, info, thumb, matches, toast } from './ui.js';
-import { page, state, render, current, sourceProblem, noPending, shopTabs, shopOnlyNote, alertsOf, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender, zoomThumb } from './view.js';
+import { page, state, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender, zoomThumb } from './view.js';
 import { orderTop, orderTags, metaLine, orderNotes, countLine, itemLabel, packOne, itemsBrief, URGENCY_TAG, shopeeLink } from './order-view.js';
 
 const pk = { orderNo: '', checked: new Set(), skipped: new Set(), q: '', shown: '' }; // 正在包哪一筆、勾了哪幾個商品、跳過的（排到最後）、找訂單打的字、上次畫的是哪一筆（換了才播換場，從別頁回來同一筆不播）
@@ -48,7 +48,6 @@ export function renderPack(arg) {
           <h3>${icon('box')}包貨${info('一次一筆：每個商品放進箱子就打勾，全部勾完才能按「包好了」，按了跳下一筆（包好會扣庫存）。\n出貨單先印好一疊的話，照那疊的順序：拿起一張，打它的訂單編號（末幾碼也行），下面只留對得上的、對到的數字會亮起來，按 Enter 或點它就跳到那筆。\n還沒揀的訂單也可以直接包：照每個商品寫的位置去拿。')}<small class="card-meta">${m.batch ? `${esc(m.batch.no)} · ` : ''}包好 ${done}／${of} 筆</small></h3>
           <div class="header-actions">${shopTabs(m)}</div>
         </div>
-        ${alertsOf([shopOnlyNote(m)])}
         <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="包貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
         ${key ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(keyItem ? keyItem.name || keyItem.product : '這個商品')}」的 <a class="chip-x" href="#pack" aria-label="看全部">${icon('x')}</a></span></div>` : ''}
         ${todo.length > 1 ? `<form class="pack-find" id="pack-find" role="search">
