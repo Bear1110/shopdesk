@@ -180,8 +180,7 @@ export const ACTIONS = {
     if (sync.state.status === 'syncing' || el.disabled) return; // 讀取中：不要再按一次
     // 讀取中按鈕轉圈、不能按；讀完照結果提示。失敗時畫面留著上次讀到的資料（資料狀態那行寫「畫面是 X 讀到的」）
     el.disabled = true; el.classList.add('is-busy');
-    sync.syncNow().then(() => {
-      el.disabled = false; el.classList.remove('is-busy');
+    sync.syncNow().finally(() => { el.disabled = false; el.classList.remove('is-busy'); }).then(() => {
       if (sync.state.status === 'error') toast(`讀取失敗：${sync.state.error}。畫面是上次讀到的資料`, 'error'); else toast('已重新讀取', 'success');
     });
   },

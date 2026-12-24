@@ -575,7 +575,7 @@ function checkMatch(el) {
   const id = Number(el.dataset.id);
   const keys = el.dataset.keys.split('\n');
   const p = db.get('catalog', id);
-  const shopeeName = keys.at(-1).replace('｜', ' · '); // itemKeys 的最後一個是名稱｜規格
+  const shopeeName = (keys.findLast((k) => k.includes('｜')) ?? keys[0]).replace('｜', ' · '); // 名稱｜規格那個身分（揀貨單合併的列有好幾列的身分）
   const multi = el.dataset.why.includes('同時對到');
   const body = `<dl class="match-compare">
       <dt>蝦皮</dt><dd>${esc(shopeeName)}</dd>

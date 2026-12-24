@@ -45,15 +45,16 @@ export function end(b, lines, marks) {
 }
 
 /**
- * 取消這批（開錯、試按的）：不記揀貨紀錄、清掉批次，這批還沒包好的訂單的揀貨勾選也拿掉（回到還沒揀）。
- * 已經包好的訂單不動（包好＝已經扣了庫存，要取消請在包貨／訂單頁取消包好）。批號不收回（跟紙本一樣跳號）。回傳拿掉幾個勾
+ * 取消這批（開錯、試按的）：不記揀貨紀錄、清掉批次，這批開始之後打的揀貨勾也拿掉（回到這批開始前的樣子）。
+ * 這批開始前就揀好的（上一批沒揀完、結束時留著的勾）不動；已經包好的訂單不動（包好＝已經扣了庫存，要取消請在包貨／訂單頁取消包好）。
+ * 批號不收回（跟紙本一樣跳號）。回傳拿掉幾個勾
  */
 export function cancel(b, marks) {
   const keep = new Set([...marks].filter((k) => k.startsWith('pack:')).map((k) => parseMark(k).order));
-  const drop = (k) => k.startsWith('batch:') || (k.startsWith('pick:') && b.orders.has(parseMark(k).order) && !keep.has(parseMark(k).order));
-  const n = [...marks].filter((k) => k.startsWith('pick:') && drop(k)).length;
+  const mine = (r) => r.key.startsWith('pick:') && b.orders.has(parseMark(r.key).order) && !keep.has(parseMark(r.key).order) && localTime(r.at) >= b.started_at; // marks.at 是 UTC、started_at 是台灣時間
+  const n = db.where('marks', mine).length;
   db.removeWhere('settings', (r) => r.key === META);
-  db.removeWhere('marks', (r) => drop(r.key));
+  db.removeWhere('marks', (r) => r.key.startsWith('batch:') || mine(r));
   return n;
 }
 

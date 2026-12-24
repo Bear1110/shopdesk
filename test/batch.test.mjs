@@ -69,6 +69,16 @@ test('取消這批：不記揀貨紀錄、清掉批次和這批沒包好的揀�
   assert.equal(db.all('pending_log').length, before);
 });
 
+test('取消這批：這批開始前就揀好的（上一批沒揀完留下的勾）不動，只拿掉這批開始後打的', () => {
+  db._reset({});
+  const lines = [{ order_no: 'A1', product: 'x', variant: '1', qty: 1 }, { order_no: 'A1', product: 'y', variant: '1', qty: 1 }];
+  db.insert('marks', { key: pickMark(lineKey(lines[0])), at: '2026-12-23 01:00:00' }); // 上一批（台灣 09:00）揀好的
+  batch.start(lines, marksOf(), { today: db.today() });
+  db.insert('marks', { key: pickMark(lineKey(lines[1])), at: db.nowSQL() });
+  assert.equal(batch.cancel(batch.current(marksOf()), marksOf()), 1);
+  assert.deepEqual([...marksOf()], [pickMark(lineKey(lines[0]))]);
+});
+
 test('遺留的批次：前幾天開始還沒結束的要提醒，今天開始的不用', () => {
   assert.equal(batch.isStale({ started_at: '2026-12-23 15:00' }, '2026-12-24'), true);
   assert.equal(batch.isStale({ started_at: '2026-12-24 09:00' }, '2026-12-24'), false);
