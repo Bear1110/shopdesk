@@ -7,7 +7,7 @@
 import * as batches from './batch.js';
 import { pickKeyOf, infoOf } from './keys.js';
 import { $, esc, icon, info, thumb, matches, toast } from './ui.js';
-import { page, state, render, current, sourceProblem, noPending, shopTabs, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender, zoomThumb } from './view.js';
+import { page, state, render, current, sourceProblem, noPending, shopTabs, shopOnlyNote, alertsOf, shopTag, bindShopTab, shipTabs, isTodo, scrollAfterRender, zoomThumb } from './view.js';
 import { orderTop, orderTags, metaLine, orderNotes, countLine, itemLabel, packOne, itemsBrief, URGENCY_TAG, shopeeLink } from './order-view.js';
 
 const pk = { orderNo: '', checked: new Set(), skipped: new Set(), q: '', shown: '' }; // 正在包哪一筆、勾了哪幾個商品、跳過的（排到最後）、找訂單打的字、上次畫的是哪一筆（換了才播換場，從別頁回來同一筆不播）
@@ -48,10 +48,11 @@ export function renderPack(arg) {
           <h3>${icon('box')}包貨${info('一次一筆：每個商品放進箱子就打勾，全部勾完才能按「包好了」，按了跳下一筆（包好會扣庫存）。\n出貨單先印好一疊的話，照那疊的順序：拿起一張，打它的訂單編號（末幾碼也行），下面只留對得上的、對到的數字會亮起來，按 Enter 或點它就跳到那筆。\n還沒揀的訂單也可以直接包：照每個商品寫的位置去拿。')}<small class="card-meta">${m.batch ? `${esc(m.batch.no)} · ` : ''}包好 ${done}／${of} 筆</small></h3>
           <div class="header-actions">${shopTabs(m)}</div>
         </div>
+        ${alertsOf([shopOnlyNote(m)])}
         <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="包貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
         ${key ? `<div class="filter-chips"><span class="filter-chip active">只看有「${esc(keyItem ? keyItem.name || keyItem.product : '這個商品')}」的 <a class="chip-x" href="#pack" aria-label="看全部">${icon('x')}</a></span></div>` : ''}
         ${todo.length > 1 ? `<form class="pack-find" id="pack-find" role="search">
-          <input class="search-input" id="pack-q" type="search" inputmode="search" enterkeyhint="go" placeholder="打出貨單上的訂單編號（末幾碼），Enter 跳過去" aria-label="找訂單" value="${esc(pk.q)}" autocomplete="off">
+          <input class="search-input" id="pack-q" type="search" inputmode="search" enterkeyhint="go" placeholder="打訂單編號（末幾碼也行）" aria-label="找訂單" value="${esc(pk.q)}" autocomplete="off">
         </form>` : ''}
       </section>
       ${cur ? currentCard(cur, m, shops, enter) : `<section class="card pack-cur">${emptyPack(m, packed.length, key)}</section>`}
@@ -135,7 +136,7 @@ function queueHTML(todo, packed, cur, inBatch, m, shops) {
   const row = (o) => `<button type="button" class="pack-row ${o === cur ? 'cur' : ''}" data-action="pack-goto" data-order="${esc(o.order_no)}" data-buyer="${esc(o.buyer ?? '')}">
       <span class="pack-row-no">${esc(o.order_no)}</span>${shops && o.shop ? shopTag(o.shop, null, shops) : ''}
       <span class="pack-row-what">${esc(itemsBrief(o))}</span>
-      ${o.picked ? '' : '<span class="tag tag-warn">還沒揀</span>'}${o.note || o.seller_note ? '<span class="tag tag-warn">備註</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${pk.skipped.has(o.order_no) ? '<span class="tag tag-plain">跳過</span>' : ''}
+      <span class="pack-row-tags">${o.picked ? '' : '<span class="tag tag-warn">還沒揀</span>'}${o.note || o.seller_note ? '<span class="tag tag-warn">備註</span>' : ''}${URGENCY_TAG[o.urgency] ?? ''}${pk.skipped.has(o.order_no) ? '<span class="tag tag-plain">跳過</span>' : ''}</span>
     </button>`;
   const group = (title, list) => (list.length ? `<h4 class="stat-h">${title} <small>${list.length} 筆</small></h4><div class="pack-rows">${list.map(row).join('')}</div>` : '');
   const groups = m.batch

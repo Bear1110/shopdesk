@@ -201,8 +201,13 @@ await check('賣場小分頁：長的賣場名只寫短名稱（「乙店」，�
 await choose('#shop-tab', '甲店');
 await sleep(350);
 await check('賣場小分頁：換賣場時標題列不會變高變矮、時間不變', (await headerH()) === allH && (await meta()) === allMeta, `${allH}/${await headerH()} ${allMeta}/${await meta()}`);
-await choose('#shop-tab', '');
-await sleep(350);
+const shopNote = () => js(`[...document.querySelectorAll('#page .alert-row')].find((e) => e.textContent.includes('只看'))?.textContent ?? ''`);
+await check('選了賣場：頁首寫「只看甲店，別的賣場還有幾筆還沒包」（換頁時不會忘了有篩）', /只看 甲店，別的賣場還有 \d+ 筆還沒包/.test(await shopNote()), await shopNote());
+await go('#orders');
+await check('選了賣場：換到訂單頁也寫「只看甲店」', (await shopNote()).includes('只看 甲店'));
+await click('[data-action=shop-all]');
+await check('「看全部賣場」：回到全部、那行不見', !(await shopNote()) && await js(`document.querySelector('#shop-tab').value === ''`));
+await go('#pick');
 
 await check('各賣場更新時間：寫在賣場分頁裡（色點＋名稱、下面小字時間），不另外列一行（只有還沒進來的才有）', await js(`(() => { const b = [...document.querySelectorAll('#shop-tab + .seg-select button')]; return b.filter((e) => e.classList.contains('shop-dot') && /\\d\\d:\\d\\d/.test(e.querySelector('.seg-sub')?.textContent ?? '')).length === 2 && [...document.querySelectorAll('#page .shop-runs > span')].every((e) => e.querySelector('.late')); })()`));
 await check('揀貨單：「怎麼用」收成標題旁的 ⓘ，不佔一行', await js(`!!document.querySelector('.card-header h3 .info') && !document.querySelector('#page details.guide')`));

@@ -8,7 +8,7 @@ import { APP_NAME } from './config.js';
 import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
-import { page, state, current, setRender, runPendingScroll, zoomPhoto } from './view.js';
+import { page, state, current, setRender, runPendingScroll, zoomPhoto, setShop } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as packPage from './pack-page.js';
@@ -92,6 +92,7 @@ const ACTIONS = {
   'close-modal': () => closeModal(),
   'goto-product': (el) => { closeModal(); location.hash = `#product=${el.dataset.id}`; }, // 名稱旁的 ›（view.nameWithMark）、放大照片裡的「看商品詳細」
   'zoom-photo': (el) => zoomPhoto(el),
+  'shop-all': () => setShop(''), // 選了賣場時頁首那行的「看全部賣場」（view.shopOnlyNote）
 };
 
 // 不是按鈕元素、但能按的（role="button"，例如揀貨列裡的照片）：Enter／空白鍵也能按

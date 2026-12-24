@@ -13,7 +13,7 @@ import { productRows, stockByProduct, stockLists, LOW_DAYS, EXPIRY_DAYS, product
 import { periodStats, firstDay, change, recentSold, lastSold, ordersSince, sortTop, statsRange, idleWindow, IDLE_DAYS } from './stats.js';
 import { esc, fmt, icon, guide, info, local, optionsOf } from './ui.js';
 import { firstOf } from './lists.js';
-import { page, render, current, sourceProblem, shopTabs, shopTag, shopColor, bindShopTab, priceMark, tile, moreBtn, bigMoney, go, subTabs } from './view.js';
+import { page, render, current, sourceProblem, shopTabs, shopOnlyNote, alertsOf, shopTag, shopColor, bindShopTab, priceMark, tile, moreBtn, bigMoney, go, subTabs } from './view.js';
 
 const VIEWS = { overview: '總覽', products: '商品', buyers: '買家', stock: '庫存' }; // 分頁：網址 #stats=products（總覽是 #stats）
 const PERIODS = { 7: '7 天', 30: '30 天', all: '全部', custom: '自訂' };
@@ -98,6 +98,7 @@ export function renderStats(arg) {
         <h3>${icon('chart')}統計<small class="card-meta">${stockOnly ? '全部賣場 · 今天的庫存' : `${esc(shortAt(r.from))}～${esc(shortAt(r.to))} · ${s.days.length} 天`}</small></h3>
         ${stockOnly ? '' : `<div class="header-actions">${shopTabs(m)}${seg('stats-period', '期間', PERIODS, period)}</div>`}
       </div>
+      ${stockOnly ? '' : alertsOf([shopOnlyNote(m, { todo: false })])}
       ${custom}
       ${subTabs(Object.entries(VIEWS).map(([k, v]) => [k, viewHref(k), v]), view, '統計分頁')}
     </section>
