@@ -389,7 +389,7 @@ await click('.reprice-req.open [data-action=rp-done]');
 await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(350);
 await check('調價申請：完成後價格紀錄寫「調價申請 單號：原因」', (await table('prices')).filter((x) => x.new === 99 && /^調價申請 \d{4}-\d{6}(-\d+)?：對手降到 \$100$/.test(x.note)).length === 2 && (await table('catalog')).find((p) => p.id === 5)?.price_auction === 130);
 await go('#product=3');
-await check('商品詳細：價格旁「改價格」在前、「申請調價」是主按鈕在後', await js(`(() => { const b = [...document.querySelectorAll('.price-box .btn')]; return b.length === 2 && b[0].dataset.action === 'edit-price' && b[1].dataset.action === 'rp-new' && b[1].classList.contains('btn-primary'); })()`));
+await check('商品詳細：「改本站價格」在前、「申請蝦皮調價」是主按鈕在後，下面一句說兩個不一樣', await js(`(() => { const b = [...document.querySelectorAll('.price-box .btn')]; return b.length === 2 && b[0].dataset.action === 'edit-price' && b[0].textContent.includes('改本站價格') && b[1].dataset.action === 'rp-new' && b[1].textContent.includes('申請蝦皮調價') && b[1].classList.contains('btn-primary') && !!document.querySelector('.price-box .price-hint'); })()`));
 await click('[data-action=rp-new][data-id="3"]');
 await check('調價申請：商品詳細按「申請調價」，那個商品已經放好', await js(`document.querySelector('.rp-picked')?.textContent.includes('手作木湯匙')`));
 await js(`(() => { const t = document.querySelector('[data-rp-target=price_mall]'); t.value = '180'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);

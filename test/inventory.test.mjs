@@ -328,3 +328,11 @@ test('priceRange：最低、最高（沒填、0 不算）；都沒填是 null', 
   assert.deepEqual(priceRange([{ price_auction: 97 }], 'price_auction'), { lo: 97, hi: 97 });
   assert.equal(priceRange(ps, 'price_mall'), null);
 });
+
+test('篩選「沒寫地點」：有庫存、有一批沒寫地點的才算', () => {
+  const P2 = [{ id: 1, name: 'a', shopee: 'opt:1' }, { id: 2, name: 'b', shopee: 'opt:2' }, { id: 3, name: 'c', shopee: 'opt:3' }];
+  const L2 = [{ id: 1, product_id: 1, qty: 3, location: '' }, { id: 2, product_id: 2, qty: 3, location: 'A' }, { id: 3, product_id: 3, qty: 0, location: '' }];
+  const rows = productRows(P2, stockByProduct(L2, '2026-12-24'), '2026-12-24');
+  const alert = filterGroups(rows, {}).find((g) => g.key === 'alert');
+  assert.equal(alert.options.find((o) => o.value === '沒寫地點')?.count, 1);
+});

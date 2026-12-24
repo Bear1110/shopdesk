@@ -134,11 +134,12 @@ function productRow({ p, s }, photo, defaults) {
   const bad = [...s.conditions].filter((c) => c !== defaults.condition);
   const img = photo || p.image;
   return `<a class="product-row ${img ? 'has-photo' : ''}" href="#product=${p.id}">
-    ${img ? thumb(img, '', 'product-thumb') : ''}
+    ${img ? thumb(img, '', 'product-thumb') : '<span class="product-thumb-none"></span>'}
     <span class="product-main">
       <b>${p.brand ? `<span class="product-brand">${esc(p.brand)}</span> ` : ''}${esc(p.name)}</b>${p.spec ? `<span class="text-muted">${esc(p.spec)}</span>` : ''}${priceLine(p)}
       <span class="product-tags">${p.status && p.status !== defaults.status ? `<span class="tag">${esc(p.status)}</span>` : ''}${priceMark(p)}${shopeeUi.listTag(s)}${exp}${next}${bad.map((c) => `<span class="tag tag-warn">${esc(c)}</span>`).join('')}${tagsOf(p).map((t) => `<span class="tag tag-plain">${esc(t)}</span>`).join('')}</span>
     </span>
+    <span class="product-pricecol">${priceLine(p) || '<span class="text-muted">—</span>'}</span>
     <span class="product-locs text-muted">${locationTotals(s.lots)}</span>
     <span class="product-qty ${s.qty ? '' : 'zero'}"><b>${fmt(s.qty, 0)}</b>${s.qty ? '' : '<small>沒庫存</small>'}</span>
   </a>`;
@@ -220,7 +221,9 @@ function statTiles(rows) {
 /** 一次畫 PAGE_SIZE 個（商品可能好幾百個），下面「再顯示」 */
 function listHTML(rows, total, { first, defaults }) {
   if (rows.length) {
-    return rows.slice(0, state.limit).map((r) => productRow(r, first[r.p.id], defaults)).join('')
+    // 電腦上排成表格：上面一列欄位名稱（手機是卡片，不列；css 決定）
+    return '<div class="product-head" aria-hidden="true"><span></span><span>商品</span><span>本站價格</span><span>地點・數量</span><span>庫存</span></div>'
+      + rows.slice(0, state.limit).map((r) => productRow(r, first[r.p.id], defaults)).join('')
       + moreBtn({ action: 'pf-rows', shown: state.limit, total: rows.length, step: PAGE_SIZE });
   }
   return `<div class="empty-state">${total ? '沒有符合的商品。換個篩選看看。' : '還沒有商品。按「新增商品」，或從下面「蝦皮上有、還沒建立的商品」建立。'}</div>`;
@@ -360,8 +363,9 @@ function priceCard(p) {
   return `<div class="price-box">
     <div class="price-big">${big}</div>
     <div class="header-actions">
-      <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}" title="只改這裡記的價格，蝦皮上不會跟著變（蝦皮已經改好了、或記錯了的時候用）">改價格</button>
-      <button type="button" class="btn btn-primary btn-sm" data-action="rp-new" data-id="${p.id}" title="要改蝦皮上的價格：請處理的人去改，改好我們的價格跟著改">${icon('tag')}申請調價</button></div>
+      <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}" title="只改這裡記的價格，蝦皮上不會跟著變（蝦皮已經改好了、或記錯了的時候用）">改本站價格</button>
+      <button type="button" class="btn btn-primary btn-sm" data-action="rp-new" data-id="${p.id}" title="要改蝦皮上的價格：請處理的人去改，改好我們的價格跟著改">${icon('tag')}申請蝦皮調價</button></div>
+    <p class="form-hint price-hint">「改本站價格」只改這裡的紀錄；要改蝦皮上賣的價格請用「申請蝦皮調價」。</p>
   </div>
   ${history.length ? `<details class="price-history"${history.length <= 3 ? ' open' : ''}><summary>價格紀錄（${history.length}）</summary><ul>${history.map(row).join('')}</ul></details>` : ''}`;
 }
@@ -370,8 +374,8 @@ function priceCard(p) {
 function priceModal(id) {
   const p = db.get('catalog', id);
   formModal({
-    title: `改價格：${productLabel(p)}`,
-    subtitle: '改了會記在「價格紀錄」，備註一起記（之後看得出為什麼改）。',
+    title: `改本站價格：${productLabel(p)}`,
+    subtitle: '只改這裡記的價格，蝦皮上不會跟著變（要改蝦皮的請用「申請蝦皮調價」）。改了會記在「價格紀錄」，備註一起記。',
     values: Object.fromEntries(Object.keys(PRICE_FIELDS).map((f) => [f, p[f]])), // 只給價格：商品自己的備註不能帶進「為什麼改」
     fields: [
       ...priceInputs(),

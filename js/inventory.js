@@ -207,7 +207,7 @@ export const FILTER_GROUPS = [
   { key: 'status', label: '狀態', quick: true, values: (p) => [p.status || LIST_DEFAULTS.status[0]] },
   { key: 'alert', label: '提醒', quick: true, values: (p, s, today) => [
     s.expiryStatus === 'expired' && '有過期的', s.expiryStatus === 'soon' && '快到期',
-    isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮', s.shopeeAlert,
+    isLow(p, s) && '快賣完', !shopeeOf(p).length && '沒對到蝦皮', s.lots.some((l) => l.qty > 0 && !l.location) && '沒寫地點', s.shopeeAlert,
   ].filter(Boolean) },
   { key: 'qty', label: '庫存', values: (p, s) => [qtyBucket(s.qty)] },
   { key: 'brand', label: '品牌', values: (p) => (p.brand ? [p.brand] : []) },

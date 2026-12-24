@@ -1126,6 +1126,7 @@ details.guide .pick-list { margin-top: 8px; }
 /* 價格：常常要調、要一眼看到 */
 .product-price { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 1.05rem; font-weight: 700; color: var(--accent-hover); margin-top: 2px; }
 .product-price small { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-right: 4px; }
+.price-box .price-hint { flex-basis: 100%; margin: 0; }
 .price-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radius-sm); background: var(--accent-subtle); }
 .price-big { display: flex; gap: 24px; flex-wrap: wrap; }
 .price-big div { display: flex; flex-direction: column; }
@@ -1223,6 +1224,18 @@ details.guide .pick-list { margin-top: 8px; }
 
 /* 商品照片 */
 .product-row.has-photo { grid-template-columns: 48px 1fr auto auto; }
+/* 電腦上排成表格（有欄位名稱）：照片、商品、本站價格、地點・數量、庫存；手機是卡片（價格寫在名稱下面） */
+.product-head, .product-pricecol, .product-thumb-none { display: none; }
+@media (min-width: 900px) {
+  .product-head, #pf-list .product-row, #pf-list .product-row.has-photo { grid-template-columns: 48px minmax(0, 1fr) 150px minmax(120px, 220px) 72px; }
+  .product-head { display: grid; gap: 12px; padding: 0 13px 4px; font-size: 0.8rem; color: var(--text-secondary); font-weight: 600; }
+  .product-head span:last-child { text-align: right; }
+  .product-pricecol { display: block; }
+  .product-pricecol .product-price { margin: 0; }
+  .product-main > .product-price { display: none; }
+  .product-thumb-none { display: block; width: 48px; }
+  .product-locs { text-align: left; }
+}
 .product-thumb { width: 48px; height: 48px; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .photo-grid figure { position: relative; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-input); border: 1px solid var(--border-color); }
