@@ -278,13 +278,20 @@ await check('訂單頁：「要確認」的提醒是一行提醒列，搜尋和�
 await check('訂單頁：篩選膠囊沒有「全部」（範圍已經有）、要確認的提醒點得到「去確認」', await js(`!document.querySelector('.filter-chip[data-filter=all]') && !!document.querySelector('#order-list') && !!document.querySelector('[data-action=show-gone]')`));
 await check('訂單卡：右上角寫這筆多少錢、貨到付款不標紅字、買家備註放大（有底色的一塊）、多件寫共幾件', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A1')); return !!c && c.querySelector('.order-top .order-total')?.textContent === '$598' && !c.textContent.includes('貨到付款') && [...c.querySelectorAll('.order-alert')].some((a) => a.textContent.includes('不要放發票')) && c.querySelector('.order-count')?.textContent.includes('共 2 件'); })()`));
 await check('訂單頁：對到的商品大字寫自己的名稱、小字寫蝦皮的', await js(`[...document.querySelectorAll('.item-label')].some((e) => e.textContent.includes('Woody 軟木杯墊') && e.textContent.includes('蝦皮：軟木杯墊'))`));
-await click('[data-action=toggle-pack][data-order="A1"]');
+await check('訂單頁：沒有一鍵「包好了」，是「去包這筆」（到包貨頁逐項勾）', await js(`!document.querySelector('#order-list [data-action=toggle-pack]') && !!document.querySelector('[data-action=pack-open][data-order="A1"]')`));
+await click('[data-action=pack-open][data-order="A1"]');
+await check('「去包這筆」：到包貨頁打開 A1，還沒勾完「包好了」不能按', await js(`location.hash === '#pack' && document.querySelector('#pack-cur')?.textContent.includes('A1') && document.querySelector('[data-action=pack-done]').disabled`), await js('location.hash'));
+await js(`document.querySelector('#pack-cur [data-action=pack-done]').removeAttribute('disabled')`); await click('#pack-cur [data-action=pack-done]'); // 硬按（像是畫面沒更新）：還是不能包
+await check('包貨：還沒勾完硬按「包好了」也不會包好', !(await table('marks')).some((m) => m.key === 'pack:A1'));
+await js(`document.querySelectorAll('#pack-cur .pack-item').forEach((b) => b.click())`); await sleep(200);
+await click('#pack-cur [data-action=pack-done]');
 const lot = async () => (await table('lots')).find((l) => l.id === 11)?.qty;
 const toastText = await js(`[...document.querySelectorAll('#toast-container .toast')].map((t) => t.textContent).join(' / ')`);
 await check('包好了：扣庫存（10 → 8）、提示扣了什麼', (await lot()) === 8 && toastText.includes('扣庫存'), `qty=${await lot()} toast=${toastText}`);
 await js(`[...document.querySelectorAll('#toast-container button')].find((b) => b.textContent.includes('復原'))?.click()`);
 await sleep(350);
 await check('包好了的「復原」：庫存加回去（8 → 10）', (await lot()) === 10, `qty=${await lot()}`);
+await go('#orders');
 await check('訂單卡：已處理標「蝦皮：已安排出貨」、有訂單連結就有「在蝦皮開啟」', await js(`(() => { const c = [...document.querySelectorAll('.order-card')].find((x) => x.textContent.includes('A2')); return !!c && c.textContent.includes('蝦皮：已安排出貨') && !!c.querySelector('a[target=_blank]'); })()`));
 
 // 要確認：按「寄出了」（訂單頁的範圍選「要確認」）
@@ -293,6 +300,8 @@ await sleep(350);
 await shot('訂單-要確認');
 await check('要確認：最新一次沒撈到的 G1 在這裡、標「蝦皮：沒看到了」', await js(`[...document.querySelectorAll('.order-card')].some((c) => c.textContent.includes('G1') && c.textContent.includes('蝦皮：沒看到了'))`));
 await click('[data-action=gone-shipped][data-order="G1"]');
+await check('要確認「寄出了」：先跳確認、寫會扣幾件，還沒按確認不會記', await js(`document.querySelector('dialog[open]')?.textContent.includes('件會從庫存扣掉')`) && !(await table('marks')).some((m) => m.key === 'pack:G1'));
+await click('dialog[open] button[type=submit]');
 await check('要確認「寄出了」：記成包好、扣庫存（杯墊 5 → 4）', (await table('marks')).some((m) => m.key === 'pack:G1') && (await table('lots')).find((l) => l.id === 12)?.qty === 4);
 
 // 猜對應

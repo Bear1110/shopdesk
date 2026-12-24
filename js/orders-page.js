@@ -6,10 +6,10 @@ import * as sync from './cloud/sync.js';
 import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
 import { quickFilters, applyFilter } from './orders.js';
-import { packMark, voidMark, sentMark } from './keys.js';
-import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, guide, info } from './ui.js';
+import { voidMark, sentMark } from './keys.js';
+import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, info, formModal, confirmTyped } from './ui.js';
 import { page, state, render, current, fetchLine, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo } from './view.js';
-import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packOne, packMessage } from './order-view.js';
+import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packMessage } from './order-view.js';
 
 
 /** 要確認的超過這麼多筆，「全部當作寄出了」才直接擺出來；少的收在說明裡（剛開始用、舊訂單不多時還是找得到，不用按會扣庫存的「寄出了」） */
@@ -20,10 +20,14 @@ const isMobile = () => MOBILE.matches;
 MOBILE.addEventListener('change', () => { if (state.tab === 'orders') render(); }); // 轉成直的：清單換回卡片（手機沒有切換、也沒有清單的樣式）
 
 /** 「全部當作寄出了（不扣庫存）」：多的直接擺出來，少的收在說明裡 */
+/**
+ * 「全部當作寄出了」是高風險的一次性操作（剛開始用時清掉以前的貨）：放在清單最下面自己一塊、紅框，按了要打字確認。
+ * 不跟「寄出了／取消了」這些每天按的放在一起
+ */
 function bulkSentRow(gone) {
-  const html = `<div><p class="form-hint">剛開始用、這些是以前就出過的貨（庫存早就算過了）：一次清掉、不扣庫存。</p></div>
-    <button type="button" class="btn btn-outline btn-sm" data-action="gone-all-sent">全部當作寄出了（不扣庫存）</button>`;
-  return gone >= BULK_SENT_MIN ? `<div class="settings-row">${html}</div>` : guide('剛開始用？以前就出過的貨一次清掉', html);
+  return `<details class="bulk-sent danger-box"${gone >= BULK_SENT_MIN ? ' open' : ''}><summary>${icon('alert')}剛開始用？以前就出過的貨一次清掉（${gone} 筆）</summary>
+    <p class="form-hint">只有「這些都是開始用這個網站之前就寄出的」才用：全部標成寄出了、<b>不扣庫存</b>，之後不能一筆一筆分開復原。不確定的請一筆一筆按上面的「寄出了／取消了」。</p>
+    <button type="button" class="btn btn-danger btn-sm" data-action="gone-all-sent">全部當作寄出了（不扣庫存）…</button></details>`;
 }
 
 const SCOPES = {
@@ -119,7 +123,6 @@ export function renderOrders() {
         !confirming && !problem && goneNote(m),
         confirming && alertRow({ tone: 'note', title: '一筆一筆確認後按「寄出了」或「取消了」', sub: '寄出了：對到商品的會扣庫存。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。' }),
       ])}
-      ${confirming ? bulkSentRow(gone) : ''}
       <div class="list-toolbar">
         ${problem ? '' : `<input class="search-input" id="search" type="search" placeholder="搜尋訂單、買家、商品…" title="可以搜訂單編號、買家、商品、物流單號" value="${esc(state.q.orders)}">`}
         <select id="order-scope" data-segmented aria-label="範圍">${Object.entries(SCOPES).filter(([k]) => k !== 'gone' || gone).map(([k, v]) =>
@@ -127,7 +130,8 @@ export function renderOrders() {
         ${mobile || problem ? '' : `<select id="order-view" data-segmented aria-label="顯示方式"><option value="card" ${view === 'card' ? 'selected' : ''}>卡片</option><option value="list" ${view === 'list' ? 'selected' : ''}>清單</option></select>`}
       </div>
       ${problem || `${orderFilterChips(scoped)}
-      <div id="order-list">${orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view)}</div>`}
+      <div id="order-list">${orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view)}</div>
+      ${confirming ? bulkSentRow(gone) : ''}`}
     </section>`;
   bindShopTab();
   const scopeEl = $('#order-scope');
@@ -138,23 +142,34 @@ export function renderOrders() {
   if (search) search.oninput = (e) => { state.q.orders = e.target.value; $('#order-list').innerHTML = orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view); applyIcons(page); };
 }
 
-/** 包好了：順便把這筆訂單的商品都算揀好，自動扣庫存（js/packing.js），提示扣了什麼、可以復原。取消包好就加回去 */
-function togglePack(orderNo) {
-  const m = current();
-  if (m.marks.has(packMark(orderNo))) {
+/** 確認視窗（沒有欄位的 formModal）：寫清楚會發生什麼，按了才做 */
+const confirmDo = (title, body, label, run) => formModal({ title, fields: [], extra: body, submitLabel: label, onSave: run, afterSave: render });
+
+/** 這筆訂單裡對到商品、會扣庫存的件數（確認視窗寫影響） */
+const stockUnits = (o) => o.items.reduce((n, i) => n + (i.productId && !i.held ? i.qty : 0), 0);
+
+/** 取消包好：先確認（會加回庫存），再做；別台裝置已經取消的話不會重複加（packing.unpack 會擋） */
+function unpackOrder(orderNo) {
+  const n = packing.shippedUnits(orderNo);
+  confirmDo('取消包好', `<p>${esc(orderNo)} 改回「還沒包」。${n ? `包好時扣的 <b>${n} 件</b>會加回庫存。` : '包好時沒有扣庫存。'}</p>`, '取消包好', () => {
     const back = packing.unpack(orderNo);
-    if (back) toast(`已取消包好，${back} 件加回庫存`, 'info');
-  } else packOne(orderNo, m);
-  render();
+    toast(back ? `已取消包好，${back} 件加回庫存` : '已取消包好', 'info');
+  });
 }
 
-/** 不在清單上的訂單確認寄出了：跟包好了一樣（對到商品的扣庫存，可以復原） */
+/** 不在清單上的訂單確認寄出了：跟包好了一樣（對到商品的扣庫存，可以復原）。先確認，寫會扣幾件 */
 function goneShipped(orderNo) {
-  const m = current();
-  const lines = m.parsed?.past.find((p) => p.order_no === orderNo)?.lines ?? []; // 不在清單上：用最後一次撈到的列
-  const r = packing.pack(orderNo, { lines, products: m.products, marks: m.marks });
-  toast(db.count('catalog') ? packMessage(r, '已標成寄出') : '已標成寄出', 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } } });
-  render();
+  const o = current().orders.find((x) => x.order_no === orderNo);
+  if (!o) return;
+  const n = stockUnits(o);
+  confirmDo('確認寄出了', `<p>${esc(orderNo)} 標成「寄出了」（這是網站裡的紀錄，不會改蝦皮）。</p>
+    <p class="form-hint">${n ? `對到商品的 <b>${n} 件</b>會從庫存扣掉。` : '沒有對到商品的品項，不扣庫存。'}之後可以按「復原」。</p>`, '寄出了', () => {
+    const m = current();
+    const lines = m.parsed?.past.find((p) => p.order_no === orderNo)?.lines ?? []; // 不在清單上：用最後一次撈到的列
+    const r = packing.pack(orderNo, { lines, products: m.products, marks: m.marks });
+    if (r.already) { toast('這筆已經標成寄出了，沒有重複扣庫存', 'info'); return; }
+    toast(db.count('catalog') ? packMessage(r, '已標成寄出') : '已標成寄出', 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } } });
+  });
 }
 
 /** 加勾選（js/packing.js 的 addMarks），提示可以復原 */
@@ -164,18 +179,29 @@ function markOrders(keys, message) {
   render();
 }
 
-/** 不在清單上的訂單全部當作早就寄出了（不扣庫存）：剛開始用時，以前出過的貨一次清掉 */
+/** 不在清單上的訂單全部當作早就寄出了（不扣庫存）：剛開始用時，以前出過的貨一次清掉。高風險：要打字確認 */
 function goneAllSent() {
-  const keys = current().orders.filter((o) => o.state === 'gone').map((o) => sentMark(o.order_no));
-  markOrders(keys, `${keys.length} 筆標成寄出了（沒扣庫存）`);
+  const n = current().orders.filter((o) => o.state === 'gone').length;
+  confirmTyped({
+    title: `全部當作寄出了（${n} 筆）`,
+    body: `${n} 筆「待確認」的訂單全部標成寄出了，<b>不扣庫存</b>（當作開始用網站之前就寄出、庫存早就算過）。`,
+    restore: '標錯的話要一筆一筆到「全部」裡找出來處理；不確定的請不要用這個。',
+    word: '全部寄出',
+    confirmLabel: '全部當作寄出了',
+    onConfirm() {
+      const keys = current().orders.filter((o) => o.state === 'gone').map((o) => sentMark(o.order_no)); // 按下去當下的（別台裝置可能剛處理掉幾筆）
+      markOrders(keys, `${keys.length} 筆標成寄出了（沒扣庫存）`);
+    },
+  });
 }
 
-/** 不在清單上的訂單確認取消了：不扣庫存 */
-const goneCancel = (orderNo) => markOrders([voidMark(orderNo)], '已標成取消（不扣庫存）');
+/** 不在清單上的訂單確認取消了：不扣庫存。先確認 */
+const goneCancel = (orderNo) => confirmDo('確認取消了', `<p>${esc(orderNo)} 標成「取消了」（網站裡的紀錄，不會改蝦皮）。<b>不扣庫存</b>。</p><p class="form-hint">之後可以按「復原」。</p>`, '取消了',
+  () => markOrders([voidMark(orderNo)], '已標成取消（不扣庫存）'));
 
 
 export const ACTIONS = {
-  'toggle-pack': (el) => togglePack(el.dataset.order),
+  'unpack-order': (el) => unpackOrder(el.dataset.order),
   'gone-shipped': (el) => goneShipped(el.dataset.order),
   'gone-cancel': (el) => goneCancel(el.dataset.order),
   'gone-all-sent': () => goneAllSent(),

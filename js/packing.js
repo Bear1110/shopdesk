@@ -15,6 +15,9 @@ const shippedKey = (orderNo) => `shipped.${orderNo}`;
  * 回傳 { shipped: [{ product, n, places }], short: [{ product, n }], unmapped: 沒對到商品的件數 }
  */
 export function pack(orderNo, { lines: all, products, marks }) {
+  // 已經包好（連點兩下、兩個分頁、另一台裝置剛包好同步進來）：什麼都不做，不然庫存會扣兩次、扣了哪幾批的紀錄也會被蓋掉。
+  // 看資料庫現在的（不是畫面那時候的 marks）
+  if (isPacked(orderNo)) return { shipped: [], short: [], unmapped: 0, already: true };
   const lines = all.filter((l) => l.order_no === orderNo);
   const at = db.nowSQL();
   db.insert('marks', { key: packMark(orderNo), at });
@@ -46,8 +49,17 @@ export function pack(orderNo, { lines: all, products, marks }) {
   return { shipped, short, unmapped };
 }
 
+/** 包好時扣了幾件（取消包好會加回去的）：確認視窗寫影響用 */
+export function shippedUnits(orderNo) {
+  try { return JSON.parse(db.getSetting(shippedKey(orderNo)) || '[]').reduce((n, r) => n + r.taken.reduce((k, t) => k + t.n, 0), 0); } catch { return 0; }
+}
+
+/** 這筆訂單現在是不是包好了（照資料庫現在的勾選） */
+export const isPacked = (orderNo) => db.where('marks', (r) => r.key === packMark(orderNo)).length > 0;
+
 /** 取消包好：拿掉包好的勾（揀貨的勾留著），扣掉的庫存原樣加回去。回傳加回去幾件 */
 export function unpack(orderNo) {
+  if (!isPacked(orderNo)) return 0; // 已經取消過了（連點、別台裝置）：不要再加一次庫存
   db.removeWhere('marks', (r) => r.key === packMark(orderNo));
   let record = [];
   try { record = JSON.parse(db.getSetting(shippedKey(orderNo)) || '[]'); } catch { /* 壞掉的當沒扣過 */ }

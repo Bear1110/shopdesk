@@ -143,7 +143,7 @@ function queueHTML(todo, packed, cur, inBatch, m, shops) {
     : group('還沒包', todo);
   const packedHTML = packed.length ? `<details class="pick-done"><summary>${icon('tick')}已包好 ${packed.length} 筆</summary>
     ${packed.map((o) => `<div class="pack-row done"><span class="pack-row-no">${esc(o.order_no)}</span><span class="pack-row-what">${esc(itemsBrief(o))}</span>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="toggle-pack" data-order="${esc(o.order_no)}">取消包好</button></div>`).join('')}</details>` : '';
+      <button type="button" class="btn btn-ghost btn-sm" data-action="unpack-order" data-order="${esc(o.order_no)}">取消包好</button></div>`).join('')}</details>` : '';
   return groups + packedHTML;
 }
 
@@ -174,11 +174,13 @@ export const ACTIONS = {
   'pack-tick': (el) => tick(el),
   'pack-skip': () => { pk.skipped.add(pk.orderNo); goto(''); },
   'pack-done': () => {
-    if (!pk.orderNo) return;
+    if (!pk.orderNo || page.querySelectorAll('.pack-item').length !== pk.checked.size) return; // 還沒全部勾：不能包好（按鈕是灰的，這裡再擋一次）
     packOne(pk.orderNo);
     goto('');
   },
   'pack-goto': (el) => goto(el.dataset.order),
+  // 訂單頁的「去包這筆」：到包貨頁打開那一筆，一樣要逐項勾才能包好
+  'pack-open': (el) => { if (el.dataset.order !== pk.orderNo) pk.checked = new Set(); pk.orderNo = el.dataset.order; pk.skipped.delete(el.dataset.order); location.hash = '#pack'; },
   // 從包貨開一筆的揀貨：揀貨單就只有這一筆的商品，揀完按「開始包這批」回來（揀貨中不能再開，揀貨單一次一批）
   'pack-pick-one': () => {
     const m = current();

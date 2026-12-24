@@ -25,7 +25,12 @@ export function orderTotal(o) {
 /** 訂單卡、包貨視窗最上面：訂單編號＋賣場短名同一行（短名不會長到換行），這筆總額靠右 */
 export const orderTop = (o, showShop, cls = '') => `<div class="order-top ${cls}">${copyBtn(o.order_no, '訂單編號')}${showShop && o.shop ? shopTag(o.shop, null, showShop) : ''}${orderTotal(o)}</div>`;
 export const copyBtn = (text, label, cls = 'order-no') => `<button type="button" class="${cls}" data-action="copy" data-text="${esc(text)}" title="複製${label}">${esc(text)}</button>`;
-export const packBtn = (o) => `<button type="button" class="btn btn-sm ${o.packed ? 'btn-outline' : 'btn-primary'}" data-action="toggle-pack" data-order="${esc(o.order_no)}">${o.packed ? '取消' : `${icon('tick')}包好了`}</button>`;
+/**
+ * 清單上的訂單：還沒包的「去包這筆」到包貨頁逐項勾（跟包貨一樣的檢查，不在這裡一鍵包好）；包好的「取消包好」（會先確認、加回庫存）
+ */
+export const packBtn = (o) => (o.packed
+  ? `<button type="button" class="btn btn-sm btn-outline" data-action="unpack-order" data-order="${esc(o.order_no)}">取消包好</button>`
+  : `<button type="button" class="btn btn-sm btn-primary" data-action="pack-open" data-order="${esc(o.order_no)}">${icon('box')}去包這筆</button>`);
 /** 有訂單連結就是「在蝦皮開啟」（訂單卡、包貨）。試算表來的：只收 https */
 export const shopeeLink = (o, cls = 'btn-ghost') => (/^https:\/\//i.test(o.link ?? '') ? `<a class="btn ${cls} btn-sm" href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${icon('external')}在蝦皮開啟</a>` : '');
 /** 訂單的按鈕：清單上的「包好了」；要確認的「寄出了／取消了」；其他沒有。有訂單連結就加「在蝦皮開啟」 */
