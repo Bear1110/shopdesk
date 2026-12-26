@@ -14,7 +14,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
               └→ js/orders.js 算出每個賣場最新一次撈到的（揀貨單、訂單）＋以前撈到過、現在不在的（past，訂單總覽）
 ```
 
-- 試算表是網站建立的（`SHEET_MODE: 'pick'`，共用的 only-for-me 用戶端，跟 collections 同一把）。
+- 試算表是網站建立的（`SHEET_MODE: 'pick'`，shopdesk 自己的 Cloud 專案 shopdesk-518906，同意畫面正式版）。
   網站只有 `drive.file` 權限，**讀不到 AI agent 自己建的試算表**，所以一定是網站先建、再把網址給 AI agent。
 - **資料不丟**（使用者要累積下來做統計、管理）：
   - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：**唯一的訂單來源**。AI agent 每次撈完接在最下面、永遠不清；網站每次同步只讀最後 `TAIL_ROWS` 列（約一個半月，存在瀏覽器裡所以不能太大），不會越讀越慢。

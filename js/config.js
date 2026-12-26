@@ -13,8 +13,8 @@ export const SPREADSHEET_TITLE = `${APP_NAME} 資料`;
 // Google 雲端同步（選用）。留空時網站照樣能用，資料只存在這台電腦的瀏覽器。
 // 設定方式見 docs/cloud-sync.md。用戶端 ID 本來就會出現在前端，不是機密；
 // 真正的保護是 Google Cloud「已授權的 JavaScript 來源」只允許你的網址。
-// 共用的 only-for-me 用戶端（跟 collections 同一把，見 docs/cloud-sync.md「共用一個用戶端 ID」）
-export const CLIENT_ID = '53507935370-je6hmoco30706c47qrkagjc89t5e7964.apps.googleusercontent.com';
+// shopdesk 自己的 Google Cloud 專案（2026-12-26 從共用的 only-for-me 換過來，同意畫面是正式版；隱私權政策 privacy.html）
+export const CLIENT_ID = '284206758804-lvdfl78dt0l8j2qdf3o4msa92pjf81n8.apps.googleusercontent.com';
 
 // drive.file：只能存取本網站建立的試算表、和使用者用檔案選擇器選過的試算表（非敏感權限）；openid email：顯示目前登入的帳號
 export const SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
@@ -27,7 +27,7 @@ export const SHEET_MODE = 'pick';
 
 // Google 檔案選擇器（SHEET_MODE 'pick' 選別份、開別人分享的表）用的 API 金鑰。留空就不顯示「選別份」。
 // 跟用戶端 ID 一樣會出現在前端，不是機密；保護靠 Google Cloud 裡的限制：只允許自己的網址、只能呼叫 Google Picker API
-export const PICKER_API_KEY = 'AIzaSyAaOHLGxq6Eb-D5GFI-IXx1FOX2MfTBGeo';
+export const PICKER_API_KEY = 'AIzaSyBSSW7E07rp1LgJJTTiyIOrdCe0DX_uR2s';
 
 // 標記在試算表的 Drive appProperties 上，用來找回網站建立的那份檔案
 export const APP_PROPERTY = { key: APP_ID, value: '1' };
