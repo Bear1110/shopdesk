@@ -2,7 +2,8 @@
 
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
-import { $, modal, esc, toast, openModal, closeModal, modalHeader } from './ui.js';
+import { choiceEffect } from './cloud/sheet-choice.js';
+import { $, modal, esc, toast, openModal, closeModal, modalHeader, icon } from './ui.js';
 import { render } from './view.js';
 import { promptOutdated } from './history.js';
 
@@ -77,7 +78,15 @@ export function updateAutoReconnect() {
 const CHOOSE_TEXT = {
   none: '還沒選要同步到哪一份試算表，修改目前只存在這台電腦。',
   many: '你的 Google 帳號裡有好幾份資料表，請選這台電腦要用哪一份。',
-  lost: '打不開之前用的資料表（可能被刪掉或取消分享了），請重新選一份。',
+  lost: '打不開之前用的資料表（可能被刪掉、取消分享，或網站換了 Google 登入設定），請重新選一份；還在的話選回原本那份就好。',
+};
+
+/** 選了之後這台電腦的資料怎麼辦（js/cloud/sheet-choice.js 的結果）；n：還沒上傳的修改 */
+const EFFECT_TEXT = {
+  keep: (n) => `這台電腦的資料保留${n ? `，還沒上傳的 ${n} 筆修改會一起寫上去` : ''}`,
+  replace: (n) => `這台電腦上的資料會換成那份表的內容${n ? `，還有 ${n} 筆修改沒上傳，會不見` : ''}`,
+  upload: () => '把這台電腦上的資料整份放進去',
+  empty: (n) => `從空的開始，這台電腦上的資料會清掉${n ? `，還有 ${n} 筆修改沒上傳，會不見` : ''}`,
 };
 
 const sheetOwner = (f) => (f.mine ? '我的' : `${f.owner} 分享的`);
@@ -87,39 +96,40 @@ const sheetSub = (f) => [sheetOwner(f), f.modifiedTime ? `${db.today(new Date(f.
 
 /**
  * 選要同步的資料表：這個網站建立過的、用檔案選擇器選別份、或建立新的。
- * 主動換表時，這台電腦的資料換成新表的內容；第一次選（或打不開舊表時建立新的）則把這台的資料併進去。
+ * 這台電腦的資料怎麼辦照 js/cloud/sheet-choice.js（換表照它做，這裡的說明也照它寫）。
  */
 export async function chooseSheet() {
-  const switching = sync.state.status !== 'choose';
-  const lost = sync.state.chooseReason === 'lost';
   let list;
   try {
     // 換表前先把修改送回原本的表
-    [list] = await Promise.all([sync.listSheets(), switching && db.pendingCount() ? sync.syncNow() : null]);
+    [list] = await Promise.all([sync.listSheets(), sync.sheetState().row === 'using' && db.pendingCount() ? sync.syncNow() : null]);
   } catch (e) {
     toast(`讀不到資料表清單：${e.message}`, 'error');
     return;
   }
+  const { row, ownerId } = sync.sheetState(); // 送完才讀：那次同步可能發現原本的表打不開了
+  const switching = row === 'using';
+  const lostId = row === 'lost' ? ownerId : null; // 打不開的那份：選回它這台的資料保留（換了 Google 用戶端時就是這樣）
   const cur = sync.currentSheet();
   list = list.filter((f) => f.id !== cur?.id);
   const pending = db.pendingCount();
-  const keepsLocal = !switching && !lost; // 選現有的表時，這台的修改要不要併進去
-  const notes = [
-    keepsLocal ? '' : `選現有的表：這台電腦上的資料會換成那份表的內容${pending ? `，還有 ${pending} 筆修改沒上傳，會不見` : ''}。`,
-    lost ? '建立新的資料表：把這台電腦上的資料整份放進去（要保留這台的資料選這個）。' : '',
-  ].filter(Boolean);
+  const picks = [lostId && ['選回原本那份', 'same'], [lostId ? '選別份現有的表' : '選現有的表', 'other'], ['建立新的資料表', 'new']].filter(Boolean)
+    .map(([label, pick]) => [label, choiceEffect(row, pick)]);
+  const losesData = picks.some(([, e]) => e === 'replace' || e === 'empty'); // 怎麼選都保留（第一次選）就不用說明
+  const notes = losesData ? picks.map(([label, e]) => `${label}：${EFFECT_TEXT[e](pending)}。`) : [];
   openModal(`<div class="modal"><form novalidate>
     ${modalHeader(switching ? '換一份資料表' : '選擇資料表')}
     ${switching ? '' : `<p>${esc(CHOOSE_TEXT[sync.state.chooseReason] ?? CHOOSE_TEXT.none)}</p>`}
     ${notes.map((n) => `<p class="form-hint">${esc(n)}</p>`).join('')}
     <div class="sheet-list">${list.map((f) => `<button type="button" class="sheet-choice" data-sheet="${esc(f.id)}"><b>${esc(f.name)}</b><span class="text-muted">${esc(sheetSub(f))}</span></button>`).join('')
       || `<p class="form-hint">你的帳號裡沒有${cur ? '其他' : ''}這個網站的資料表。${sync.pickerAvailable() ? '同事分享給你的，用「開啟別人分享給我的表…」選一次，之後就會列在這裡；或' : ''}建立新的。</p>`}</div>
+    <p class="form-hint sheet-loading" hidden>${icon('refresh')}正在打開資料表、讀取資料…表比較大的話要等幾秒，先不要關掉。</p>
     <p class="form-error"></p>
     <div class="form-actions">
-      ${sync.pickerAvailable() ? '<button type="button" class="btn btn-outline" data-sheet="__pick">開啟別人分享給我的表…</button>' : ''}
+      ${sync.pickerAvailable() ? `<button type="button" class="btn btn-outline" data-sheet="__pick">${lostId ? '從雲端硬碟選原本那份…' : '開啟別人分享給我的表…'}</button>` : ''}
       <span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">取消</button>
-      <button type="button" class="btn btn-primary" data-sheet="__new">建立新的資料表</button>
+      <button type="button" class="btn btn-primary" data-sheet="${sync.NEW}">建立新的資料表</button>
     </div></form></div>`);
   const form = $('form', modal);
   form.onsubmit = (e) => e.preventDefault();
@@ -127,16 +137,17 @@ export async function chooseSheet() {
     const b = e.target.closest('[data-sheet]');
     if (!b) return;
     const choice = b.dataset.sheet;
-    const busy = (on) => { for (const x of form.querySelectorAll('button')) x.disabled = on; };
+    const spinner = $('.sheet-loading', form);
+    const busy = (on) => {
+      for (const x of form.querySelectorAll('button')) x.disabled = on;
+      if (!on) spinner.hidden = true;
+    };
     busy(true);
     try {
-      if (choice === '__new') {
-        await sync.createSheet({ clearLocal: switching });
-      } else {
-        const id = choice === '__pick' ? await sync.pickSheet() : choice; // 選擇器開著時這個視窗會先收起來（js/cloud/picker.js）
-        if (!id) { busy(false); return; }
-        await sync.useSheet(id, { clearLocal: !keepsLocal }, list.find((f) => f.id === id));
-      }
+      const id = choice === '__pick' ? await sync.pickSheet() : choice; // 選擇器開著時這個視窗會先收起來（js/cloud/picker.js）
+      if (!id) { busy(false); return; }
+      spinner.hidden = false; // 選擇器開著時不寫（還沒選），選好了才寫
+      await (id === sync.NEW ? sync.createSheet() : sync.useSheet(id, list.find((f) => f.id === id)));
       closeModal();
       toast(`改用資料表：${sheetLabel(sync.currentSheet())}`);
       render();

@@ -1097,9 +1097,9 @@ details.guide .pick-list { margin-top: 8px; }
 .item-shopee { display: block; font-size: 0.8rem; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* 讀取中的按鈕（重新讀取）：圖示轉圈、不能按 */
-.btn.is-busy .i, .data-status .ds-busy .i { animation: spin 1s linear infinite; }
+.btn.is-busy .i, .data-status .ds-busy .i, .sheet-loading .i { animation: spin 1s linear infinite; }
 .btn.is-busy { cursor: progress; }
-@media (prefers-reduced-motion: reduce) { .btn.is-busy .i, .data-status .ds-busy .i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .btn.is-busy .i, .data-status .ds-busy .i, .sheet-loading .i { animation: none; } }
 /* 資料狀態（view.dataStatus）：每個賣場一段、試算表一段，窄的時候換行 */
 .data-status { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: -4px 0 10px; padding: 0; font-size: 0.82rem; color: var(--text-secondary); }
 .data-status li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }

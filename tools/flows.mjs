@@ -52,6 +52,8 @@ if (!BROWSER) { console.error('找不到瀏覽器：設 BROWSER=<瀏覽器執行
 const PORT = 9300 + Math.floor(Math.random() * 500);
 const browser = spawn(BROWSER, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(OUT, 'profile')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** 等到頁面裡的 expr 成立（最多 ms），回傳最後一次的結果；不用猜要睡多久 */
+const until = async (expr, ms = 5000) => { let v; for (const end = Date.now() + ms; !(v = await js(expr)) && Date.now() < end;) await sleep(100); return v; };
 let target;
 for (let i = 0; i < 150 && !target; i++) {
   try { target = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* 還沒起來 */ }
@@ -709,6 +711,33 @@ await js(`document.querySelector('.pick-row[data-key=${JSON.stringify(issueKey)}
   await go('#orders'); await click('#page [data-action=check-match]');
   await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(400);
   await check('對應安全：確認沒錯之後不再標，記在 match.ok', !(await tagged()) && (await table('settings')).some((r) => r.key === 'match.ok' && r.value.includes('opt:111')));
+}
+// 打不開之前用的資料表（刪掉、取消分享，或網站換了 Google 用戶端）：記下是哪一份；選回它時先顯示「同步中」和讀取中，失敗回到「選擇資料表」、這台的資料不動
+// 假的 Google：userinfo 給假帳號、雲端硬碟清單有 OLD1；OLD1 慢慢回 404（打不開）
+{
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (localStorage.getItem('flows.fakeGoogle')) {
+    const real = fetch;
+    const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    window.fetch = async (url, opts) => {
+      const u = String(url);
+      if (!/googleapis\\.com/.test(u)) return real(url, opts);
+      if (u.includes('userinfo')) return json({ email: 'flows@example.com' });
+      if (u.includes('OLD1')) { await new Promise((r) => setTimeout(r, 1000)); return json({ error: { message: 'not found' } }, 404); }
+      if (u.includes('/drive/v3/files?')) return json({ files: [{ id: 'OLD1', name: '舊的表', modifiedTime: new Date().toISOString(), ownedByMe: true }] });
+      return json({ error: { message: 'not found' } }, 404);
+    };
+  }` });
+  const cat0 = await table('catalog');
+  await js(`localStorage.setItem('flows.fakeGoogle', '1'); localStorage.setItem('shopdesk.token', JSON.stringify({ token: 'fake', expiresAt: Date.now() + 3600000 })); localStorage.setItem('shopdesk.sheetId', 'OLD1'); location.reload()`);
+  const pillIs = (t) => `document.querySelector('#sync-pill-text')?.textContent.startsWith('${t}')`;
+  await check('打不開舊表：狀態「選擇資料表」、記著是哪一份（sheetId 留著 OLD1）', await until(`${pillIs('選擇資料表')} && localStorage.getItem('shopdesk.sheetLost') === '1' && localStorage.getItem('shopdesk.sheetId') === 'OLD1'`));
+  await click('[data-action=choose-sheet]'); await until(`!!document.querySelector('dialog[open] [data-sheet=OLD1]')`);
+  await check('打不開舊表：選表視窗說選回原本那份，這台的資料保留', await js(`document.querySelector('dialog[open]')?.textContent.includes('選回原本那份：這台電腦的資料保留')`));
+  await js(`document.querySelector('dialog[open] [data-sheet=OLD1]').click()`);
+  await check('選回舊表、讀取中：寫「正在打開資料表」，右上角是「同步中」不是「選擇資料表」', await until(`document.querySelector('dialog[open] .sheet-loading')?.hidden === false && ${pillIs('同步中')}`, 900));
+  await check('還是打不開：視窗寫原因、讀取中收起來，狀態回到「選擇資料表」，這台的資料沒清掉', await until(`(() => { const d = document.querySelector('dialog[open]'); return !!d && d.querySelector('.form-error').textContent !== '' && d.querySelector('.sheet-loading').hidden && ${pillIs('選擇資料表')}; })()`) && (await table('catalog')).length === cat0.length);
+  await click('dialog[open] [data-action=close-modal]');
+  await js(`['flows.fakeGoogle', 'shopdesk.token', 'shopdesk.sheetId', 'shopdesk.sheetLost', 'shopdesk.email'].forEach((k) => localStorage.removeItem(k)); location.reload()`); await sleep(1200);
 }
 await check('整個過程沒有錯誤', !errors.length, errors.join(' / '));
 

@@ -21,10 +21,11 @@ import * as batch from '../batch.js';
 import * as logs from '../logs.js';
 import { learnKeys } from '../catalog.js';
 import { parseSheet } from '../sheet.js';
+import { choiceEffect } from './sheet-choice.js';
 import { APP_ID, SHEET_MODE, ARCHIVE_TAB } from '../config.js';
 
-const SHEET_ID_KEY = `${APP_ID}.sheetId`;
-const LOST_KEY = `${APP_ID}.sheetLost`; // lost access to the last sheet: never pick one silently
+const SHEET_ID_KEY = `${APP_ID}.sheetId`; // 這台的資料屬於哪一份（打不開時也留著：選回它不算換表、重新分享回來會自己接上）
+const LOST_KEY = `${APP_ID}.sheetLost`; // '1'：那份打不開，不要自己挑別份（舊版打不開時會清掉 sheetId，只剩這個）
 const AUTO_SYNC_DELAY_MS = 2000;
 const PERIODIC_SYNC_MS = 5 * 60 * 1000;
 
@@ -32,6 +33,7 @@ let sheet = null;
 let running = null;
 let again = false;
 let switching = false;
+let confirmedLost = false; // 這次開網頁已經確認 sheetId 打不開：等使用者選，不要每次同步都再試
 let timer = null;
 let expiryTimer = null;
 const listeners = new Set();
@@ -84,11 +86,28 @@ function useOpened(s) {
   return s;
 }
 
-/** lost: lost access to it, so never pick another one silently */
-function forgetSheet({ lost = false } = {}) {
+/** 這台的資料不屬於任何一份了（登出、換帳號） */
+function forgetSheet() {
   sheet = null;
   store.set(SHEET_ID_KEY, null);
-  store.set(LOST_KEY, lost ? '1' : null);
+  store.set(LOST_KEY, null);
+}
+
+/**
+ * 這台的資料跟試算表的關係。row：'none' 還沒有表｜'using' 用著 ownerId 那份｜'lost' ownerId 那份打不開
+ * （舊版打不開時清掉了 sheetId：ownerId 是 null，選哪份都算別份）。規則見 js/cloud/sheet-choice.js
+ */
+export function sheetState() {
+  const ownerId = store.get(SHEET_ID_KEY);
+  return { row: store.get(LOST_KEY) ? 'lost' : ownerId ? 'using' : 'none', ownerId };
+}
+
+/** target：建立新的資料表（選表視窗、createSheet） */
+export const NEW = '__new'; // 跟 '__pick' 一樣：不會是試算表 id
+/** 選 target（試算表 id 或 NEW）時這台電腦的資料怎麼辦：'keep'｜'replace'｜'upload'｜'empty' */
+function choiceOf(target) {
+  const { row, ownerId } = sheetState();
+  return choiceEffect(row, target === NEW ? 'new' : target === ownerId ? 'same' : 'other');
 }
 
 const noAccess = (e) => e instanceof NotOurSheetError || (e instanceof ApiError && [403, 404].includes(e.status));
@@ -101,16 +120,18 @@ async function ensureSheet(token) {
     if (created) db.markAllPending(); // a brand-new sheet gets everything on this device
     return s;
   }
-  const id = store.get(SHEET_ID_KEY);
-  if (id) {
+  const { row, ownerId: id } = sheetState();
+  if (id && !(row === 'lost' && confirmedLost)) { // 打不開的那份每次開網頁再試一次：重新分享回來就自己接上
     try {
       return useOpened(await openSpreadsheetById(token, id));
     } catch (e) {
-      if (!noAccess(e)) throw e;
-      forgetSheet({ lost: true });
+      if (!noAccess(e)) throw e; // 網路斷了之類：下次同步再試
+      confirmedLost = true;
+      store.set(LOST_KEY, '1'); // id 留著：記得這台的資料是哪一份的
+      throw new NeedsChoice('lost');
     }
   }
-  if (store.get(LOST_KEY)) throw new NeedsChoice('lost');
+  if (row === 'lost') throw new NeedsChoice('lost');
   const list = await listSpreadsheets(token);
   if (list.length === 1) return useOpened(await openSpreadsheetById(token, list[0].id, list[0]));
   throw new NeedsChoice(list.length ? 'many' : 'none');
@@ -129,19 +150,28 @@ export const listSheets = () => listSpreadsheets(requireToken());
 export const pickSheet = () => pickSpreadsheet(requireToken());
 
 /**
- * 換一份試算表。先打開（檢查）新的表，才動這台電腦的資料。clearLocal：先清掉這台的資料
- * （它屬於上一份表）；不清的話，還沒上傳的修改會併進新的表。
+ * 換一份試算表（target：id 或 NEW）。先打開（檢查）新的表，才動這台電腦的資料，怎麼動看 choiceOf；
+ * 等正在跑的同步結束才問（那次同步可能剛打開原本的表、或發現打不開）。
  */
-async function switchTo(open, { clearLocal = false, uploadAll = false } = {}) {
+async function switchTo(open, target) {
   const token = requireToken();
   switching = true;
   try {
     clearTimeout(timer);
     await running;
-    const s = await open(token);
-    if (clearLocal) db.clearLocal();
-    useOpened(s);
-    if (uploadAll) db.markAllPending();
+    const { status, error } = state;
+    setStatus('syncing'); // 打開、整份讀進來要幾秒：這段時間不要還顯示「選擇資料表」（看起來像沒選成功）
+    try {
+      const effect = choiceOf(target);
+      const s = await open(token);
+      if (effect === 'replace' || effect === 'empty') db.clearLocal();
+      useOpened(s);
+      if (effect === 'upload') db.markAllPending();
+    } catch (e) {
+      setStatus(status, error); // 沒換成：回到原本的狀態（例如還是要選表）
+      scheduleSync(); // 換表期間有修改、權杖過期的話照常處理（還在選表就不會同步）
+      throw e;
+    }
   } finally {
     switching = false;
   }
@@ -149,10 +179,10 @@ async function switchTo(open, { clearLocal = false, uploadAll = false } = {}) {
 }
 
 /** info：listSheets() 的那一筆（從清單選的話） */
-export const useSheet = (id, opts, info) => switchTo((token) => openSpreadsheetById(token, id, info), opts);
+export const useSheet = (id, info) => switchTo((token) => openSpreadsheetById(token, id, info), id);
 
-/** 建立新的空表。沒有 clearLocal 的話，這台電腦的資料全部上傳過去 */
-export const createSheet = ({ clearLocal = false } = {}) => switchTo(newSpreadsheet, { clearLocal, uploadAll: !clearLocal });
+/** 建立新的空表 */
+export const createSheet = () => switchTo(newSpreadsheet, NEW);
 
 /** Run a sync now (coalesces with one already running). Resolves true if data changed. */
 export function syncNow() {

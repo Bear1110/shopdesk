@@ -11,7 +11,7 @@
          │
 規則   orders.js、order-state.js、sheet.js、agent.js、keys.js、time.js、inventory.js、match.js、stats.js、stock-import.js、shopee-file.js、reprice-rules.js、xlsx.js（純函式：不碰 db、不碰畫面，都有測試）
          │
-骨架   db.js、ui.js、config.js、cloud/*（從 reze-helper 來的，改了要想想要不要改回骨架）
+骨架   db.js、ui.js、config.js、cloud/*（從 reze-helper 來的，改了要想想要不要改回骨架；cloud/sheet-choice.js 是選表時這台資料怎麼辦的規則表，純函式、有測試，sync.js 和 sync-ui.js 都照它）
 ```
 
 - **畫面**不直接 `db.insert/update` 業務資料：改庫存走 `stock.js`、改商品走 `catalog.js`、勾選（揀好、包好、確認寄出／取消）走 `packing.js`。
