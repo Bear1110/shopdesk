@@ -34,8 +34,15 @@ export function start(lines, marks, { only = null, today }) {
   const { no, seq } = nextBatchNo(db.getSetting('batch.seq'), today);
   db.setSetting('batch.seq', seq);
   db.setSetting(META, JSON.stringify({ no, started_at: localTime(db.nowSQL()) }));
-  for (const o of orders) if (!marks.has(batchMark(o))) db.insert('marks', { key: batchMark(o), at: db.nowSQL() });
+  addOrders(orders, marks);
   return { no, count: orders.size };
+}
+
+/** 揀貨中把新進來的訂單整筆加進這批（揀貨單「加進這批」）：跟開始時一樣記 batch: 標記。回傳加了幾筆 */
+export function addOrders(orders, marks) {
+  let n = 0;
+  for (const o of orders) if (!marks.has(batchMark(o))) { db.insert('marks', { key: batchMark(o), at: db.nowSQL() }); n++; }
+  return n;
 }
 
 /**

@@ -674,6 +674,24 @@ await choose('dialog[open] #f-kind', 'missing'); await js(`document.querySelecto
 await js(`document.querySelector('.pick-row[data-key=${JSON.stringify(issueKey)}]')?.click()`); await sleep(400);
 await check('揀貨例外：回報找不到後又打勾，問題自動清掉', (await js(`JSON.parse((JSON.parse(localStorage.getItem('shopdesk.t.settings.v1')) ?? []).find((r) => r.key === 'batch.issues')?.value ?? '{}')[${JSON.stringify(issueKey)}] ?? null`)) === null && !(await js(`document.querySelector('.batch-ops')?.textContent ?? ''`)).includes('有問題'));
 await js(`document.querySelector('.pick-row[data-key=${JSON.stringify(issueKey)}]')?.click()`); await sleep(400);
+// 揀貨中新進來同一個商品：這批進行中，再撈到一筆 A9 也要 A1 的 Fairy 洗碗精 → 那一列提示「新進來 1 筆也要這個 +3 件」，「加進這批」確認後 A9 整筆進這批
+{
+  const inboxOf = (values, hash) => JSON.stringify(JSON.stringify([{ id: 1, json: JSON.stringify({ values, hash, readAt: new Date().toISOString() }) }]));
+  const marks0 = await table('marks');
+  const withA1 = [...marks0.filter((r) => r.key !== 'batch:A1'), { key: 'batch:A1', at: '2026-01-01 00:00:00' }]; // 確定 A1 在這批
+  const NEW = [...SHEET, row({ 撈取時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A9', 商品名稱: '英國進口 Fairy洗碗精 320ml', 規格: '檸檬', 數量: 3, 選項ID: '111' })];
+  await js(`localStorage.setItem('shopdesk.t.marks.v1', ${JSON.stringify(JSON.stringify(withA1))}); localStorage.setItem('shopdesk.t.inbox.v1', ${inboxOf(NEW, 'new-a9')}); location.reload()`); await sleep(1200);
+  await go('#pick');
+  const hintText = await js(`document.querySelector('.pick-more')?.textContent.replace(/\\s+/g, ' ') ?? ''`);
+  await check('揀貨中新進來同一個商品：那一列寫「新進來 1 筆訂單也要這個 +3 件」，有「加進這批」', /新進來 1 筆訂單也要這個 \+3 件/.test(hintText) && await js(`!!document.querySelector('.pick-more [data-action=batch-add]')`), hintText);
+  if (hintText) {
+    await click('[data-action=batch-add]');
+    await check('加進這批：確認視窗寫幾筆、幾件、不會打勾不扣庫存', await js(`(() => { const d = document.querySelector('dialog[open]'); return !!d && d.textContent.includes('把 1 筆新訂單加進這批') && d.textContent.includes('不會扣庫存'); })()`));
+    await js(`document.querySelector('dialog[open] form').requestSubmit()`); await sleep(500);
+    await check('加進這批：A9 進了這批、提示不見了', (await table('marks')).some((r) => r.key === 'batch:A9') && !(await js(`!!document.querySelector('.pick-more')`)));
+  }
+  await js(`localStorage.setItem('shopdesk.t.marks.v1', ${JSON.stringify(JSON.stringify(marks0))}); localStorage.setItem('shopdesk.t.inbox.v1', ${inboxOf(SHEET, 'seed')}); location.reload()`); await sleep(1200); // 回到原本的樣子，後面的檢查不受影響
+}
 // 對應安全：甲店的「Fairy 洗碗精」（opt:111）被記到別的品牌（Sparko）的商品上 → 標「待確認對應」、包好不扣；確認後照扣
 {
   const cat = (await table('catalog')).map((p) => (p.id === 1 ? { ...p, shopee: 'opt:222' } : p));

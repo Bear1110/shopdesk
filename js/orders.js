@@ -72,6 +72,15 @@ export function batchSplit(lines, marks, batchOrders) {
   };
 }
 
+/**
+ * 揀貨中新進來的訂單（下一批）也要這批正在揀的商品：Map 揀貨單的列 key → { units, orders: [訂單編號] }。
+ * 揀貨單那一列提示「新進來 N 筆也要這個」，讓人決定要不要整筆加進這批（人已經站在那個貨架前）。
+ */
+export function sameItemsInNext(batchPicks, nextLines, products = {}) {
+  const keys = new Set(batchPicks.map((p) => p.key));
+  return new Map(pickList(nextLines, { products }).filter((p) => keys.has(p.key)).map((p) => [p.key, { units: p.qty, orders: p.orderNos }]));
+}
+
 /** 還要揀的訂單編號：還沒包、而且還有商品沒揀（揀完沒包的在訂單頁等著包，不用再揀） */
 export const ordersToPick = (lines, marks) => batchSplit(lines, marks, new Set()).toPick;
 
@@ -128,6 +137,7 @@ export function pickList(lines, { products = {}, marks = new Set() } = {}) {
     ...g,
     keys: [...g.keys],
     orders: g.orders.size,
+    orderNos: [...g.orders], // 哪幾筆訂單（「加進這批」用）
     shops: [...g.shops], // [[賣場, 件數]]：好幾個賣場時揀貨單標出來
     mapped: !!info, // 有對到自己的商品
     // held：對應有疑慮（keys.matchIssue 的 { multi, why }；null＝沒問題）。畫面標「待確認對應」，包好時不扣這一項

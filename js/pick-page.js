@@ -6,7 +6,7 @@ import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
-import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter } from './orders.js';
+import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter, sameItemsInNext } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, modal, esc, icon, toast, formModal, confirmModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
 import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, shipOverview, zoomThumb } from './view.js';
@@ -31,7 +31,7 @@ function emptyPick(m) {
 }
 
 
-const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames, issues: m.batch ? batches.issues() : {} });
+const rowOpts = (m) => ({ showShop: m.multiShop, shopNames: m.shopNames, issues: m.batch ? batches.issues() : {}, more: new Map() });
 
 let doneOpen = false; // 「已揀好」那段有沒有展開：打勾會重畫，展開了就一直開著
 
@@ -42,8 +42,9 @@ let doneOpen = false; // 「已揀好」那段有沒有展開：打勾會重畫�
  */
 function pickSections(picks, active, opts, { split = true, quiet = false } = {}) {
   const o = { ...opts, noThumb: !picks.some((p) => p.image) };
-  const todo = split ? picks.filter((p) => !p.picked) : picks;
-  const picked = split ? picks.filter((p) => p.picked) : [];
+  const waiting = (p) => !p.picked || o.more.has(p.key); // 揀好了、但新進來的訂單也要這個：留在上面等人決定要不要加進來，不收進「已揀好」
+  const todo = split ? picks.filter(waiting) : picks;
+  const picked = split ? picks.filter((p) => !waiting(p)) : [];
   // 沒在用商品（一個都沒建）：都不知道放哪，不分段、不寫地點（不然整張單頂著一個「還沒對應」）
   const grouped = db.count('catalog') > 0;
   const sections = !grouped ? todo.map((p) => pickRow(p, active, o)).join('') : pickGroups(todo).map((g) => `<div class="pick-group">
@@ -59,6 +60,7 @@ export function renderPick() {
   const opts = rowOpts(m);
   const lines = scopeLines(m);
   const picks = pickList(lines, { products: m.products, marks: m.marks });
+  if (m.batch) opts.more = sameItemsInNext(picks, m.split.next, m.products); // 新進來的訂單也要這批正在揀的商品：那一列問要不要加進來
   const s = summary(picks, orderList(lines, { marks: m.marks, today: m.today }));
   const problem = sourceProblem(m);
   const toPick = ordersToPick(lines, m.marks).size; // 還有商品沒揀的訂單（這個賣場、今天要出的範圍）
@@ -246,7 +248,7 @@ function cancelBatch() {
  * showLoc：列上寫地點（「已揀好」那段；還沒揀的地點寫在分段標題）；noThumb：這張單都沒照片，不留照片欄
  * showShop：看全部賣場、有好幾個賣場時，每列都寫來自哪個賣場、各幾件（例：共 8 件＝甲店 6＋乙店 2；只有一個賣場也寫「甲店 8」：揀的時候要分開放）
  */
-function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false, issues = {} } = {}) {
+function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc = false, noThumb = false, issues = {}, more } = {}) {
   const issue = !p.picked && issues[p.key];
   const sub = shopeeSub(p); // 對到自己的商品：大字寫自己的名稱，這裡寫「蝦皮：…」（只留一行、滑鼠移上去看全部，.pick-shopee）
   const orders = `<span class="pick-orders-slot">${p.orders} 單</span>`; // 位置留著，上面蓋一個連到訂單頁的連結（按鈕裡不能放連結）
@@ -262,7 +264,35 @@ function pickRow(p, active = true, { showShop = false, shopNames = [], showLoc =
       : `<b>×${p.qty}</b><small>${orders}</small>`}</span>
   </button>
     <a class="pick-orders" href="#pack=${encodeURIComponent(p.key)}" title="包有這個商品的訂單">${p.orders} 單</a>
+    ${active ? moreHint(p.key, more.get(p.key)) : ''}
     ${active && !p.picked ? `<button type="button" class="pick-issue-btn" data-action="pick-issue" data-key="${esc(p.key)}" data-qty="${p.qty}">${issue ? '改問題…' : '找不到、不夠？'}</button>` : ''}</div>`;
+}
+
+/** 那一列下面：新進來的訂單也要這個（還在下一批），按「加進這批」整筆加進來 */
+const moreHint = (key, x) => (x ? `<p class="pick-more">${icon('inbox')}<span>新進來 <b>${x.orders.length}</b> 筆訂單也要這個 <b>+${x.units}</b> 件</span>
+  <button type="button" class="btn btn-outline btn-sm" data-action="batch-add" data-key="${esc(key)}">加進這批…</button></p>` : '');
+
+/**
+ * 加進這批：新進來、也要這個商品的訂單整筆加進這批（那筆的其他商品也一起），先確認寫清楚會多揀什麼。
+ * 已經揀好的那一列會變回「差 N」（多的那幾件還沒拿）
+ */
+function addToBatch(key) {
+  const m = current();
+  if (!m.batch) return;
+  const x = sameItemsInNext(pickList(scopeLines(m), { products: m.products, marks: m.marks }), m.split.next, m.products).get(key);
+  if (!x) { render(); return; } // 畫面舊了（已經加了、或訂單不見了）
+  const orders = new Set(x.orders);
+  const added = pickList(m.split.next.filter((l) => orders.has(l.order_no)), { products: m.products, marks: m.marks });
+  const others = added.filter((p) => p.key !== key);
+  confirmModal({
+    title: `把 ${orders.size} 筆新訂單加進這批？`,
+    body: `<p>這 ${orders.size} 筆要這個商品 <b>${x.units}</b> 件，整筆加進來一共 <b>${unitsOf(added)}</b> 件。</p>
+      ${others.length ? `<p>這幾筆還有別的商品，也會一起加進這批：</p><ul class="plain-list">${others.map((p) => `<li>${esc(p.name || p.product)} ×${p.qty}</li>`).join('')}</ul>` : ''}
+      <p class="form-hint">只是排進這批一起揀，不會打勾、不會扣庫存。不加的話照樣留在下一批。</p>`,
+    label: '加進這批',
+    run() { batches.addOrders(orders, m.marks); },
+    after() { toast(`已加進這批：${orders.size} 筆訂單`); render(); }, // 畫面舊了、有的已經在這批：addToBatch 一開始就重算過，這裡的筆數就是這次加的
+  });
 }
 
 /** 結束這批時列出有問題的（找不到、沒貨、只拿到一部分）：結束後問題記錄就清掉了，先看一眼 */
@@ -350,5 +380,6 @@ export const ACTIONS = {
   'end-batch': () => endBatch(),
   'cancel-batch': () => cancelBatch(),
   'pick-issue': (el) => pickIssue(el),
+  'batch-add': (el) => addToBatch(el.dataset.key),
   'pick-due': () => { state.pickDue = !state.pickDue; render(); }, // 再點一次取消
 };

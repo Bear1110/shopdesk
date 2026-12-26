@@ -844,6 +844,10 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pick-orders-slot { visibility: hidden; }
 .pick-orders-slot, .pick-orders { display: inline-block; padding: 2px 8px; font-size: 0.75rem; border-radius: 999px; }
 /* 揀貨單的「找不到、不夠？」：列下面一個小按鈕（點的範圍 44px 高） */
+/* 揀貨單「新進來 N 筆也要這個」：列下面一行，右邊「加進這批」 */
+.pick-more { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--yellow-ink); font-size: 0.88rem; }
+.pick-more > .i { flex: none; }
+.pick-more > span { flex: 1; min-width: 0; }
 .pick-issue-btn { justify-self: end; margin: 2px 0 0; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pick-issue-btn:focus-visible { border-radius: var(--radius-sm); } /* 焦點框用全站的（檔案最下面） */
 .tag .i { width: 0.9em; height: 0.9em; margin-right: 2px; vertical-align: -0.1em; }

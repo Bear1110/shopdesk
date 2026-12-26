@@ -101,3 +101,24 @@ test('揀貨的問題：記下來、改、清掉；結束或取消這批時一�
   batch.end(batch.current(marksOf()), lines, marksOf());
   assert.deepEqual(batch.issues(), {});
 });
+
+test('揀貨中新進來同一個商品：sameItemsInNext 找出來（沒在這批的商品不算），addOrders 整筆加進這批、重複加不會多記', async () => {
+  const { pickList, sameItemsInNext, batchSplit } = await import('../js/orders.js');
+  db._reset({});
+  const lines = [L('A1', '杯子', 2), L('A2', '杯墊')];
+  batch.start(lines, marksOf(), { today });
+  // 開始之後才進來：B1 也要杯子（還有一個碗）、B2 只要碗
+  const all = [...lines, L('B1', '杯子', 3), L('B1', '碗'), L('B2', '碗')];
+  const split = () => batchSplit(all, marksOf(), batch.current(marksOf()).orders);
+  const picks = pickList(split().batch);
+  const more = sameItemsInNext(picks, split().next);
+  assert.deepEqual([...more.keys()], [picks.find((p) => p.product === '杯子').key]);
+  assert.deepEqual(more.get(picks.find((p) => p.product === '杯子').key), { units: 3, orders: ['B1'] });
+
+  assert.equal(batch.addOrders(['B1'], marksOf()), 1);
+  assert.equal(batch.addOrders(['B1'], marksOf()), 0, '已經在這批的不重複記');
+  assert.deepEqual([...batch.current(marksOf()).orders].sort(), ['A1', 'A2', 'B1']);
+  assert.deepEqual(split().next.map((l) => l.order_no), ['B2'], 'B1 整筆（含碗）進這批，只剩 B2 在下一批');
+  assert.equal(pickList(split().batch).find((p) => p.product === '杯子').qty, 5);
+  assert.equal(sameItemsInNext(pickList(split().batch), split().next).size, 1, '碗現在也在這批，B2 的碗會被問');
+});
