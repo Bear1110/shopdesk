@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Google OAuth 同意畫面「隱私權政策網址」指到這頁。純靜態、不跑任何 script -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';">
+  <title>隱私權政策｜賣場小星星</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="legal-page">
+    <section class="card">
+      <h1>賣場小星星 隱私權政策</h1>
+      <p class="form-hint">最後更新：2026-12-26</p>
+
+      <h2>這個網站是什麼</h2>
+      <p>賣場小星星（<a href="./">https://bear1110.github.io/shopdesk/</a>）是給蝦皮賣家用的出貨小幫手：揀貨、包貨、商品庫存和統計。
+        網站是純前端的靜態網頁，<b>沒有自己的伺服器、也沒有資料庫</b>，開發者收不到你的任何資料。</p>
+
+      <h2>資料存在哪裡</h2>
+      <ul>
+        <li><b>你的瀏覽器</b>：訂單、商品、庫存、揀貨和包貨紀錄存在這台裝置的瀏覽器（localStorage）。清除瀏覽器資料或在設定頁按「清除這台電腦的資料」就會刪掉。</li>
+        <li><b>你自己的 Google 雲端硬碟</b>（選用）：用 Google 登入後，資料會同步到一份由你擁有的 Google 試算表。這份試算表在你的雲端硬碟裡，只有你和你分享的人看得到。</li>
+      </ul>
+
+      <h2>用 Google 登入時會用到的權限</h2>
+      <ul>
+        <li><code>drive.file</code>：只能讀寫<b>這個網站建立的</b>、或<b>你在檔案選擇器裡親自選的</b>試算表。網站看不到你雲端硬碟裡的其他任何檔案。</li>
+        <li><code>openid</code>、<code>email</code>：在畫面右上角顯示目前登入的帳號，並在庫存異動紀錄裡記下是誰改的（記在你自己的試算表裡）。</li>
+      </ul>
+      <p>登入憑證（存取權杖）只存在你的瀏覽器，最多一小時就失效，不會傳給開發者或任何第三方。</p>
+
+      <h2>我們不做的事</h2>
+      <ul>
+        <li>不收集、不儲存、不販售你的資料；不放廣告、不做追蹤或分析。</li>
+        <li>不會動你的蝦皮帳號、訂單或商品：網站只讀你自己放進試算表的訂單資料。</li>
+        <li>除了 Google（登入、試算表、雲端硬碟、檔案選擇器）以外，不會把資料傳給其他服務。</li>
+      </ul>
+
+      <h2>Google 使用者資料</h2>
+      <p>賣場小星星使用從 Google API 取得的資料時，遵守
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">Google API 服務使用者資料政策</a>，包括「有限使用」（Limited Use）的規定：
+        資料只用來提供你在畫面上看到的功能，不會轉移給他人、不會用於廣告，也不會讓人閱讀（除非你明確要求協助、為了安全或法律需要）。</p>
+
+      <h2>怎麼刪除資料、取消授權</h2>
+      <ul>
+        <li>刪除這台裝置的資料：設定頁 →「危險區」→「清除這台電腦的資料」。</li>
+        <li>刪除雲端的資料：直接刪掉你雲端硬碟裡那份試算表即可。</li>
+        <li>取消網站的 Google 授權：到 <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">Google 帳戶的「第三方應用程式和服務」</a>，移除「賣場小星星」。</li>
+      </ul>
+
+      <h2>聯絡我們</h2>
+      <p>有任何問題，請到 <a href="https://github.com/Bear1110/shopdesk/issues" rel="noopener noreferrer">GitHub Issues</a> 留言。</p>
+
+      <p class="form-hint">這份政策如果有變更，會更新本頁的「最後更新」日期。</p>
+      <p><a class="btn btn-outline btn-sm" href="./">回到賣場小星星</a></p>
+    </section>
+  </main>
+</body>
+</html>

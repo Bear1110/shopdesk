@@ -190,7 +190,7 @@ function syncCard() {
   return `
     <section class="card">
       <div class="card-header"><h3>${icon('cloud')}Google 試算表同步${info('網站用 drive.file 權限：只能讀寫它自己建立的那一份試算表。')}<small class="card-meta">${esc(STATUS_TEXT[sync.state.status])}</small></h3></div>
-      <p class="form-hint card-hint">登入後資料會同步到雲端硬碟裡的一份試算表。網站只能存取它建立的、和你在這裡選過的試算表，看不到你雲端硬碟的其他檔案。</p>
+      <p class="form-hint card-hint">登入後資料會同步到雲端硬碟裡的一份試算表。網站只能存取它建立的、和你在這裡選過的試算表，看不到你雲端硬碟的其他檔案。<a href="privacy.html">隱私權政策</a></p>
       ${CLIENT_ID && sync.pickerAvailable() ? guide('跟同事一起用', '不用共用帳號：按「開啟試算表」，在右上角「共用」把對方加成編輯者；對方用自己的 Google 帳號登入這個網站，按「換一份 → 開啟別人分享給我的表…」選那一份。兩人同時改同一筆，以後存的為準；庫存異動會記是誰改的。') : ''}
       ${!CLIENT_ID ? `<div class="settings-row"><div><b>還沒設定</b><p class="form-hint"><code>js/config.js</code> 的 <code>CLIENT_ID</code> 是空的。資料只存在這台電腦的瀏覽器，請定期匯出備份。</p></div></div>`
       : email ? `

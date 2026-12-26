@@ -1357,3 +1357,11 @@ button.stat-tile.active { border-color: var(--accent); background: var(--accent-
   .btn, .btn-sm, .filter-chip, .chart-type-btn, select, input:not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 44px; }
   .btn-icon { min-width: 44px; }
 }
+
+/* 隱私權政策（privacy.html，Google OAuth 同意畫面指過來）：一張好讀的長文卡 */
+.legal-page { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+.legal-page h1 { font-size: 1.5rem; margin-bottom: 4px; color: var(--text-heading); }
+.legal-page h2 { font-size: 1.1rem; margin: 24px 0 8px; color: var(--text-heading); }
+.legal-page p, .legal-page li { line-height: 1.75; }
+.legal-page ul { padding-left: 1.2em; }
+.legal-page code { font-size: 0.9em; }
