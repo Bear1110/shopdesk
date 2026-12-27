@@ -128,9 +128,10 @@ initTapTips();
 initTabbar(); // 在上面的 hashchange 之後：換頁時先捲好再展開分頁列
 db.load();
 render();
+window.shopdeskStarted = true; // js/boot.js
 sync.onStatus(onSyncStatus);
 sync.initSync();
-watchForUpdate({ ask: syncUi.markUpdateReady, save: db.saveNow });
+watchForUpdate({ ask: syncUi.markUpdateReady, save: db.saveNow, idle: () => sync.state.status !== 'syncing' });
 onInstallChange(settingsPage.refreshSettingsIfIdle);
 db.onChange(() => { syncUi.drawBanner(); syncUi.renderSyncPill(); });
 

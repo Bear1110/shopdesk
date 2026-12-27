@@ -93,3 +93,26 @@ test('一張表一個 localStorage key：舊版的兩大包會搬過來；一張
     db._reset({});
   }
 });
+
+test('同步途中關掉頁面（或自動換新版）：拿走的修改還是待同步；寫完才清掉', () => {
+  const store = new Map();
+  globalThis.window = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
+  try {
+    db._reset({ catalog: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }] });
+    db.update('catalog', 1, { name: 'A2' });
+    db.update('catalog', 2, { name: 'B2' });
+    db.takePending();
+    db.remove('catalog', 2); // 同步開始後才刪的
+    db.saveNow();
+    db.load(); // 試算表還沒寫完，頁面就重新打開
+    const taken = db.takePending().catalog;
+    assert.deepEqual([[...taken.up], [...taken.del]], [['1'], ['2']]);
+    db.settlePending();
+    db.saveNow();
+    db.load();
+    assert.equal(db.hasPending(), false);
+  } finally {
+    delete globalThis.window;
+    db._reset({});
+  }
+});

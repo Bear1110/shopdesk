@@ -140,3 +140,11 @@
 **15. 一頁一個檔案（`*-page.js`），`app.js` 只有路由、事件、開機。**
 - 資料從 `view.current()`（`model.js`）拿：已經照選的賣場篩好，同一份清單只解析一次。
 - 規則是純函式，放在有測試的模組（`orders.js`、`inventory.js`、`match.js`）。
+
+## 打開變快：發布時合併壓縮＋service worker（2026-12-27）
+
+- 照 reze-helper `docs/speed.md`（來源 finance-watcher）。改之前量正式站：自己網站 55 個檔，第一次打開約 1.8 秒（開發 VM 的網路，手機更慢）、之後約 0.2 秒（HTTP 快取，每個檔還是要問一次）。
+- 原始檔照樣拆小、本機直接開原始檔不用建置；發布時 `tools/build.mjs` 包成 `app.js`／`app.css`／`boot.js`，GitHub Pages 改成 Actions 發布（測試沒過不上線）。CSS 只有一檔、檔案數不是問題，沒有拆。
+- `sw.js` 先給裝置上存好的，新版背景下載、整套一起換；會自動重新整理，所以：待同步清單改成試算表寫完才清（`db.settlePending`）；貼上的清單、包貨紀錄、排隊的紀錄還是「寫上去、回來才清」，所以同步中不自動重新整理（`update.js` 的 `idle`，等它跑完）。
+- `dist/` 也放一份原始的 `css/`、`js/`：切換那幾分鐘，HTTP 快取裡的舊 index.html 還指向它們。過一陣子（例如 2027-02）可以從 `tools/build.mjs` 拿掉。
+- 沒建置的頁面（本機直接開原始檔）沒有 `data-build`，不註冊 service worker、不自動換版；原本比對首頁 ETag 的做法拿掉（正式站一律是建置過的）。

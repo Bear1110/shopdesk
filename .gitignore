@@ -12,3 +12,6 @@ REALDATA/
 # 截圖（可能有資料）
 shots/
 tools/.flows/
+
+# 發布用的建置結果（tools/build.mjs）
+dist/

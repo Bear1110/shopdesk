@@ -238,12 +238,13 @@ async function syncOnce() {
       localChanged ||= m.localChanged;
     }
     await s.writeTables(token, writes);
+    db.settlePending();
     state.lastSync = new Date();
     state.chooseReason = null;
     setStatus(db.hasPending() ? 'pending' : 'synced');
     return localChanged;
   } catch (e) {
-    if (taken) db.restorePending(taken);
+    if (taken) db.restorePending();
     if (e instanceof NeedsChoice) {
       state.chooseReason = e.reason;
       setStatus('choose');

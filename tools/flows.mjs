@@ -1,38 +1,30 @@
 // 主要流程的瀏覽器測試：自己開伺服器、自己塞假資料、真的點按鈕，檢查結果。改了畫面或流程跑一次。
 //
 //   node --experimental-websocket tools/flows.mjs        （Node 22 以上不用加 --experimental-websocket）
+//   SITE=dist node tools/flows.mjs                       測發布的網站（先 npm run build）：原始檔和 dist/ 各跑一次
 //
 // 全部通過 exit 0；有失敗的印出哪一項、exit 1，截圖在 tools/.flows/（不進 git）。
 // 瀏覽器自動找（同 tools/shot.mjs），找不到就設 BROWSER=<瀏覽器執行檔路徑>。資料全部是假的。
 // node --test 測規則（純函式）；這支測「畫面接起來對不對」：按鈕有沒有反應、資料有沒有寫對、手機會不會左右捲、有沒有錯誤。
 
 import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
 import { writeFileSync, mkdirSync, statSync, readdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
-import { resolve, extname, join } from 'node:path';
+import { resolve, join } from 'node:path';
+import { serve } from './serve.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // import.meta.dirname 要 Node 20.11 以上
 const OUT = join(ROOT, 'tools', '.flows');
+const SITE = process.env.SITE ? resolve(process.env.SITE) : ROOT; // 要測的網站：原始檔，或 tools/build.mjs 產生的
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 if (typeof WebSocket === 'undefined') { console.error('Node 20 要加 --experimental-websocket（或換 Node 22 以上）'); process.exit(1); }
 
 // ---------------------------------------------------------------- 伺服器、瀏覽器
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const server = createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  try {
-    const body = await readFile(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? (path.endsWith('/') ? 'text/html' : 'application/octet-stream') });
-    res.end(body);
-  } catch { res.writeHead(404); res.end(); }
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const BASE = `http://127.0.0.1:${server.address().port}/`;
+const server = await serve(SITE);
+const BASE = server.base;
 
 function candidates() {
   if (process.platform === 'win32') return ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'];
@@ -653,11 +645,13 @@ await check('資料狀態：每個賣場一段，乙店最新一次沒有待出�
 await choose('#shop-tab', '甲店'); await sleep(350);
 await check('資料狀態：選了賣場只寫那個賣場（別的賣場的狀態不混進來）', (await ds()).every((t) => !t.includes('乙店')), JSON.stringify(await ds()));
 await choose('#shop-tab', ''); await sleep(350);
-await js(`Promise.all([import('/js/cloud/sync.js'), import('/js/view.js')]).then(([s, v]) => { s.state.status = 'syncing'; v.drawDataSync(); })`); await sleep(200);
-await check('資料狀態：試算表讀取中', (await js(`document.querySelector('#data-sync')?.textContent`))?.includes('讀取中'));
-await js(`Promise.all([import('/js/cloud/sync.js'), import('/js/view.js')]).then(([s, v]) => { s.state.status = 'error'; s.state.error = '網路斷了'; v.drawDataSync(); })`); await sleep(200);
-await check('資料狀態：試算表讀取失敗，寫「畫面是 X 讀到的」，揀貨單還在（不清掉上次的資料）', (await js(`document.querySelector('#data-sync')?.textContent`))?.match(/讀取失敗，畫面是 .+ 讀到的/) && await js(`!!document.querySelector('#page .pick-row, #page .batch-ops, #page .batch-cta')`), await js(`document.querySelector('#data-sync')?.textContent`));
-await js(`import('/js/cloud/sync.js').then((s) => { s.state.status = 'local'; s.state.error = null; })`);
+if (!process.env.SITE) { // 直接改模組裡的同步狀態：發布的網站包成一檔，從外面拿不到（畫法兩邊一樣，測原始檔就夠）
+  await js(`Promise.all([import('/js/cloud/sync.js'), import('/js/view.js')]).then(([s, v]) => { s.state.status = 'syncing'; v.drawDataSync(); })`); await sleep(200);
+  await check('資料狀態：試算表讀取中', (await js(`document.querySelector('#data-sync')?.textContent`))?.includes('讀取中'));
+  await js(`Promise.all([import('/js/cloud/sync.js'), import('/js/view.js')]).then(([s, v]) => { s.state.status = 'error'; s.state.error = '網路斷了'; v.drawDataSync(); })`); await sleep(200);
+  await check('資料狀態：試算表讀取失敗，寫「畫面是 X 讀到的」，揀貨單還在（不清掉上次的資料）', (await js(`document.querySelector('#data-sync')?.textContent`))?.match(/讀取失敗，畫面是 .+ 讀到的/) && await js(`!!document.querySelector('#page .pick-row, #page .batch-ops, #page .batch-cta')`), await js(`document.querySelector('#data-sync')?.textContent`));
+  await js(`import('/js/cloud/sync.js').then((s) => { s.state.status = 'local'; s.state.error = null; })`);
+}
 // 揀貨例外：只拿到一部分 → 列上標「只拿到 0／N」，不打勾；底下寫幾項有問題；清掉就沒了
 await go('#pick'); await choose('#shop-tab', ''); await sleep(350);
 if (!(await js(`!!document.querySelector('.pick-issue-btn')`))) { await click('[data-action=start-batch]'); if (await js(`!!document.querySelector('#batch-go')`)) await click('#batch-go'); }

@@ -3,8 +3,11 @@
 ## 單元測試
 
 ```sh
-node --test          # 在專案資料夾裡；不用裝任何套件（Node 22+）
+npm ci               # 第一次：裝 esbuild（只有建置要用，版本寫死在 package-lock.json）
+node --test          # 在專案資料夾裡（Node 22+）；含 test/build.test.mjs（發布的檔案齊不齊、版本對不對）
 node --experimental-websocket tools/flows.mjs   # 主要流程的瀏覽器測試（自己開伺服器、塞假資料、真的點），全部 ✓ 才算；失敗截圖在 tools/.flows/
+npm run build && SITE=dist node tools/flows.mjs  # 同一套流程測發布的網站（合併壓縮過的）
+PLAYWRIGHT=<playwright-core/index.js> BROWSER=<chrome> node tools/updates.mjs  # 打開先用裝置上的版本、有新版換過去（sw.js、update.js、boot.js、build.mjs 改了要跑）
 ```
 
 - `test/core.test.mjs`：骨架（型別整理、待同步、同步合併、備份、分頁編號）。保留。

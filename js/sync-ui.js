@@ -6,6 +6,7 @@ import { choiceEffect } from './cloud/sheet-choice.js';
 import { $, modal, esc, toast, openModal, closeModal, modalHeader, icon } from './ui.js';
 import { render } from './view.js';
 import { promptOutdated } from './history.js';
+import { updateNow } from './update.js';
 
 let updateReady = false; // 網站有新版本
 export function markUpdateReady() { updateReady = true; drawBanner(); }
@@ -183,7 +184,7 @@ export function drawBanner() {
 
 export const ACTIONS = {
   'sync-pill': () => onSyncPillClick(),
-  reload: () => { db.saveNow(); location.reload(); },
+  reload: () => updateNow(), // 先換上裝置上等著的新版（js/update.js）
   'sign-in': () => signIn(), // 必須在點擊事件中同步呼叫（會開 Google 彈窗）
   'choose-sheet': () => chooseSheet(),
   'sync-now': (el) => {

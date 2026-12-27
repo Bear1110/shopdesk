@@ -25,6 +25,7 @@
 | 檔案 | 做什麼 |
 | --- | --- |
 | `app.js` | 骨架：路由（換頁時每頁記住捲到哪，回列表捲回原位；`PAGES`，`#pick`、`#pack`、`#pack=<揀貨單的 key>`、`#orders`、`#products`、`#product=<id>`、`#stats`、`#settings`）、事件分派（各頁的 `ACTIONS` 併在一起，`data-action` 找對應的函式）、同步狀態有變時重畫、開機 |
+| `update.js`、`boot.js`、`/sw.js` | 換新版：發布的網站打開先用裝置上存好的（`sw.js`），新版在背景裝好，沒碰畫面就自己換、正在用就放提醒條；`boot.js` 是一般 script，主程式沒啟動起來時給「重新整理」（先丟掉存好的檔案）。發布時 `tools/build.mjs` 把 JS 包成一檔，見 `docs/deploy.md` |
 | `tabbar.js` | 手機底部分頁列：往下滑縮成左下角一顆小圓，往上滑、點它、換頁、回到最上面展開。只切 `<html>` 的 `tabbar-collapsed`，樣式在 CSS（毛玻璃膠囊）。來自 reze-helper，改了要想想要不要改回骨架 |
 | `view.js` | 各頁共用：畫面狀態 `state`（選的賣場、訂單的範圍和篩選…）、`current()`（這次畫面的資料）、`render()`、清單來源說明（`sourceMeta`、每個賣場和試算表的資料狀態 `dataStatus`／`drawDataSync`、沒有清單）、對應標示（`nameWithMark`：›／未對應／待確認對應）、賣場小分頁（`shopTabs`：色點同賣場標籤；傳 `runs` 每格下面寫那個賣場哪時更新，揀貨單和訂單頁用）、導覽列上的目前賣場（`drawShopCtx`：頁面有賣場分頁才顯示，點了換）和賣場標籤（`shopTag`：色點照賣場順序、寫短名 `orders.shopShort`）、「還沒進來」那行（`fetchLine`，只列沒進來的賣場）、「要確認」的提醒、蝦皮商品旁的「›」「未對應」（`nameWithMark`，揀貨單和訂單共用）、點商品照片放大（`zoomThumb`／`zoomPhoto`，揀貨和包貨共用；`goto-product`、`zoom-photo` 的動作在 `app.js`）、沒填賣價的「沒填價格 ›」（`priceMark`，商品列表和統計共用）、提醒列（`alertRow`／`alertsOf`）、手機換短字的按鈕字（`labels`）、清單下面的「再顯示」（`moreBtn`，商品頁和統計頁共用）、數字卡（`tile`，傳 press 變成可以點的切換鈕）和卡上的大錢（`bigMoney`）、換頁或重畫（`go`）、出貨總覽三張卡（`shipOverview`）、新手三步驟（`onboarding`） |
 | `pick-page.js` | 出貨區的揀貨單：還要揀的商品、開始揀貨（選這批要哪幾筆）／結束批次、打勾、列印、揀完了（複製訂單編號、開賣家中心、開始包這批） |

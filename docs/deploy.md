@@ -18,28 +18,16 @@
 - `index.html`：`<meta name="robots" content="noindex, nofollow">`（不要被搜尋引擎收錄；公開工具就拿掉）、CSP。
 - `_headers`（Cloudflare 會讀；GitHub Pages 不支援，靠 meta 標籤）：`X-Robots-Tag: noindex`、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`。
 - `manifest.webmanifest`＋`icons/`：手機「加到主畫面」。manifest 的 `<link>` 有 `crossorigin="use-credentials"`（在 Access 後面時讀 manifest 也要帶登入）。
-- `js/update.js`：部署新版後，開著的舊分頁回到前景時會出現「網站有新版本 → 重新整理」。
+- `js/update.js`：有新版時換過去：沒碰畫面就自己重新整理，正在用就出現「網站有新版本 → 重新整理」。發布的網站才有（`sw.js`：打開先用裝置上存好的）；本機直接開原始檔不自動換。
+- 發布時合併壓縮：`tools/build.mjs` 把 `js/app.js` 和它 import 的五十幾個檔包成一個 `app.js`、CSS 壓縮，版本是內容雜湊（寫進 `index.html` 的 `data-build`、`sw.js`），輸出 `dist/`（gitignore）。規則和踩過的坑見 reze-helper 的 `docs/speed.md`。
 - 部署完要把正式網址加進 GCP OAuth 的「已授權的 JavaScript 來源」（見 [cloud-sync.md](cloud-sync.md)）。
 
 ## A. GitHub Pages
 
-1. repo → Settings → Pages → Source：**Deploy from a branch**，Branch：`main`，資料夾 `/ (root)`。
-2. 等一兩分鐘，網址是 `https://<帳號>.github.io/<repo>/`。
-3. GCP 授權來源填 `https://<帳號>.github.io`（不含 repo 路徑、不含結尾斜線）。
-4. （選用）`.github/workflows/test.yml` 每次 push 跑 `node --test`（公開 repo 的 Actions 免費）：
-
-```yaml
-name: Tests
-on: { push: { branches: [main] }, pull_request: {} }
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 22 }
-      - run: node --test
-```
+1. repo → Settings → Pages → Source：**GitHub Actions**（2026-12-27 起；之前是 Deploy from a branch）。
+2. push 到 main 就跑 `.github/workflows/site.yml`：`npm ci` → `node --test` → `npm run build` → 發布 `dist/`。**測試沒過不會上線**，到 repo 的 Actions 分頁看哪裡錯。
+3. 等一兩分鐘，網址是 `https://<帳號>.github.io/<repo>/`。
+4. GCP 授權來源填 `https://<帳號>.github.io`（不含 repo 路徑、不含結尾斜線）。
 
 公開 repo 的注意事項：README 要不要寫、寫什麼自己決定；**不想被找到就不要放 README 和說明文字**（color-picker 的做法：說明放 `NOTES.md`，gitignore 只留本機）。
 

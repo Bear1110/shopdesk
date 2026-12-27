@@ -108,7 +108,7 @@ settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9�
 
 ## 一定要遵守
 
-- 用繁體中文、白話；UI 照 `docs/ui-guidelines.md`；改完 `node --test` 全過，**再跑 `node --experimental-websocket tools/flows.mjs`**（主要流程真的點一遍，全部 ✓ 才算），UI 改了另外跑 `tools/shot.mjs` 看電腦＋手機截圖。
-  加了新流程（新按鈕、新頁面）就在 `tools/flows.mjs` 加一段檢查。
+- 用繁體中文、白話；UI 照 `docs/ui-guidelines.md`；改完 `node --test` 全過，**再跑 `node --experimental-websocket tools/flows.mjs`**（主要流程真的點一遍，全部 ✓ 才算；改到載入、建置的話 `npm run build` 後 `SITE=dist` 再跑一次，見 `docs/testing.md`），UI 改了另外跑 `tools/shot.mjs` 看電腦＋手機截圖。
+  加了新流程（新按鈕、新頁面）就在 `tools/flows.mjs` 加一段檢查；載入、換新版（`sw.js`、`update.js`、`boot.js` 的重新整理）在 `tools/updates.mjs`。
 - **真實資料不進 git**：訂單、買家帳號、地址、電話只放 `REALDATA/`（gitignore）。測試、截圖腳本只用假資料（buyer_a、A1…）。
-- 這是公開 repo（GitHub Pages）：commit 前掃 diff。
+- 這是公開 repo（GitHub Pages，push main 後 GitHub Actions 跑測試、建置才發布，見 `docs/deploy.md`）：commit 前掃 diff。
