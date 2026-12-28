@@ -41,7 +41,8 @@ export function runPendingScroll() { const fn = pendingScroll; pendingScroll = n
 /** 這次畫面的資料（js/model.js），照頁面上面選的賣場 */
 export const current = () => model({ shop: state.shop });
 
-export const shortTime = (iso) => (iso ? new Date(iso).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+const SHORT_TIME = new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+export const shortTime = (iso) => (iso ? SHORT_TIME.format(new Date(iso)) : '');
 
 /**
  * 「更新 12/15 09:00」或「貼上的清單」（寫「更新」不寫「撈取」：使用者的說法）。選了賣場寫那個賣場自己最新一次（別的賣場比較新，不能蓋掉這個賣場比較舊）；

@@ -18,9 +18,11 @@ export const modal = document.getElementById('modal');
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const numberFormats = new Map(); // 每次 toLocaleString 帶選項都要重建格式，統計頁數字一多就慢：共用一個（reze-helper docs/speed.md）
 export function fmt(v, digits = 2) {
   if (v == null || !Number.isFinite(v)) return '—';
-  return v.toLocaleString('zh-TW', { maximumFractionDigits: digits });
+  if (!numberFormats.has(digits)) numberFormats.set(digits, new Intl.NumberFormat('zh-TW', { maximumFractionDigits: digits }));
+  return numberFormats.get(digits).format(v);
 }
 
 /** 搜尋：任一欄位包含關鍵字（不分大小寫）；空字串都符合 */

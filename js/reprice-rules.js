@@ -15,7 +15,8 @@ export function requestNo(local, sec = '00', taken = new Set()) {
   return no;
 }
 
-const money = (n) => `$${Number(n).toLocaleString('zh-TW', { maximumFractionDigits: 2 })}`;
+const MONEY = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 }); // 共用一個：每次 toLocaleString 帶選項都要重建（統計頁一列一次）
+const money = (n) => `$${MONEY.format(Number(n))}`;
 
 /**
  * 申請表上填的 → 要改的項目。drafts：[{ products: [商品…], targets: { price_auction: '399', price_mall: '' }, reason }]，

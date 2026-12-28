@@ -144,7 +144,8 @@
 ## 打開變快：發布時合併壓縮＋service worker（2026-12-27）
 
 - 照 reze-helper `docs/speed.md`（來源 finance-watcher）。改之前量正式站：自己網站 55 個檔，第一次打開約 1.8 秒（開發 VM 的網路，手機更慢）、之後約 0.2 秒（HTTP 快取，每個檔還是要問一次）。
-- 原始檔照樣拆小、本機直接開原始檔不用建置；發布時 `tools/build.mjs` 包成 `app.js`／`app.css`／`boot.js`，GitHub Pages 改成 Actions 發布（測試沒過不上線）。CSS 只有一檔、檔案數不是問題，沒有拆。
+- 原始檔照樣拆小、本機直接開原始檔不用建置；發布時 `tools/build.mjs` 把 `js/app.js` 包成一檔、路徑不變，GitHub Pages 改成 Actions 發布（測試沒過不上線）。CSS 只有一檔、檔案數不是問題，沒有拆。
 - `sw.js` 先給裝置上存好的，新版背景下載、整套一起換；會自動重新整理，所以：待同步清單改成試算表寫完才清（`db.settlePending`）；貼上的清單、包貨紀錄、排隊的紀錄還是「寫上去、回來才清」，所以同步中不自動重新整理（`update.js` 的 `idle`，等它跑完）。
-- `dist/` 也放一份原始的 `css/`、`js/`：切換那幾分鐘，HTTP 快取裡的舊 index.html 還指向它們。過一陣子（例如 2027-02）可以從 `tools/build.mjs` 拿掉。
+- 2026-12-28 換成 reze-helper 共用的 `tools/build.mjs`（各網站同一份）：路徑和原始檔一樣、靠 `?v=` 換版，HTTP 快取裡的舊 index.html 也找得到檔案，不用再放一份原始檔過渡。`boot.js` 加 `defer`（不擋主程式下載）、`fmt` 共用 `Intl.NumberFormat`。
+- 照 speed.md 第 4 節檢查過（Google 慢 5 秒＋CPU 慢 4 倍，第一次約 0.9 秒、再開約 0.55 秒出畫面）：先畫上次的資料、沒有外部字型、圖表是 CSS；Google 登入的 script 是 async 不擋畫面，沒改成用到才載（登入彈窗要在點擊當下同步開）。
 - 沒建置的頁面（本機直接開原始檔）沒有 `data-build`，不註冊 service worker、不自動換版；原本比對首頁 ETag 的做法拿掉（正式站一律是建置過的）。

@@ -9,9 +9,9 @@ const PREFIX = 'shopdesk-'; // 同一個 github.io 底下的網站共用快取�
 const CACHE = PREFIX + BUILD;
 const SHELL = [
   './',
-  `app.css?v=${BUILD}`,
-  `boot.js?v=${BUILD}`,
-  `app.js?v=${BUILD}`,
+  `css/style.css?v=${BUILD}`,
+  `js/boot.js?v=${BUILD}`,
+  `js/app.js?v=${BUILD}`, // 包了它 import 的全部（tools/build.mjs）
   'manifest.webmanifest',
   // 只放頁面上會顯示的圖示；安裝用的 512、分享預覽圖由別人自己抓
   'icons/icon.svg',

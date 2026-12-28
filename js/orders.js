@@ -37,7 +37,8 @@ export function shopShort(shop, names = [], nicks = {}) {
 
 
 /** 'A-2' < 'A-10'；空的排最後 */
-const naturalCmp = (a, b) => (!a && b ? 1 : a && !b ? -1 : String(a).localeCompare(String(b), 'zh-Hant', { numeric: true }));
+const NATURAL = new Intl.Collator('zh-Hant', { numeric: true }); // 共用一個：localeCompare 帶選項每比一次就重建一個
+const naturalCmp = (a, b) => (!a && b ? 1 : a && !b ? -1 : NATURAL.compare(String(a), String(b)));
 
 /** 期限 → 'late' 已經過了、'today' 今天、'' 還有時間或沒寫 */
 export function urgency(shipBy, today) {

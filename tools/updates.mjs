@@ -21,7 +21,7 @@ const V2 = 'f00dfeed42'; // 下一版的版本：要是檔案裡本來不會有�
 
 /** 發布另一版：內容一樣，只有版本不同。stale：這個檔主機還在給舊的 */
 async function publish(version, { stale } = {}) {
-  for (const f of (await readdir(first)).filter((f) => /\.(html|js|css)$/.test(f) && f !== stale)) {
+  for (const f of (await readdir(first, { recursive: true })).filter((f) => /\.(html|js|css)$/.test(f) && f !== stale)) {
     await writeFile(join(live, f), (await readFile(join(first, f), 'utf8')).replaceAll(id, version));
   }
 }
@@ -117,7 +117,7 @@ await check('已經在用（點過畫面）：顯示提醒，下次回到前景�
   await t.becomes(V2);
 });
 
-for (const stale of ['index.html', 'app.js']) await check(`${stale} 還沒換成新版時不裝，換好了再裝`, async (t) => {
+for (const stale of ['index.html', 'js/app.js']) await check(`${stale} 還沒換成新版時不裝，換好了再裝`, async (t) => {
   await t.installed();
   await publish(V2, { stale });
   const page = await t.open();

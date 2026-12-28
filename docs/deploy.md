@@ -1,6 +1,6 @@
 # 部署
 
-純靜態檔案（沒有 build），任何靜態主機都能放。用過兩種：
+純靜態檔案（開發不用建置；發布前 `npm run build` 產生 `dist/`），任何靜態主機都能放。用過兩種：
 
 | | GitHub Pages | Cloudflare Workers ＋ Access |
 | --- | --- | --- |
@@ -19,7 +19,7 @@
 - `_headers`（Cloudflare 會讀；GitHub Pages 不支援，靠 meta 標籤）：`X-Robots-Tag: noindex`、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`。
 - `manifest.webmanifest`＋`icons/`：手機「加到主畫面」。manifest 的 `<link>` 有 `crossorigin="use-credentials"`（在 Access 後面時讀 manifest 也要帶登入）。
 - `js/update.js`：有新版時換過去：沒碰畫面就自己重新整理，正在用就出現「網站有新版本 → 重新整理」。發布的網站才有（`sw.js`：打開先用裝置上存好的）；本機直接開原始檔不自動換。
-- 發布時合併壓縮：`tools/build.mjs` 把 `js/app.js` 和它 import 的五十幾個檔包成一個 `app.js`、CSS 壓縮，版本是內容雜湊（寫進 `index.html` 的 `data-build`、`sw.js`），輸出 `dist/`（gitignore）。規則和踩過的坑見 reze-helper 的 `docs/speed.md`。
+- 發布時合併壓縮：`tools/build.mjs`（reze-helper 的共用版，原樣複製、不要改這裡）把 `js/app.js` 和它 import 的五十幾個檔包成一檔、其他 JS／CSS 壓縮，**檔名路徑不變**，後面加 `?v=版本`；版本是內容雜湊（寫進 `index.html` 的 `data-build`、`sw.js`），輸出 `dist/`（gitignore）。規則和踩過的坑見 reze-helper 的 `docs/speed.md`。
 - 部署完要把正式網址加進 GCP OAuth 的「已授權的 JavaScript 來源」（見 [cloud-sync.md](cloud-sync.md)）。
 
 ## A. GitHub Pages

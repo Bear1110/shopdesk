@@ -62,7 +62,7 @@
   <div id="toast-container" popover="manual" role="status"></div>
   <div id="print-root"></div>
   <!-- 發布時 tools/build.mjs 把 js/app.js 和它 import 的全部包成一檔 -->
-  <script src="js/boot.js"></script>
+  <script src="js/boot.js" defer></script><!-- defer：不要擋住下一行主程式的下載 -->
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
