@@ -1,5 +1,5 @@
 {
-  "reze": "17286fb",
+  "reze": "d87e898",
   "local": [
     "css/style.css",
     "js/aiimport.js",
@@ -19,8 +19,8 @@
     "js/fields.js": "41aebb9eee2e2ab01b9ab92896c4a097cb895c2f70bcdd354c337e4d9ab70b12",
     "js/fontsize.js": "190fa59a8125c049e2c2bd5593c8cd79f142bac05a947a27331451b945550b84",
     "js/logs.js": "f355f9b18478864732a9658f9561b69cb76fdaf1e05c66f9682be28d01637385",
-    "js/tabbar.js": "762c84a06f109945e6213abe0763728468c2b9ec9791ffd1142c6c14f3f0ec24",
-    "test/build.test.mjs": "590e245b6789045fb7b5cffa6478af3591ceba541872c6346a76d8d41fd2ac58",
+    "js/tabbar.js": "21dee3b09a46526c4b2c91bef243186cdbcfff070184de14ce72ca5315e92981",
+    "test/build.test.mjs": "93ef1628b627680343eaf25c023462f39cb4a6ceea77fe563901721ca6daa431",
     "test/contrast.test.mjs": "2455b5cf5fe3367631f4ba27bc1617ff041af654ece9f7002f6b6a67a7b95fcb",
     "test/hover.test.mjs": "6b9c43fcf092b5c59f808e09f6a36b511784b5858e2314a17100663ff9f0a0bb",
     "test/reze.test.mjs": "63066ad3a0714337da2e3dd57a946038c8a0dd2360a28f74e758b76433e254d3",

@@ -38,3 +38,6 @@ export function initTabbar({ tabs = '.nav-tabs', mobile: query = '(max-width: 59
     expand();
   }, true);
 }
+
+// 用 button＋JS 換頁、沒有 hashchange 的專案：換完頁（含捲到記住的位置）後呼叫，讓分頁列展開（來源：headack）
+export const expandTabbar = () => { if (mobile?.matches) expand(); };
