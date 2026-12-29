@@ -76,7 +76,7 @@ export function renderPack(arg) {
     input.oninput = filterRows;
     if (pk.q) filterRows(); // 重畫時還留著打的字（例如換賣場）
     if (typing) { input.focus(); input.setSelectionRange(...typing); }
-    form.onsubmit = (e) => {
+    form.onsubmit = (e) => { // 找訂單，不存東西
       e.preventDefault();
       filterRows(); // 自動填入之類沒觸發 input 的
       if (!pk.q || !hit) { input.select(); return; }

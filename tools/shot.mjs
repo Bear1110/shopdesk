@@ -62,6 +62,28 @@ export const evalJS = async (expr) => {
   return r.result?.result?.value;
 };
 const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+/**
+ * 手機畫面左右捲、或有東西超出螢幕被切掉（body 是 overflow-x: clip，捲不到所以看不出來）：回傳前幾個的名稱，沒有就是 ''。
+ * 自己能左右滑的框（表格的 .table-wrap、一排按鈕）裡面的不算。來源：finance-watcher、shopdesk 都踩過表格把整頁撐寬。
+ * 跟模擬的寬度 w 比：手機模式下太寬的內容會把 innerWidth 一起撐大，跟 innerWidth 比就抓不到
+ */
+const offEdge = (w) => evalJS(`(() => {
+  const W = ${w};
+  const inScroller = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(a).overflowX)) return true; return false; };
+  const wide = [...document.querySelectorAll('body *')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || (r.right <= W + 1 && r.left >= -1)) return false;
+    const st = getComputedStyle(el);
+    return st.visibility !== 'hidden' && st.position !== 'fixed' && !el.closest('[hidden], dialog:not([open]), [popover]') && !inScroller(el);
+  });
+  // 太寬的那個把整頁撐寬後，右邊的東西都會跟著超出：只列最外層的，最寬的（最可能是原因）排前面
+  const set = new Set(wide);
+  const out = wide.filter((el) => { for (let a = el.parentElement; a; a = a.parentElement) if (set.has(a)) return false; return true; })
+    .map((el) => [el, el.getBoundingClientRect().right]).sort((a, b) => b[1] - a[1])
+    .map(([el]) => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : ''));
+  if (document.documentElement.scrollWidth > W) out.unshift('整頁');
+  return out.slice(0, 3).join('、');
+})()`);
 const shot = async (name, full = true) => {
   await sleep(300);
   const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full });
@@ -83,8 +105,8 @@ for (const [w, h, prefix] of [[1280, 900, 'd'], [390, 844, 'm']]) {
     await evalJS(`location.hash = ${JSON.stringify(hash)}`);
     await sleep(400);
     await shot(`${prefix}-${hash.replace(/[^a-z0-9]+/gi, '') || 'home'}`);
+    if (prefix === 'm') { const wide = await offEdge(w); if (wide) errors.push(`手機 ${hash} 超出螢幕（要左右捲或被切掉）：${wide}`); }
   }
-  if (prefix === 'm') console.log('手機有沒有左右捲動：', await evalJS('document.documentElement.scrollWidth > window.innerWidth'));
 }
 console.log('錯誤：', errors.length ? errors.join('\n') : '無');
 ws.close();

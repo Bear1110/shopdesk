@@ -39,6 +39,15 @@
   --yellow: #b7791f; /* 框線、圖示用（3:1 夠）；字用 --yellow-ink */
   --yellow-ink: #8a5a12; /* 黃色的字：淡黃底上也過 4.5:1 */
   --yellow-bg: rgba(183, 121, 31, 0.12);
+  --yellow-line: rgba(183, 121, 31, 0.4); /* 提醒框的框線 */
+  --red-line: rgba(180, 35, 24, 0.4);
+  --green-line: rgba(22, 121, 79, 0.35);
+  --toast-green: #eaf6ef; /* 提示訊息的底：不透明，蓋在內容上才讀得清楚 */
+  --toast-red: #fcecea;
+  --on-accent: #fff; /* 實心按鈕（主色、紅、綠）上的字 */
+  --print-ink: #000; /* 列印的單子：白紙黑字，不跟主題 */
+  --print-paper: #fff;
+  --print-line: #999;
 
   --radius: 12px; /* 卡片、視窗 */
   --radius-sm: 8px; /* 按鈕、輸入框、小卡 */
@@ -46,6 +55,9 @@
   --no-data-fill: repeating-linear-gradient(135deg, var(--border-color) 0 2px, transparent 2px 6px); /* 統計圖「沒有資料」的斜線 */
   --shadow: 0 2px 12px rgba(90, 70, 40, 0.08);
   --shadow-lg: 0 8px 32px rgba(90, 70, 40, 0.16);
+  --overlay: rgba(60, 45, 25, 0.35); /* 彈出視窗後面蓋住頁面的那層 */
+  --overlay-strong: rgba(0, 0, 0, 0.55); /* 照片上的按鈕底 */
+  --on-overlay: #fff;
   --transition: 0.2s ease;
 
   --nav-height: 60px;
@@ -208,7 +220,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
   gap: 0.5rem 1rem;
   margin-bottom: 1.25rem;
   padding: 0.75rem 1rem;
-  border: 1px solid rgba(214, 150, 20, 0.4);
+  border: 1px solid var(--yellow-line);
   border-radius: var(--radius);
   background: var(--yellow-bg);
   color: var(--text-primary);
@@ -373,8 +385,8 @@ select option { background: var(--bg-card); color: var(--text-primary); }
   color: inherit;
   text-decoration: none;
 }
-.btn-primary { background: var(--accent); color: #fff; border: 1px solid transparent; }
-@media (hover: hover) { .btn-primary:hover { background: var(--accent-hover); color: #fff; box-shadow: 0 4px 14px var(--accent-shadow); } }
+.btn-primary { background: var(--accent); color: var(--on-accent); border: 1px solid transparent; }
+@media (hover: hover) { .btn-primary:hover { background: var(--accent-hover); color: var(--on-accent); box-shadow: 0 4px 14px var(--accent-shadow); } }
 .btn-outline { background: transparent; color: var(--text-secondary); border: 1px solid var(--border-color); }
 @media (hover: hover) { .btn-outline:hover { border-color: var(--accent); color: var(--accent); } }
 /* 沒有框的次要動作（取消申請、在蝦皮開啟）：看起來像連結 */
@@ -384,7 +396,7 @@ select option { background: var(--bg-card); color: var(--text-primary); }
 .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
 @media (hover: hover) { .btn-danger:hover { background: var(--red-bg); } }
 /* 實心紅：只用在「打字確認」後的最後一步 */
-.btn-danger-solid { background: var(--red); color: #fff; border: 1px solid transparent; }
+.btn-danger-solid { background: var(--red); color: var(--on-accent); border: 1px solid transparent; }
 @media (hover: hover) { .btn-danger-solid:hover { filter: brightness(0.9); } }
 .btn-sm { font-size: 0.82rem; padding: 0.35rem 0.8rem; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -413,7 +425,7 @@ select option { background: var(--bg-card); color: var(--text-primary); }
   border-radius: 6px; /* 外框留 2px 內距：選著的那顆是圓角色塊，不會貼著外框像被切掉 */
   transition: all 0.2s;
 }
-.chart-type-btn.active { background: var(--accent); color: #fff; }
+.chart-type-btn.active { background: var(--accent); color: var(--on-accent); }
 @media (hover: hover) { .chart-type-btn:hover:not(.active) { color: var(--text-primary); } }
 .seg-more { position: relative; display: inline-flex; align-items: center; white-space: nowrap; }
 .seg-more select, .shop-ctx select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
@@ -437,7 +449,7 @@ dialog.modal-overlay {
   padding: 0;
   border: 0;
   color: inherit;
-  background: rgba(60, 45, 25, 0.35);
+  background: var(--overlay);
   backdrop-filter: blur(4px);
   align-items: center;
   justify-content: center;
@@ -532,7 +544,7 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
 .onb-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border-light); font-weight: 700; color: var(--text-secondary); }
 .onb-mark:empty::before { content: counter(onb); }
 .onb-step.now .onb-mark { border-color: var(--accent); color: var(--accent); }
-.onb-step.done .onb-mark { background: var(--green); border-color: var(--green); color: #fff; }
+.onb-step.done .onb-mark { background: var(--green); border-color: var(--green); color: var(--on-accent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .steps { padding-left: 1.25rem; margin-bottom: 0.5rem; }
 .steps li { margin-bottom: 0.85rem; }
@@ -566,8 +578,8 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
   word-break: break-word;
   background: var(--bg-secondary);
 }
-.toast-success { background: #eaf6ef; color: var(--green); border: 1px solid rgba(47, 148, 103, 0.35); }
-.toast-error { background: #fcecea; color: var(--red); border: 1px solid rgba(207, 75, 69, 0.35); }
+.toast-success { background: var(--toast-green); color: var(--green); border: 1px solid var(--green-line); }
+.toast-error { background: var(--toast-red); color: var(--red); border: 1px solid var(--red-line); }
 .toast-info { background: var(--bg-card); color: var(--accent-hover); border: 1px solid var(--accent-shadow); }
 /* 有動作按鈕（復原…）的訊息：按鈕靠右；停留多久由 ui.toast 設 */
 .toast-action { display: flex; align-items: center; gap: 0.75rem; }
@@ -591,7 +603,7 @@ body:has(dialog.modal-overlay[open]) { overflow: hidden; }
 .settings-row > div:first-child { flex: 1 1 240px; min-width: 0; }
 .settings-row .form-hint { margin: 4px 0 0; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
-.danger-zone { border-color: rgba(207, 75, 69, 0.4); }
+.danger-zone { border-color: var(--red-line); }
 .danger-zone h3 { color: var(--red); }
 
 /* --- 圖示（applyIcons）：跟文字一樣大，放在文字前面 --- */
@@ -721,6 +733,9 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
   .modal-subtitle { margin: 0 0 1rem; }
   .chart-type-toggle::-webkit-scrollbar { display: none; }
   .chart-type-btn { flex-shrink: 0; white-space: nowrap; }
+  /* 選項列：在表單裡、或自己一行（.seg-row）的拉滿，跟卡片和輸入框對齊；跟標題、按鈕同一行的維持原寬（docs/ui-guidelines.md，來源：reze-helper） */
+  .form-group .seg-select, .seg-row > .chart-type-toggle { width: 100%; }
+  .form-group .seg-select .chart-type-btn, .seg-row > .chart-type-toggle .chart-type-btn { flex: 1 0 auto; }
 
   .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
   table { font-size: 0.82rem; }
@@ -862,7 +877,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .order-items li { align-items: center; }
 .order-items .thumb { width: 32px; height: 32px; flex: none; }
 .order-items li > span { flex: 1; }
-.done > .pick-check { background: var(--green); border-color: var(--green); color: #fff; }
+.done > .pick-check { background: var(--green); border-color: var(--green); color: var(--on-accent); }
 .pick-row.done .pick-main b { text-decoration: line-through; }
 
 .order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
@@ -894,7 +909,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pack-qty { font-size: 1.6rem; color: var(--text-heading); }
 .pack-qty.many { color: var(--red); }
 .pack-loc { align-self: flex-start; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); background: var(--bg-card); border-radius: 4px; padding: 0 6px; }
-.pack-loc.go { color: #fff; background: var(--accent); font-size: 0.9rem; padding: 1px 8px; }
+.pack-loc.go { color: var(--on-accent); background: var(--accent); font-size: 0.9rem; padding: 1px 8px; }
 .pack-unpicked { margin: 6px 0; font-size: 0.9rem; color: var(--text-secondary); }
 .pack-head .order-no { font-size: 1.5rem; }
 .pack-dock { display: flex; gap: 10px; margin-top: 12px; }
@@ -905,7 +920,7 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 .pack-find input { width: 100%; }
 .pack-row-no mark { color: inherit; background: var(--accent-subtle); box-shadow: 0 0 0 2px var(--accent-subtle); border-radius: 3px; }
 .pack-row.hit { background: var(--accent-subtle); border-radius: var(--radius-sm); box-shadow: inset 3px 0 0 var(--accent); }
-.pack-row.hit mark { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.pack-row.hit mark { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--accent); }
 /* 換到下一筆：淡入、往上滑一點（不然內容直接換掉，看起來像沒動）；清單上正在包的那列也亮一下 */
 .pack-enter { animation: fadeIn 0.28s ease-out; }
 .pack-enter ~ .pack-queue .pack-row.cur { animation: packRowOn 0.6s ease-out; }
@@ -979,11 +994,11 @@ details.guide > div { margin-top: 6px; line-height: 1.7; }
 }
 
 /* 列印的揀貨單 */
-.print-sheet { font-size: 11pt; color: #000; }
+.print-sheet { font-size: 11pt; color: var(--print-ink); }
 .print-sheet h2 { font-size: 16pt; margin-bottom: 2mm; }
 .print-sheet p { margin-bottom: 4mm; }
 .print-sheet table { width: 100%; border-collapse: collapse; }
-.print-sheet th, .print-sheet td { border: 1px solid #999; padding: 2mm 3mm; text-align: left; vertical-align: top; color: #000; background: #fff; }
+.print-sheet th, .print-sheet td { border: 1px solid var(--print-line); padding: 2mm 3mm; text-align: left; vertical-align: top; color: var(--print-ink); background: var(--print-paper); }
 .print-sheet .num { text-align: right; }
 .print-sheet .print-box { width: 8mm; font-size: 14pt; text-align: center; }
 .pick-loc.none { color: var(--text-muted); }
@@ -1035,7 +1050,7 @@ details.guide .pick-list { margin-top: 8px; }
 /* 揀貨中「下一批」：跟這批隔開（分隔線＋有底色的標題列），預設收起來 */
 .next-batch { margin-top: 18px; padding-top: 14px; border-top: 2px dashed var(--border-light); }
 .next-batch > summary { list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; cursor: pointer;
-  padding: 12px 14px; border-radius: var(--radius-sm); background: var(--yellow-bg); border: 1px solid rgba(214, 150, 20, 0.35); }
+  padding: 12px 14px; border-radius: var(--radius-sm); background: var(--yellow-bg); border: 1px solid var(--yellow-line); }
 .next-batch > summary::-webkit-details-marker { display: none; }
 .next-batch-title { font-weight: 700; color: var(--text-heading); display: inline-flex; align-items: center; gap: 6px; }
 .next-batch-note { margin-left: auto; color: var(--text-secondary); font-size: 0.85rem; display: inline-flex; align-items: center; gap: 4px; }
@@ -1051,7 +1066,7 @@ details.guide .pick-list { margin-top: 8px; }
 /* 確認視窗裡的條列（會發生什麼） */
 .plain-list { margin: 6px 0 10px; padding-left: 1.2em; line-height: 1.7; }
 /* 高風險、一次性的操作（訂單頁「全部當作寄出了」）：紅框、預設收起來 */
-.danger-box { margin-top: 16px; padding: 10px 14px; border: 1px solid rgba(207, 75, 69, 0.4); border-radius: var(--radius-sm); }
+.danger-box { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--red-line); border-radius: var(--radius-sm); }
 .danger-box > summary { cursor: pointer; color: var(--red); font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .danger-box > summary svg { width: 16px; height: 16px; }
 .danger-box[open] > summary { margin-bottom: 8px; }
@@ -1090,7 +1105,7 @@ details.guide .pick-list { margin-top: 8px; }
 .shop-dot .seg-label { padding-left: 2px; } /* 選著時色點的白邊不被切掉 */
 .active.shop-dot .seg-label { font-weight: 600; } /* 選著的賣場名加粗：比只靠底色更看得出選的是哪個 */
 .shop-dot .seg-label::before { display: inline-block; margin-right: 5px; vertical-align: 0; }
-.active.shop-dot .seg-label::before { box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgb(0 0 0 / 0.2); } /* 選著的底色是主色：色點加白邊（外面再一圈淡黑）才看得到，換主色也一樣 */
+.active.shop-dot .seg-label::before { box-shadow: 0 0 0 1.5px var(--bg-card), 0 0 0 2.5px var(--border-light); } /* 選著的底色是主色：色點加白邊（外面再一圈淡黑）才看得到，換主色也一樣 */
 .shop-dot.late:not(.active) .seg-sub { color: var(--yellow-ink); opacity: 1; font-weight: 600; }
 .shop-dot.late.active .seg-sub { opacity: 1; font-weight: 600; }
 /* 訂單裡對到自己商品的：下面一行小字寫蝦皮的名稱 */
@@ -1249,7 +1264,7 @@ details.guide .pick-list { margin-top: 8px; }
 .photo-grid figure { position: relative; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-input); border: 1px solid var(--border-color); }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer;
-  display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); color: #fff; }
+  display: grid; place-items: center; background: var(--overlay-strong); color: var(--on-overlay); }
 .photo-x svg { width: 14px; height: 14px; }
 @media (max-width: 599px) {
   .product-row.has-photo { grid-template-columns: 48px 1fr auto; }

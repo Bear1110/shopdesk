@@ -358,6 +358,45 @@ export function initTapTips() {
 // ---------------------------------------------------------------- 表單視窗
 
 /**
+ * 存得很快、視窗已經關了的話，連點的第二下會落在剛移到手指下面的東西上（來源：finance-watcher）：開始存檔後半秒內、
+ * 點在同一個位置但已經換了一個東西的那一下不算（表單還開著、手指下還是同一顆按鈕的照常算）。guardSubmit 開始存檔時打開。
+ */
+let lastTap = null; // 上一次手點的 { x, y, t, el, saved }：saved＝它開始了一次儲存
+document.addEventListener('click', (e) => {
+  if (!e.detail) return; // 鍵盤或程式觸發的
+  if (lastTap?.saved && e.target !== lastTap.el && e.timeStamp - lastTap.t < 500 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 10) {
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
+  lastTap = { x: e.clientX, y: e.clientY, t: e.timeStamp, el: e.target, saved: false };
+}, true);
+
+/**
+ * 表單送出都經過這裡（formModal、confirmTyped 已經用了；自己寫的表單也要用，test/ui.test.mjs 會擋）：存的途中再按、
+ * 按 Enter 兩次都不算，儲存鈕先停用，不會存成兩筆。save 丟錯誤時寫「還沒存：…」在表單的 .form-error（沒有就跳提示；
+ * error 可以指定別的元素），表單內容都留著。
+ */
+export async function guardSubmit(form, save, { error = $('.form-error', form) } = {}) {
+  if (form.dataset.busy) return;
+  form.dataset.busy = '1';
+  if (lastTap) lastTap.saved = true;
+  const buttons = [...form.querySelectorAll('button[type=submit]')].filter((b) => !b.disabled);
+  for (const b of buttons) b.disabled = true;
+  if (error) error.textContent = '';
+  try {
+    await save();
+  } catch (err) {
+    const msg = `還沒存：${err.message}`;
+    if (error) error.textContent = msg;
+    else toast(msg, 'error');
+  } finally {
+    delete form.dataset.busy;
+    for (const b of buttons) b.disabled = false;
+  }
+}
+
+/**
  * 表單視窗。fields：[{ name, label, type: text|number|date|select|checkbox|textarea, options: [[value, label]], suggest: [用過的值（文字欄跳出來選）],
  *   required, step, placeholder, wide, hint, rows, maxLength, showIf, hideIf, labelIf（規則見 js/fields.js）,
  *   section: 這一欄上面的小標題（分區塊；欄位藏起來時一起藏） }]。
@@ -427,18 +466,12 @@ export function formModal({ title, subtitle = '', fields, values = {}, onSave, o
   applyShowIf();
   form.addEventListener('change', applyShowIf);
   const showError = (msg) => { $('.form-error', form).textContent = msg; };
-  form.onsubmit = (e) => {
+  form.onsubmit = async (e) => {
     e.preventDefault();
     const v = read();
     const missing = fields.find((f) => f.required && (v[f.name] === '' || v[f.name] == null));
     if (missing) return showError(`請填「${missing.label}」`);
-    try {
-      onSave(v, form);
-      closeModal();
-      afterSave();
-    } catch (err) {
-      showError(err.message);
-    }
+    await guardSubmit(form, async () => { await onSave(v, form); closeModal(); afterSave(); }); // 可以是 async：存好才關，丟錯誤就留著顯示
   };
   if (onDelete) {
     $('[data-role=delete]', form).onclick = () => {
@@ -474,15 +507,8 @@ export function confirmTyped({ title, body, restore = '', word = '刪除', confi
   form.elements.word.oninput = () => { ok.disabled = form.elements.word.value.trim() !== word; };
   form.onsubmit = async (e) => {
     e.preventDefault();
-    if (ok.disabled) return;
-    ok.disabled = true;
-    try {
-      await onConfirm();
-      closeModal();
-    } catch (err) {
-      $('.form-error', form).textContent = err.message;
-      ok.disabled = false;
-    }
+    if (ok.disabled) return; // 打的字還不對（按 Enter 也會送出）
+    await guardSubmit(form, async () => { await onConfirm(); closeModal(); });
   };
   form.elements.word.focus();
 }

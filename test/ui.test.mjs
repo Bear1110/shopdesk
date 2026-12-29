@@ -1,7 +1,7 @@
 // UI 規則（docs/ui-guidelines.md），檢查 index.html 和 js/ 裡組出來的 HTML。新增畫面檔案就加進 FILES。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const FILES = ['index.html', 'js/app.js', 'js/ui.js', 'js/install.js'];
 const root = new URL('../', import.meta.url);
@@ -59,6 +59,32 @@ test('UI：按鈕都寫 type（表單裡沒寫 type 的按鈕會送出表單）'
   for (const [file, src] of sources) {
     for (const m of src.matchAll(/<button\b(?![^>]*\btype=)[^>]*>/g)) {
       assert.fail(`${file}:${lineOf(src, m.index)} <button> 沒寫 type`);
+    }
+  }
+});
+
+/** 從 at 之後第一個 => { 起，到對應的 } 為止（數大括號）；寫成函式名稱（onsubmit = save）或找不到就是 null */
+function handlerBody(src, at) {
+  const open = src.indexOf('{', at);
+  const arrow = src.indexOf('=>', at);
+  if (arrow < 0 || open < 0 || src.slice(at, open).includes('\n') || arrow > open) return null;
+  for (let i = open, depth = 0; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}' && --depth === 0) return src.slice(at, i + 1);
+  }
+  return null;
+}
+
+test('UI：表單送出都經過 guardSubmit（連點儲存、Enter 兩次只存一次）', () => {
+  // 看 js/ 底下全部的檔案（不只 FILES）。不存東西的表單（搜尋）在那一行註明「不存東西」；只寫 e.preventDefault() 的不用
+  const all = readdirSync(new URL('js/', root), { recursive: true }).filter((f) => f.endsWith('.js'))
+    .map((f) => [`js/${f}`, readFileSync(new URL(`js/${f}`, root), 'utf8')]);
+  for (const [file, src] of all) {
+    for (const m of src.matchAll(/\.onsubmit\s*=|addEventListener\(\s*['"]submit['"]/g)) {
+      const line = src.slice(m.index, src.indexOf('\n', m.index));
+      if (/=>\s*e\.preventDefault\(\);?\s*$/.test(line) || line.includes('不存東西')) continue;
+      const body = handlerBody(src, m.index);
+      assert.ok(body?.includes('guardSubmit('), `${file}:${lineOf(src, m.index)} 表單送出沒經過 guardSubmit（ui.js）；不存東西的在那一行註明「不存東西」`);
     }
   }
 });
