@@ -143,9 +143,9 @@ export function noPending(m) {
   return at ? `${esc(at)} 撈的時候沒有待出貨的訂單。` : '清單是空的。';
 }
 
-/** 卡片標題列的小按鈕：圖示＋文字，手機上只留圖示（.btn-text 藏起來，文字在 aria-label） */
+/** 卡片標題列的小按鈕：圖示＋文字，手機上只留圖示（.btn-label 藏起來，文字在 aria-label） */
 export const headerBtn = ({ action, ic, label, cls = 'btn-outline', disabled = false }) =>
-  `<button type="button" class="btn ${cls} btn-sm" data-action="${action}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${icon(ic)}<span class="btn-text">${label}</span></button>`;
+  `<button type="button" class="btn ${cls} btn-sm" data-action="${action}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${icon(ic)}<span class="btn-label">${label}</span></button>`;
 
 /** 卡片右上角的主要按鈕：有登入就是「重新讀取」，沒有就是「貼上清單」 */
 export const refreshBtn = (cls = 'btn-primary') => (sync.auth.getEmail()

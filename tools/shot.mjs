@@ -65,9 +65,31 @@ const size = async (w, h) => {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
   await send('Emulation.setTouchEmulationEnabled', { enabled: w < 600, maxTouchPoints: 5 }); // 手機是手指點（pointer: coarse）：44px 的規則才會生效
 };
-/** 手機上太小、手指點不到的按鈕（< 44px 高）：回傳前幾個的 class 和高度 */
-const smallTargets = () => evalJS(`[...document.querySelectorAll('#page .btn, #page .filter-chip, #page select:not([hidden]), #page .chart-type-btn')]
-  .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => (e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height) + 'px').slice(0, 5).join('、')`);
+/**
+ * 手機上太小、手指點不到的東西（< 44×44px）：回傳前幾個的名稱和大小。來源：headack 的 tools/shot.mjs（比只看 .btn 抓得多）。
+ * 看所有按鈕、連結按鈕、欄位、展開列、一排按鈕的選項；勾選框看整個 label；一句話裡的文字連結不算（WCAG 2.5.8 的例外）。
+ * 開著視窗時只看視窗裡的
+ */
+const smallTargets = () => evalJS(`(() => {
+  const scope = document.querySelector('dialog[open]') || document.body;
+  const seen = new Set();
+  const out = [];
+  for (const el of scope.querySelectorAll('button, a[href], select, input:not([type=hidden]), [role=radio], [role=tab], summary')) {
+    if (el.closest('[hidden], dialog:not([open]), [popover]:not(:popover-open)') || !el.getClientRects().length) continue;
+    const box = el.closest('label') ?? el;
+    if (seen.has(box)) continue;
+    seen.add(box);
+    const st = getComputedStyle(box);
+    if (st.visibility === 'hidden' || st.display === 'none' || st.opacity === '0') continue;
+    if (box.tagName === 'A' && st.display === 'inline' && !box.classList.contains('btn')) continue;
+    const r = box.getBoundingClientRect();
+    if (r.width && r.height && (r.width < 43.5 || r.height < 43.5)) {
+      const name = box.tagName.toLowerCase() + (typeof box.className === 'string' && box.className ? '.' + box.className.trim().split(/\\s+/)[0] : '');
+      out.push(name + ' 「' + (box.textContent || box.getAttribute('aria-label') || '').trim().slice(0, 12) + '」 ' + Math.round(r.width) + '×' + Math.round(r.height));
+    }
+  }
+  return out.slice(0, 6).join('、');
+})()`);
 /**
  * 手機畫面左右捲、或有東西超出螢幕被切掉（body 是 overflow-x: clip，捲不到所以看不出來）：回傳前幾個的名稱，沒有就是 ''。
  * 自己能左右滑的框（表格的 .table-wrap、一排按鈕）裡面的不算。來源：finance-watcher、shopdesk 都踩過表格把整頁撐寬。
@@ -113,7 +135,7 @@ for (const [w, h, prefix] of [[1280, 900, 'd'], [390, 844, 'm']]) {
     await shot(`${prefix}-${hash.replace(/[^a-z0-9]+/gi, '') || 'home'}`);
     if (prefix === 'm') {
       const small = await smallTargets();
-      if (small) errors.push(`手機 ${hash} 按鈕不到 44px：${small}`);
+      if (small) errors.push(`手機 ${hash} 點的範圍不到 44×44px：${small}`);
       const wide = await offEdge(w);
       if (wide) errors.push(`手機 ${hash} 超出螢幕（要左右捲或被切掉）：${wide}`);
     }

@@ -190,7 +190,7 @@ function dailyChart(s, m, start) {
 
 /** 各賣場：筆數、件數、營業額、佔幾成 */
 function shopTable(s, m) {
-  return `<div class="table-wrap"><table class="stat-table"><thead><tr><th>賣場</th><th class="num">訂單</th><th class="num">件數</th><th class="num">營業額</th><th class="num">佔</th></tr></thead><tbody>
+  return `<div class="table-wrap"><table class="stat-table m-list"><thead><tr><th data-m="top">賣場</th><th class="num">訂單</th><th class="num">件數</th><th class="num" data-m="end">營業額</th><th class="num">佔</th></tr></thead><tbody>
     ${s.shops.map((x) => `<tr><td>${shopTag(x.shop, null, m.shopNames)}</td><td class="num">${fmt(x.orders, 0)}</td><td class="num">${fmt(x.units, 0)}</td><td class="num">${x.revenue ? money(x.revenue) : '—'}</td><td class="num">${pct(x.orders, s.orders)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
@@ -205,20 +205,23 @@ function nameCell(t, products) {
   return `<a href="#product=${p.id}">${esc(t.name)}</a>${priceMark(p)}`;
 }
 
+/** 商品排行的數字欄（順序固定；排序用的那一欄在手機上放第一行右邊） */
+const TOP_COLS = [['units', '件數'], ['revenue', '營業額'], ['orders', '訂單']];
+
 /** 商品排行：全部商品，照件數／營業額／訂單排，一次 20 筆往下看。最後一欄：照件數、營業額排是佔全部的幾成；照訂單排是幾成訂單有買（加起來不是 100%） */
 function topCard(s) {
   const by = choice('sort', TOP_SORTS, 'units');
   const list = sortTop(s.top, by);
   const products = catalogById();
   const shareHead = by === 'orders' ? '幾成訂單有買' : '佔';
-  const col = (k, v) => `<td class="num">${k === by ? `<b>${v}</b>` : v}</td>`;
+  const col = (k, v) => `<td class="num">${k === by ? `<b>${v}</b>` : v}</td>`; // 照 TOP_COLS 的順序
   return card(`
     <div class="card-header">
       <h3>${icon('tag')}商品排行${info('同一個商品兩個賣場都有賣的合成一列（對到同一個商品）。還沒對到商品的寫蝦皮的名稱。\n「佔」：照件數、營業額排時，是佔這段期間全部的幾成（加起來 100%）。\n「幾成訂單有買」：照訂單排時，這段期間的訂單有幾成買了這個商品。一筆訂單常有好幾個商品，所以加起來會超過 100%。')}<small class="card-meta">共 ${fmt(list.length, 0)} 種</small></h3>
       <div class="header-actions">${seg('stats-sort', '排序', TOP_SORTS, by)}</div>
     </div>
     ${list.length ? '' : '<p class="form-hint">這段期間沒有賣出的商品（訂單都取消了）。</p>'}
-    <div class="table-wrap"><table class="stat-table top-table"><thead><tr><th></th><th>商品</th><th class="num">件數</th><th class="num">營業額</th><th class="num">訂單</th><th class="num wide-only">${shareHead}</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="stat-table top-table m-list"><thead><tr><th data-m="top"></th><th data-m="top">商品</th>${TOP_COLS.map(([k, label]) => `<th class="num"${k === by ? ' data-m="end"' : ''}>${label}</th>`).join('')}<th class="num wide-only" data-m="hide">${shareHead}</th></tr></thead><tbody>
       ${list.slice(0, shown.top).map((t, i) => `<tr><td class="num text-muted">${i + 1}</td><td>${nameCell(t, products)}</td>${col('units', fmt(t.units, 0))}${col('revenue', t.revenue ? money(t.revenue) : '—')}${col('orders', fmt(t.orders, 0))}<td class="num text-muted wide-only">${pct(t[by], s[by])}</td></tr>`).join('')}
     </tbody></table></div>
     ${more('top', list.length)}`);
@@ -228,11 +231,11 @@ function topCard(s) {
 function buyerCard(s) {
   if (!s.buyers.length && !s.carriers.length) return card('<p class="form-hint">訂單沒有買家帳號、物流方式。</p>');
   const buyers = s.buyers.length ? `<div><h4 class="stat-h">${buyersHead(s)}</h4>
-    <div class="table-wrap"><table class="stat-table"><thead><tr><th>買家</th><th class="num">訂單</th><th class="num">花了</th><th class="num">最近</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="stat-table m-list"><thead><tr><th data-m="top">買家</th><th class="num">訂單</th><th class="num" data-m="end">花了</th><th class="num">最近</th></tr></thead><tbody>
       ${s.buyers.slice(0, shown.buyers).map((b) => `<tr><td>${buyerName(b)}</td><td class="num">${fmt(b.orders, 0)}</td><td class="num">${b.revenue ? money(b.revenue) : '—'}</td><td class="num">${esc(shortAt(b.last))}</td></tr>`).join('')}
     </tbody></table></div>${more('buyers', s.buyers.length)}</div>` : '';
   const carriers = s.carriers.length ? `<div><h4 class="stat-h">物流方式${s.shipped < s.orders ? ` <small>${s.orders - s.shipped} 筆沒寫，沒算</small>` : ''}</h4>
-    <div class="table-wrap"><table class="stat-table"><thead><tr><th>物流</th><th class="num">訂單</th><th class="num">佔</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="stat-table m-list"><thead><tr><th data-m="top">物流</th><th class="num" data-m="end">訂單</th><th class="num">佔</th></tr></thead><tbody>
       ${s.carriers.map((c) => `<tr><td>${esc(c.carrier)}</td><td class="num">${fmt(c.orders, 0)}</td><td class="num">${pct(c.orders, s.shipped)}</td></tr>`).join('')}
     </tbody></table></div></div>` : '';
   return card(`
@@ -312,7 +315,7 @@ function stockCard(d) {
     return tile(x.tileLabel ?? x.label, value, note(sub), { on: k === cur, attrs: `data-action="stats-stock-list" data-list="${k}"` });
   };
   const cols = [...L.cols.map((key) => ({ key, cls: 'num' })), ...L.wide.map((key) => ({ key, cls: 'num wide-only' }))];
-  const table = list.length ? `<div class="table-wrap"><table class="stat-table stock-table"><thead><tr><th>商品</th>${cols.map((c) => `<th class="${c.cls}">${STOCK_COLS[c.key][0]}</th>`).join('')}</tr></thead><tbody>
+  const table = list.length ? `<div class="table-wrap"><table class="stat-table stock-table m-list"><thead><tr><th data-m="top">商品</th>${cols.map((c, i) => `<th class="${c.cls}"${i === 0 ? ' data-m="end"' : c.cls.includes('wide-only') ? ' data-m="hide"' : ''}>${STOCK_COLS[c.key][0]}</th>`).join('')}</tr></thead><tbody>
       ${list.slice(0, shown.stock).map((x) => `<tr><td>${productLink(x.p)}</td>${cols.map((c) => `<td class="${c.cls}">${STOCK_COLS[c.key][1](x)}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>${more('stock', list.length)}` : '';
   const idle = cur === 'idle' ? idleExtras(d) : { head: '', hint: '' };

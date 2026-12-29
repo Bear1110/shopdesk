@@ -1,6 +1,8 @@
 # shopdesk（賣場小星星）— 給 Claude 的工作準則
 
-用 reze-helper 的骨架開的純前端工具。骨架的規則照 `docs/`（UI 準則、同步、危險區…）。
+用 reze-helper 範本做的純前端工具。骨架的規則照 `docs/`（UI 準則、同步、危險區…）。
+
+**reze-helper 的共用檔不要在這裡改**：清單在 `reze.lock.json`（`css/style.css`、`js/db.js`、`js/ui.js`、`js/lists.js`、`js/logs.js`、`js/update.js`、`js/strings.js`、`js/cloud/*`、`tools/build.mjs`、`tools/shot.mjs`、共用測試…），用 `node ../reze-helper/tools/sync.mjs .` 從範本同步，`--check` 檢查有沒有被改過；要改就去 reze-helper 改再同步。這個網站自己的東西放 `js/config.js`（資料表、紀錄分頁、清單）、`css/site.css`（樣式）和自己的模組。
 這是「管理賣東西」的起點，**需求還在長**：新功能優先做成讀同一份訂單清單（訂單紀錄）的新頁面或新規則，不要把現有的寫死。
 
 **改資料流、訂單來源、庫存、蝦皮對應、試算表結構之前，先讀 [docs/decisions.md](docs/decisions.md)**：那裡記著為什麼是現在這樣、哪些「簡化」以前出過事。要推翻其中一條先問使用者，改完一起更新。
@@ -10,7 +12,7 @@
 ```
 AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的時間撈，settings agent.times，預設 09:00；用使用者授權的 Google 存取）
   └→ 撈蝦皮「待出貨」（訂單狀態：全部＝待處理＋已處理），接在試算表「訂單紀錄」分頁最下面（sheetId 901，ARCHIVE_TAB），從來不清
-        └→ 網站同步時讀最後一段（sheets.readTail，TAIL_ROWS 列；js/cloud/sync.js → js/inbox.js，存在這台電腦）
+        └→ 網站同步時讀最後一段（sheets.readTail，TAIL_ROWS 列；js/archive-sync.js 掛在 sync.addSyncStep → js/inbox.js，存在這台電腦）
               └→ js/orders.js 算出每個賣場最新一次撈到的（揀貨單、訂單）＋以前撈到過、現在不在的（past，訂單總覽）
 ```
 
@@ -19,13 +21,14 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 - **資料不丟**（使用者要累積下來做統計、管理）：
   - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：**唯一的訂單來源**。AI agent 每次撈完接在最下面、永遠不清；網站每次同步只讀最後 `TAIL_ROWS` 列（約一個半月，存在瀏覽器裡所以不能太大），不會越讀越慢。
     同一筆訂單每次撈都會出現：第一次≈進單、狀態從待處理變已處理≈安排出貨、最後一次≈出貨或取消。統計頁之後要看更久的，打開時再多讀。
-    舊的「蝦皮待出貨」分頁（INBOX_TAB 900，AI agent 每次清掉重寫）停用了：清掉重寫會讓下午撈到、晚上沒撈到的訂單直接不見。不再建、不再讀，編號留著認得舊表。
+    舊的「蝦皮待出貨」分頁（sheetId 900，AI agent 每次清掉重寫）停用了：清掉重寫會讓下午撈到、晚上沒撈到的訂單直接不見。不再建、不再讀，編號在 `RETIRED_SHEET_IDS` 留著認得舊表。
   - 「包貨紀錄」分頁（`PACK_LOG_TAB`，sheetId 902）：訂單出貨（不在清單上、最後打勾超過 `LIFE.forgetDays` 天）後，網站把「包好了」的時間轉成台灣時間接在最下面，再刪掉那筆訂單的所有勾選（`history.afterRead` ＋ `order-state.shippedOrders`）。`marks` 只留清單上的訂單：它每次同步整份上下傳、也存在瀏覽器（約 5MB 上限），不能拿來當永久紀錄。兩台裝置同時處理可能寫兩次，統計時用訂單編號去重。
-  - 包貨紀錄在同步裡、讀完「訂單紀錄」之後、拿待同步修改之前做（`js/cloud/sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
+  - 包貨紀錄在同步裡、讀完「訂單紀錄」之後、拿待同步修改之前做（`js/archive-sync.js` → `js/history.js`），用試算表讀到的原始內容：貼上的清單不參與。
   - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`time.localTime`）；其他日期都是台灣時間。
-- `EXTRA_TABS`（訂單紀錄、包貨紀錄、揀貨紀錄、庫存異動）不在 `SCHEMA` 裡：只會被接在最下面或讀最後一段，不走 SCHEMA 的同步。建表時寫好第一列標題（訂單紀錄用 `sheet.HEADER_ROW`），之後 `ensureTabs` 會補回被刪掉的分頁。
+- 紀錄分頁（`config.js` 的 `LOG_TABS`：訂單紀錄、包貨紀錄、揀貨紀錄、庫存異動）不在 `TABLES` 裡：只會被接在最下面或讀最後一段，不走資料表的同步。建表時寫好第一列標題（訂單紀錄用 `sheet.HEADER_ROW`），之後共用 sheets.js 會補回被刪掉的分頁。
+- 同步時要多做的事（讀訂單紀錄、貼上的清單接上去、包貨紀錄、學蝦皮商品的鍵、揀貨中新進來的訂單）都在 `js/archive-sync.js` 的 `archiveStep`，`app.js` 開機時 `initArchiveSync()` 用 `sync.addSyncStep` 掛上去：在共用同步拿待同步修改之前跑，寫的東西跟這一輪一起送。
 - `js/inbox.js`：訂單紀錄的最後一段存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機（畫面馬上看得到），下次同步照分頁的標題順序接在最下面（`inbox.afterRead`，分頁少的欄位加在標題右邊）；
-  撈取時間＝貼上的時間、賣場照選的，所以貼上的就是那個賣場最新的一次撈取。
+  撈取時間＝貼上的時間、賣場照選的，所以貼上的就是那個賣場最新的一次撈取。`inbox.json` 可能上百萬字：不同步的表不套共用 db.js 的「一格最多 MAX_CELL 字」。
 - **訂單不會默默不見**：最新一次沒撈到、還沒包好、`LIFE.goneHours` 內（時間門檻都在 `js/order-state.js` 的 `LIFE`，文件不寫數字）的訂單是「待確認」（`order-state.allOrders` 的 state 'gone'，卡片標「待確認：訂單未出現在最近一次待出貨清單」，`view.goneTag`），請使用者按「寄出了」（＝包好了，扣庫存）或「取消了」（都要先確認）（`void:<訂單>` 勾選，不扣，留 `LIFE.voidDays` 天）。
   超過 `LIFE.goneHours` 沒確認的當作寄出了。勾選清理（`shippedOrders`）用「最後一次撈到」算離開清單多久，不是打勾的時間。
 
@@ -64,7 +67,8 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 
 ## 名稱、顏色
 
-名稱改 `js/config.js` 的 `APP_NAME`（安裝成 App 的名字另外在 `manifest.webmanifest`）；主題色改 `css/style.css` 的 `--accent` 一行。底色是奶油色亮色系（`:root`），主題色的深淺用 `color-mix` 跟著算。
+名稱改 `js/config.js` 的 `APP_NAME`（安裝成 App 的名字另外在 `manifest.webmanifest`）；主題色改 `css/site.css` 的 `--accent` 一行。底色是奶油色亮色系（`css/site.css` 的 `:root`），主題色的深淺用 `color-mix` 跟著算。
+顏色只能寫在 `:root` 的變數（`test/contrast.test.mjs` 會擋），主題色當底色用 `--accent-fill`／`--on-accent-fill`。共用樣式在 `css/style.css`（範本的，不要改），這個網站自己的規則都在 `css/site.css`。表格用範本的 `m-list`＋`data-m`（手機變卡片）、列印用 `print-table`。
 
 ## 商品與庫存（js/inventory.js 規則、js/stock.js 改庫存、js/catalog.js 改商品、js/lists.js 自訂清單、js/products-page.js 畫面）
 
@@ -73,7 +77,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
   畫面不要直接 `db.update('lots')`。數量變 0 的批會刪掉；`moved_at` 是最後一次減少的時間（算「多久沒動」）。沒填狀況 stock.js 自己補清單第一個。
 - **改商品走 `catalog.js`**（saveProduct／linkShopee／unlinkShopee／importPlan）：「一個蝦皮商品只能對到一個商品」在這裡檢查，哪個畫面寫都一樣。照片走 `photos.js`（add／remove／restore）。
 - 要寫進紀錄分頁的列都走 `js/logs.js`：存在 `pending_log` 表（會同步，哪台裝置都能送），同步時寫上去、成功才刪。揀貨紀錄也走這裡。
-- 狀況、異動原因、商品狀態、地點、標籤都是可以自己加的清單（settings `list.<名稱>`，預設在 `inventory.LIST_DEFAULTS`，讀寫用 `lists.js` 的 listOf／firstOf／saveList）：不要把選項寫死在畫面裡。
+- 狀況、異動原因、商品狀態、地點都是可以自己加的清單（settings `list.<名稱>`，名稱、說明、預設在 `config.js` 的 `LISTS`，讀寫用共用 `lists.js` 的 listOf／firstOf／saveList）：不要把選項寫死在畫面裡。
 - 篩選（`FILTER_GROUPS`）：每組選一個、組跟組是「而且」；數字是「這組改選這個」會剩幾個。要加新的篩選就加一組。
   商品頁每次重畫先 `productRows` 算好每個商品的篩選值、搜尋字、名稱、壓的錢，篩選、計數、排序、搜尋都用這份，不要在比較函式裡重算。
 - 蝦皮商品記在商品的 `shopee`（逗號分隔），**一個蝦皮商品記好幾個身分**（`keys.itemKeys`：選項ID、貨號、名稱｜規格），比對時任何一個對上就算：
@@ -86,7 +90,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
   品牌另外加減分、容量一樣加分不一樣大扣、規格字加分、同一個蝦皮商品ID 的別的規格對到的同品牌同名稱加分；≥ `MIN_SCORE` 才列，只猜不自動對。
   調規則時拿 `REALDATA/` 的樣本和盤點表跑一次看前幾名（12/14 樣本 10 個全部第一名猜中）。
 - 匯入只剩 AI 匯入（`js/stock-import.js` 的 `IMPORT_PROMPT`／`planFromAI`，純函式有測試）；寫進資料庫走 `catalog.importPlan` → `stock.importLots`（整批只排一次「匯入」異動）。
-  舊盤點表 CSV 的專用轉換用過一次就拿掉了（`HISTORY_TAB` 905 分頁留著）；整份搬家用設定頁的匯出／匯入 JSON。
+  舊盤點表 CSV 的專用轉換用過一次就拿掉了（舊表上的盤點歷史分頁 905 留著不動）；整份搬家用設定頁的匯出／匯入 JSON。
   `catalog.monthly_out`（推估每月賣幾件）是當時匯入算的，算「快賣完」（`daysLeft`）。
 - 商品照片（`js/photos.js`）：`photos` 表（sheetId 8）一張一列，canvas 壓成 JPEG、一張 ≤ 38000 字（試算表一格 5 萬字），一個商品最多 10 張，全部加起來上限約 1.5MB（`MAX_TOTAL_CHARS`）：瀏覽器全部約 5MB，照片表雖然自己一個 key（存不進去不會拖累別張），塞滿了別張表一樣沒空間。
   揀貨單、商品列表用第一張；沒有的話用蝦皮的商品圖（`catalog.image`，從蝦皮商品建立時帶的）。
@@ -102,9 +106,10 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
   `price_requests` 一張一列（單號＝申請的台灣時間到秒 1218-143205、狀態 open／done／cancelled、申請和完成的帳號、時間），`price_request_items` 一項一列（商品、哪個價格、申請時的價格、要改成多少、結果）。
 - 待做：包好時自動扣庫存（要先把蝦皮商品對好）；monthly_out 之後改用「庫存異動」裡的出貨算。
 
-## SCHEMA 的 sheetId
+## 試算表分頁的 sheetId（都在 `js/config.js`）
 
-settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9、shopee_items 10、price_requests 11、price_request_items 12；停用：3（第一版 products）、4（第一版 batches）。`EXTRA_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904；停用：蝦皮待出貨 900、盤點歷史 905（`LOG_TABS` 裡還認得）。只能新增、不能改號或重用。
+`TABLES`：settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9、shopee_items 10、price_requests 11、price_request_items 12（`inbox` 不同步）。`LOG_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904。`SYNC_META_TAB`：隱藏的 `_sync` 91（共用同步記版本）。停用（`RETIRED_SHEET_IDS`，舊表上的不動也不重用）：3（第一版 products）、4（第一版 batches）、900（蝦皮待出貨）、905（盤點歷史）。只能新增、不能改號或重用。
+舊資料怎麼還讀得進來（localStorage key、舊試算表、舊備份）由 `test/compat.test.mjs` 擋著：改資料表、分頁、備份格式時要一起過。
 
 ## 一定要遵守
 

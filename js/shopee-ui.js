@@ -126,7 +126,7 @@ function diffModal(shop) {
     ${modalHeader(`${shop}的價格不一樣（${list.length} 個）`)}
     <p class="form-hint">左邊是你記的${label}，右邊是蝦皮上的。勾的會改成蝦皮的價格，記在價格紀錄。先幫你勾了在賣的；盒損、即期、出清的規格不算。
       好幾個規格價格不同的，自己選一個或不改。</p>
-    <div class="table-wrap"><table><thead><tr><th>商品</th><th>狀態</th><th class="num">${label}</th><th>改成</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="m-list"><thead><tr><th data-m="top">商品</th><th>狀態</th><th class="num">${label}</th><th data-m="act">改成</th></tr></thead><tbody>
       ${list.map(row).join('')}</tbody></table></div>
     <div class="form-actions"><span class="spacer"></span>
       <button type="button" class="btn btn-outline" data-action="close-modal">先不改</button>

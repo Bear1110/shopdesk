@@ -1,0 +1,629 @@
+/* 賣場小星星自己的樣式。css/style.css 是 reze-helper 共用的（tools/sync.mjs 同步過來），不要改它：
+   要換顏色就在這裡的 :root 蓋過 token，要加樣式就寫在這裡。載入順序在 style.css 後面。
+   顏色只寫在 :root（test/contrast.test.mjs 會擋寫死在別處的色碼，也會檢查文字對比）。 */
+
+/* --- 顏色與尺寸：主題色改 --accent 就好 --- */
+:root {
+  /* 設計 token（docs/ui-guidelines.md）：暖灰底、白卡、焦橘主色。文字顏色在底色和卡片上都過 WCAG AA（4.5:1）。
+     主題色改 --accent 一行就好，hover／淡色用 color-mix 跟著算 */
+  --bg-primary: #f6f5f2;
+  --bg-secondary: #fbfaf8;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f3f1ec;
+  --bg-input: #faf9f6;
+  --border-color: #e4e1da;
+  --border-light: #cfcac0;
+
+  --text-primary: #252525;
+  --text-secondary: #626262;
+  --text-muted: #707070; /* 白底 4.9:1、底色 4.5:1：再淡就不能拿來寫字 */
+  --text-heading: #1d1d1d;
+
+  --accent: #b45326; /* 白字在上面 5:1 */
+  /* 舊瀏覽器（iOS 16.2、Chrome 111 以前）不認得 color-mix：用前一行（hover 同主題色、沒有淡底），不寫死顏色才不會跟主題色不一致 */
+  --accent-hover: var(--accent);
+  --accent-hover: color-mix(in srgb, var(--accent) 82%, #000);
+  --accent-subtle: transparent;
+  --accent-subtle: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-shadow: transparent;
+  --accent-shadow: color-mix(in srgb, var(--accent) 30%, transparent);
+
+  --green: #16794f;
+  --green-bg: rgba(22, 121, 79, 0.1);
+  --red: #b42318;
+  --red-bg: rgba(180, 35, 24, 0.08);
+  --yellow: #b7791f; /* 框線、圖示用（3:1 夠）；字用 --yellow-ink */
+  --yellow-ink: #8a5a12; /* 黃色的字：淡黃底上也過 4.5:1 */
+  --yellow-bg: rgba(183, 121, 31, 0.12);
+  --yellow-line: rgba(183, 121, 31, 0.4); /* 提醒框的框線 */
+  --on-accent: #ffffff; /* 實心按鈕（主色、紅、綠）上的字 */
+  --print-ink: #000; /* 列印的單子：白紙黑字，不跟主題 */
+  --print-paper: #fff;
+  --print-line: #999;
+
+  --no-data-fill: repeating-linear-gradient(135deg, var(--border-color) 0 2px, transparent 2px 6px); /* 統計圖「沒有資料」的斜線 */
+  --shadow: 0 2px 12px rgba(90, 70, 40, 0.08);
+  --shadow-lg: 0 8px 32px rgba(90, 70, 40, 0.16);
+  --overlay: rgba(60, 45, 25, 0.35); /* 彈出視窗後面蓋住頁面的那層 */
+  --overlay-strong: rgba(0, 0, 0, 0.55); /* 照片上的按鈕底 */
+  --on-overlay: #fff;
+
+  /* 賣場的顏色（.shop-c0…c4：賣場標籤的圓點、統計圖的分段） */
+  --shop-c0: #3b7dd8;
+  --shop-c1: #c2416b;
+  --shop-c2: #2a9d8f;
+  --shop-c3: #8a5cc7;
+  --shop-c4: #b0892a;
+  --divider: var(--border-color); /* 列與列之間：亮色系用跟卡片邊框一樣的 */
+
+  /* 字級與版面（共用 style.css 的預設是 14px、1.05rem） */
+  --font-size: 15px;
+  --card-title: 1.2rem;
+  color-scheme: light;
+}
+/* --- 導覽列上的目前賣場（view.drawShopCtx）：全部賣場時淡淡的；選了某個賣場時主色框＋色點，換頁也一直看得到。下拉選單透明蓋在上面 --- */
+.shop-ctx { position: relative; flex-shrink: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; margin-left: 0.5rem; padding: 5px 10px; border: 1px solid var(--border-color); border-radius: 999px; font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; cursor: pointer; }
+.shop-ctx-k { font-size: 0.75rem; color: var(--text-muted); }
+.shop-ctx-v { min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-primary); }
+.shop-ctx-caret { font-size: 0.7rem; color: var(--text-muted); }
+.shop-ctx:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 透明下拉選單同 .seg-more select */
+@media (hover: hover) {
+  .shop-ctx:hover { border-color: var(--accent); }
+}
+.shop-ctx.on { border-color: var(--accent); background: var(--accent-subtle); }
+.shop-ctx.on .shop-ctx-v { color: var(--accent-hover); }
+.shop-ctx.on .shop-ctx-v::before { display: inline-block; margin-right: 5px; }
+.alert-row.alert-note { background: var(--bg-input); }
+.alert-row.alert-note > .i { color: var(--text-secondary); }
+.alert-row .tag { margin-right: 4px; }
+/* 待確認對應：蝦皮名稱、對到的商品並排（窄的時候上下） */
+.match-compare { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; }
+.match-compare dt { color: var(--text-secondary); white-space: nowrap; }
+.match-compare dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.alerts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.list-toolbar .search-input { flex: 1 1 14rem; max-width: none; margin: 0; }
+.list-toolbar .sort-select { width: auto; flex: 0 0 auto; margin: 0; }
+/* 沒有框的次要動作（取消申請、在蝦皮開啟）：看起來像連結 */
+.btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid transparent; }
+@media (hover: hover) {
+  .btn-ghost:hover { color: var(--accent); }
+}
+.shop-ctx select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.settings-row .filter-chips, .product-main .filter-chips { margin: 6px 0 0; }
+/* 新手三步驟（view.onboarding）：做好的打勾變淡、現在這一步有框 */
+.onboarding { padding: 8px 4px; }
+.onboarding h4 { margin: 0 0 12px; font-size: 1.05rem; }
+.onb-step .settings-actions { margin: 10px 0 0; flex-wrap: wrap; }
+.card > .settings-row:first-child { border-top: none; padding-top: 0; }
+/* ============================================================
+   手機 < 600px：分頁移到下方、表單全螢幕、表格在卡片裡左右滑且第一欄固定
+   ============================================================ */
+@media (max-width: 599px) {
+/* 標題列的按鈕只留圖示（按鈕有 aria-label）：賣場分頁和按鈕擠得下一行。不叫 .btn-text：共用 style.css 的 .btn-text 是像連結的按鈕 */
+  .btn-label { display: none; }
+  .header-actions:has(.seg-select) .btn-label { display: inline; }
+}
+.pick-list { display: flex; flex-direction: column; gap: 6px; }
+/* 可以打勾的一列（揀貨單 .pick-row、包貨模式 .pack-item）：按鈕外觀一樣，排法各自 */
+.pick-row, .pack-item {
+  width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: var(--text-primary); cursor: pointer;
+  background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+}
+.pick-row { display: grid; grid-template-columns: 28px 64px 1fr auto; align-items: center; gap: 10px; }
+@media (hover: hover) {
+  .pick-row:hover { border-color: var(--accent); }
+}
+/* 欄位：打勾｜（地點：只有「已揀好」那段）｜（照片：這張單有照片才有）｜商品｜數量 */
+.pick-row.with-loc { grid-template-columns: 28px 4.2rem 64px 1fr auto; }
+.no-thumb .pick-row { grid-template-columns: 28px 1fr auto; }
+.no-thumb .pick-row.with-loc { grid-template-columns: 28px 4.2rem 1fr auto; }
+/* 照地點分段：分段標題是地點＋幾種幾件；揀好的收在最下面 */
+.pick-group { display: flex; flex-direction: column; gap: 6px; }
+.pick-group + .pick-group { margin-top: 8px; }
+.pick-group h4 { display: flex; align-items: baseline; gap: 8px; margin: 4px 2px 0; font-size: 1rem; color: var(--accent); }
+.pick-group h4 small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+.pick-done { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.pick-done > summary { cursor: pointer; padding: 8px 2px; color: var(--green); font-weight: 600; }
+.pick-done[open] > summary { margin-bottom: 6px; }
+.pick-check { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border-light); display: grid; place-items: center; color: transparent; }
+.pick-check .i, .pick-check svg { width: 14px; height: 14px; margin: 0; }
+.pick-loc { font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pick-main { display: flex; flex-direction: column; min-width: 0; }
+.pick-main b { overflow-wrap: anywhere; }
+.pick-qty { display: flex; flex-direction: column; align-items: flex-end; }
+.pick-qty b { font-size: 1.25rem; color: var(--text-heading); }
+.pick-qty small { color: var(--text-muted); font-size: 0.75rem; }
+.pick-row.done { opacity: 0.55; }
+/* 揀貨單一列外面包一層：右下角「N 單」是連到訂單頁的連結，蓋在按鈕上（按鈕裡不能放連結），位置由按鈕裡的 .pick-orders-slot 留著 */
+.pick-item { display: grid; }
+/* 列和「N 單」放同一格（疊著），下面的「找不到、不夠？」自己一列：膠囊永遠貼著列的右下角 */
+.pick-item > .pick-row, .pick-item > .pick-orders { grid-area: 1 / 1; }
+.pick-orders-slot { visibility: hidden; }
+.pick-orders-slot, .pick-orders { display: inline-block; padding: 2px 8px; font-size: 0.75rem; border-radius: 999px; }
+/* 揀貨單的「找不到、不夠？」：列下面一個小按鈕（點的範圍 44px 高） */
+/* 揀貨單「新進來 N 筆也要這個」：列下面一行，右邊「加進這批」 */
+.pick-more { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--yellow-ink); font-size: 0.88rem; }
+.pick-more > .i { flex: none; }
+.pick-more > span { flex: 1; min-width: 0; }
+.pick-issue-btn { justify-self: end; margin: 2px 0 0; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--text-secondary); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pick-issue-btn:focus-visible { border-radius: var(--radius-sm); }
+/* 焦點框用全站的（檔案最下面） */
+.tag .i { width: 0.9em; height: 0.9em; margin-right: 2px; vertical-align: -0.1em; }
+/* 小膠囊，點的範圍往外多 8px（手指點得到） */
+.pick-orders { position: relative; align-self: end; justify-self: end; margin: 0 12px 10px 0; color: var(--accent); background: var(--accent-subtle); text-decoration: none; }
+.pick-orders::after { content: ''; position: absolute; inset: -8px; }
+.order-actions { gap: 6px; flex-wrap: wrap; }
+.o-act { white-space: nowrap; text-align: right; }
+.o-act .btn + .btn, .o-act a + .btn { margin-left: 6px; }
+.order-items li { align-items: center; }
+.order-items .thumb { width: 32px; height: 32px; flex: none; }
+.order-items li > span { flex: 1; }
+.done > .pick-check { background: var(--green); border-color: var(--green); color: var(--on-accent); }
+.pick-row.done .pick-main b { text-decoration: line-through; }
+.order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+/* 訂單的期限色條：.today／.late／.done 只決定顏色（--urgency），卡片、清單各自決定畫在哪 */
+.order-card.today, .order-table tr.today { --urgency: var(--yellow); }
+.order-card.late, .order-table tr.late { --urgency: var(--red); }
+.order-card.done, .order-table tr.done { --urgency: var(--green); }
+.order-card { background: var(--bg-input); border: 1px solid var(--border-color); border-left: 3px solid var(--urgency, var(--border-light)); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.order-card.done { opacity: 0.55; }
+.order-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.order-no { font: inherit; font-weight: 600; font-family: ui-monospace, Consolas, monospace; color: var(--text-heading); background: none; border: none; padding: 0; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
+@media (hover: hover) {
+  .order-no:hover { color: var(--accent); }
+}
+.order-items { list-style: none; display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
+.order-items li { display: flex; justify-content: space-between; gap: 8px; }
+.order-items li > span { min-width: 0; overflow-wrap: anywhere; }
+.picked > .item-label::before { content: '✓ '; color: var(--green); }
+/* 包貨要注意的（貨到付款、備註）：有底色的一塊，一眼看到 */
+.order-alert { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--text-primary); font-size: 0.9rem; overflow-wrap: anywhere; }
+.order-alert .i { flex: none; margin: 2px 0 0; color: var(--yellow); }
+.order-alert b { color: var(--yellow-ink); }
+/* 出貨區的包貨（pack-page.js）：一筆訂單、大字、一個商品一顆可以打勾的按鈕（照片大、數量大，2 件以上紅字） */
+.pack-nth { margin: 0 0 6px; font-size: 0.85rem; color: var(--text-secondary); }
+.pack-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.25rem; margin-bottom: 2px; }
+.pack-items { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
+.pack-item { display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 1.05rem; }
+.pack-item .item-label { flex: 1; min-width: 0; }
+.pack-item .thumb, .pick-row .thumb { width: 64px; height: 64px; flex: none; }
+/* 揀貨、包貨的照片大一點：好認、好點（手機揀貨單 60，在下面） */
+.pack-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pack-qty { font-size: 1.6rem; color: var(--text-heading); }
+.pack-qty.many { color: var(--red); }
+.pack-loc { align-self: flex-start; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); background: var(--bg-card); border-radius: 4px; padding: 0 6px; }
+.pack-loc.go { color: var(--on-accent-fill); background: var(--accent-fill); font-size: 0.9rem; padding: 1px 8px; }
+.pack-unpicked { margin: 6px 0; font-size: 0.9rem; color: var(--text-secondary); }
+.pack-head .order-no { font-size: 1.5rem; }
+.pack-dock { display: flex; gap: 10px; margin-top: 12px; }
+.pack-dock .btn { padding: 14px 16px; font-size: 1.05rem; }
+.pack-dock .btn-primary { flex: 1; justify-content: center; }
+.pack-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 8px; }
+.pack-find { margin-top: 4px; }
+.pack-find input { width: 100%; }
+.pack-row-no mark { color: inherit; background: var(--accent-subtle); box-shadow: 0 0 0 2px var(--accent-subtle); border-radius: 3px; }
+.pack-row.hit { background: var(--accent-subtle); border-radius: var(--radius-sm); box-shadow: inset 3px 0 0 var(--accent); }
+.pack-row.hit mark { background: var(--accent-fill); color: var(--on-accent-fill); box-shadow: 0 0 0 2px var(--accent); }
+/* 換到下一筆：淡入、往上滑一點（不然內容直接換掉，看起來像沒動）；清單上正在包的那列也亮一下 */
+.pack-enter { animation: fadeIn 0.28s ease-out; }
+.pack-enter ~ .pack-queue .pack-row.cur { animation: packRowOn 0.6s ease-out; }
+@keyframes packRowOn { from { background: var(--accent-fill); } }
+@media (prefers-reduced-motion: reduce) {
+  .pack-enter, .pack-enter ~ .pack-queue .pack-row.cur { animation: none; }
+}
+.pack-rows { display: flex; flex-direction: column; }
+.pack-queue > .stat-h:first-child { margin-top: 0; }
+.pack-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; padding: 10px 6px; text-align: left; font: inherit; color: var(--text-primary); background: none; border: 0; border-bottom: 1px solid var(--border-color); cursor: pointer; }
+@media (hover: hover) {
+  button.pack-row:hover { background: var(--bg-input); }
+}
+.pack-row.cur { background: var(--accent-subtle); border-radius: var(--radius-sm); }
+.pack-row-no { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-heading); }
+.pack-row-what { flex: 1 1 6em; min-width: 0; font-size: 0.88rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.pack-row-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+/* 標籤靠右一起換行，不會一顆掉到編號下面 */
+.pack-row-tags:empty { display: none; }
+.pack-row.done { cursor: default; }
+.pack-row.done .pack-row-no, .pack-row.done .pack-row-what { opacity: 0.6; }
+.pack-row[hidden] { display: none; }
+/* 手機：上面進度和找訂單、正在包的那筆、下面清單；電腦：左邊進度＋清單，右邊正在包的那筆 */
+.pack-layout { display: grid; gap: 0 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .pack-layout { grid-template-columns: 340px minmax(0, 1fr); grid-template-areas: 'top cur' 'queue cur'; align-items: start; }
+  .pack-top { grid-area: top; }
+  .pack-cur { grid-area: cur; }
+  .pack-queue { grid-area: queue; }
+}
+/* 出貨區上面的揀貨／包貨分頁 */
+/* 出貨總覽（view.shipOverview）：待揀／待包／待確認三張可以點的卡。沒事的變淡、寫 ✓（不只靠顏色） */
+.ship-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ship-card { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary, inherit); text-decoration: none; min-width: 0; }
+@media (hover: hover) {
+  .ship-card:hover { border-color: var(--accent); }
+}
+.ship-card-label { font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; }
+.ship-card b { font-size: 1.6rem; line-height: 1.15; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.ship-card b small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+.ship-card-sub { font-size: 0.78rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ship-card.warn { border-color: var(--yellow); background: var(--yellow-bg); }
+.ship-card.done b { color: var(--text-secondary); }
+@media (max-width: 420px) {
+  .ship-card { padding: 8px; }
+  .ship-card b { font-size: 1.3rem; }
+}
+.ship-tabs { margin-bottom: 12px; background: var(--bg-card); }
+.ship-tabs .chart-type-btn { padding: 9px 0; font-size: 0.95rem; }
+.ship-tabs .chart-type-btn small { margin-left: 6px; font-size: 0.78rem; opacity: 0.85; }
+/* 揀完了：下一步去賣家中心印出貨單、開始包 */
+.ship-picked { margin: 14px 0 0; padding: 14px; border-radius: var(--radius); background: var(--bg-input); text-align: center; }
+.ship-picked-title { font-size: 1.1rem; font-weight: 700; color: var(--green); }
+.ship-picked-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+/* 開始揀貨選訂單 */
+.batch-modal { max-width: 560px; }
+.batch-orders { max-height: 50vh; overflow: auto; margin: 8px 0; border-top: 1px solid var(--border-color); }
+.batch-order { margin: 0; padding: 8px 2px; border-bottom: 1px solid var(--border-color); align-items: flex-start; }
+.batch-order > span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.batch-order small { flex-basis: 100%; color: var(--text-secondary); overflow-wrap: anywhere; }
+.pack-item.done { opacity: 0.6; border-color: var(--green); }
+.order-count { font-size: 0.85rem; font-weight: 600; color: var(--accent-hover); margin-top: 2px; }
+.order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+.prompt-text { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px; color: var(--text-primary); max-height: 320px; overflow: auto; }
+/* 揀貨單上面：「今天要出」膠囊和摘要擠同一行（手機上第一個商品才不會掉到螢幕下半） */
+.pick-stats { margin-bottom: 8px; }
+.pick-due { margin: 10px 0 0; }
+/* 對到的商品：蝦皮的長名稱只是參考，一行就好（列短一點，手機一個畫面看得到更多種；完整的在 title） */
+.pick-shopee { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 599px) {
+  .pick-row { grid-template-columns: 24px 60px 1fr auto; gap: 8px; padding: 10px; }
+  .pick-row.with-loc { grid-template-columns: 24px 2.8rem 60px 1fr auto; }
+  .no-thumb .pick-row { grid-template-columns: 24px 1fr auto; }
+  .no-thumb .pick-row.with-loc { grid-template-columns: 24px 2.8rem 1fr auto; }
+  .pick-row .thumb { width: 60px; height: 60px; }
+}
+/* 列印的揀貨單 */
+.print-sheet { font-size: 11pt; color: var(--print-ink); }
+.print-sheet h2 { font-size: 16pt; margin-bottom: 2mm; }
+.print-sheet p { margin-bottom: 4mm; }
+.print-sheet table { width: 100%; border-collapse: collapse; }
+.print-sheet th, .print-sheet td { border: 1px solid var(--print-line); padding: 2mm 3mm; text-align: left; vertical-align: top; color: var(--print-ink); background: var(--print-paper); }
+.print-sheet .num { text-align: right; }
+.print-sheet .print-box { width: 8mm; font-size: 14pt; text-align: center; }
+.pick-loc.none { color: var(--text-muted); }
+.order-no.order-sub { font-weight: 400; color: var(--text-secondary); font-size: 0.85rem; }
+/* 訂單清單（表格）：期限顏色畫在第一欄左邊，跟卡片一樣 */
+.order-table td { vertical-align: top; }
+.order-table td:first-child { border-left: 3px solid var(--urgency, transparent); }
+.order-head:empty { display: none; }
+.order-table .order-head, .order-table .order-shop { margin: 2px 0; }
+/* 訂單卡、包貨視窗最上面（orderTop）：訂單編號＋賣場短名同一行 */
+.order-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.order-total { margin-left: auto; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.order-table .order-total { display: block; margin-top: 2px; }
+.order-table .o-items { white-space: normal; min-width: 12rem; overflow-wrap: anywhere; }
+.order-table .order-alert { font-size: 0.8rem; }
+/* 揀貨預覽（還沒開始揀貨、下一批）：只能看 */
+.pick-list.preview .pick-row, .pick-row[aria-disabled="true"] { cursor: default; color: var(--text-primary); }
+.tag-link { cursor: pointer; }
+/* 揀貨列、包貨品項裡另外能點的（照片放大、名稱旁的 ›）：點其他地方是打勾 */
+.pick-thumb, .pick-go { cursor: pointer; }
+/* 照片放大（view.zoomPhoto）：照片撐滿寬、字大 */
+.photo-big { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: var(--radius); background: var(--bg-card); }
+.photo-sub { margin: 10px 0 0; font-size: 1rem; }
+.photo-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; font-size: 1.15rem; }
+.photo-facts b { font-size: 1.4rem; color: var(--text-heading); }
+.photo-modal .form-actions .btn { padding: 12px 18px; font-size: 1.05rem; }
+.pick-go { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0; vertical-align: middle; border-radius: 50%; color: var(--accent); }
+.pick-go .i { margin: 0; }
+@media (hover: hover) {
+  .pick-go:hover { background: var(--accent-subtle); }
+  .pick-thumb:hover .thumb { outline: 2px solid var(--accent); }
+}
+@media (hover: hover) {
+  .tag-link:hover { text-decoration: underline; }
+}
+.pick-list.preview .pick-check { visibility: hidden; }
+@media (hover: hover) {
+  .pick-list.preview .pick-row:hover { border-color: var(--border-color); }
+}
+details.guide .pick-list { margin-top: 8px; }
+/* 揀貨中「下一批」：跟這批隔開（分隔線＋有底色的標題列），預設收起來 */
+.next-batch { margin-top: 18px; padding-top: 14px; border-top: 2px dashed var(--border-light); }
+.next-batch > summary { list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; cursor: pointer;
+  padding: 12px 14px; border-radius: var(--radius-sm); background: var(--yellow-bg); border: 1px solid var(--yellow-line); }
+.next-batch > summary::-webkit-details-marker { display: none; }
+.next-batch-title { font-weight: 700; color: var(--text-heading); display: inline-flex; align-items: center; gap: 6px; }
+.next-batch-note { margin-left: auto; color: var(--text-secondary); font-size: 0.85rem; display: inline-flex; align-items: center; gap: 4px; }
+.next-batch-arrow { display: inline-flex; transition: transform var(--transition); }
+.next-batch[open] .next-batch-arrow { transform: rotate(90deg); }
+.next-batch .pick-list { margin-top: 10px; opacity: 0.85; }
+@media (hover: hover) {
+  .next-batch > summary:hover { border-color: var(--yellow); }
+}
+/* 開始揀貨／結束這批：清單上下一整條的大按鈕（手機上好按、不用捲回頂端） */
+/* 這批的其他操作（pick-page batchOps）：清單最下面一排次要按鈕，沒揀完時不給醒目的「結束」 */
+.batch-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 4px; padding-top: 12px; border-top: 1px dashed var(--border-color); }
+.batch-ops .form-hint { flex: 1 1 12em; margin: 0; }
+.batch-cta { display: flex; width: 100%; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 12px 0; padding: 14px 16px; font-size: 1.1rem; font-weight: 700; border-radius: var(--radius); }
+.batch-cta .i, .batch-cta svg { width: 20px; height: 20px; }
+.batch-cta small { font-size: 0.85rem; font-weight: 500; opacity: 0.9; }
+/* 在哪種底色上都看得到 */
+.pf-groups { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.pf-group { display: flex; gap: 10px; align-items: baseline; }
+.pf-label { flex: none; width: 3.2rem; font-size: 0.8rem; color: var(--text-muted); }
+.pf-group .filter-chips { margin-bottom: 0; }
+.pf-more { border-style: dashed; }
+.product-list { display: flex; flex-direction: column; gap: 6px; }
+.product-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px;
+  background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); color: var(--text-primary); }
+@media (hover: hover) {
+  .product-row:hover { border-color: var(--accent); color: var(--text-primary); }
+}
+.product-main { display: flex; flex-direction: column; min-width: 0; }
+.product-main b { overflow-wrap: anywhere; }
+.product-main .text-muted { font-size: 0.8rem; }
+.product-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.product-tags:empty { display: none; }
+/* 賣場：色點＋名稱（view.shopTag）。揀貨列下面一排「甲店 6 · 乙店 2」 */
+.shop-split { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.shop-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; vertical-align: middle; }
+.shop-tag::before, .shop-dot .seg-label::before, .shop-ctx.on .shop-ctx-v::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
+.shop-tag b { font-size: 0.95rem; }
+/* 賣場名很長時：標籤和上面的賣場分頁都截斷成「…」，不撐寬、不折行（滑過看全名） */
+.shop-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#shop-tab + .seg-select { flex-wrap: nowrap; max-width: 100%; }
+#shop-tab + .seg-select button { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 賣場分頁：● 名稱（色點同上面賣場標籤），下面小字寫哪時更新、還沒進來的黃色（view.shopTabs runs） */
+.shop-dot .seg-label { padding-left: 2px; }
+/* 選著時色點的白邊不被切掉 */
+.active.shop-dot .seg-label { font-weight: 600; }
+/* 選著的賣場名加粗：比只靠底色更看得出選的是哪個 */
+.shop-dot .seg-label::before { display: inline-block; margin-right: 5px; vertical-align: 0; }
+.active.shop-dot .seg-label::before { box-shadow: 0 0 0 1.5px var(--bg-card), 0 0 0 2.5px var(--border-light); }
+/* 選著的底色是主色：色點加白邊（外面再一圈淡黑）才看得到，換主色也一樣 */
+.shop-dot.late:not(.active) .seg-sub { color: var(--yellow-ink); opacity: 1; font-weight: 600; }
+.shop-dot.late.active .seg-sub { opacity: 1; font-weight: 600; }
+/* 訂單裡對到自己商品的：下面一行小字寫蝦皮的名稱 */
+.item-shopee { display: block; font-size: 0.8rem; }
+/* 讀取中的按鈕（重新讀取）：圖示轉圈、不能按 */
+.data-status .ds-busy .i { animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .data-status .ds-busy .i { animation: none; }
+}
+/* 資料狀態（view.dataStatus）：每個賣場一段、試算表一段，窄的時候換行 */
+.data-status { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: -4px 0 10px; padding: 0; font-size: 0.82rem; color: var(--text-secondary); }
+.data-status li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.data-status li:empty { display: none; }
+.data-status .shop-tag { font-size: inherit; color: var(--text-secondary); max-width: 14em; }
+.data-status .ds-ok { color: var(--green); }
+.data-status .ds-late { color: var(--yellow-ink); font-weight: 600; }
+.data-status .ds-bad { color: var(--red); font-weight: 600; }
+/* 賣場的顏色：照順序給，跑過 dataviz 的 validate_palette（色弱也分得開、在淺色底上夠清楚）；避開主色（橘），不然選著的分頁上色點看不到 */
+.shop-c0 { --shop: var(--shop-c0); }
+.shop-c1 { --shop: var(--shop-c1); }
+.shop-c2 { --shop: var(--shop-c2); }
+.shop-c3 { --shop: var(--shop-c3); }
+.shop-c4 { --shop: var(--shop-c4); }
+.shop-cx { --shop: var(--text-secondary); }
+/* 商品列表：品牌跟名稱同一行（少一行，一個畫面看得到多一點）；沒庫存的數量淡掉 */
+.product-brand { font-weight: 500; color: var(--text-secondary); }
+.product-qty.zero b { color: var(--text-muted); }
+.product-qty small { font-size: 0.75rem; color: var(--text-muted); }
+/* 商品頁版面：不用撐滿寬螢幕（數量離名稱太遠） */
+.products-page { max-width: 1080px; margin: 0 auto; }
+.pf-adv { flex: none; }
+.pf-adv.on { border-color: var(--accent); color: var(--accent-hover); }
+.pf-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+.pf-quick .filter-chips { margin-bottom: 0; }
+.pf-quick .filter-chips + .filter-chips { padding-left: 12px; border-left: 1px solid var(--border-color); }
+/* 狀態｜提醒 中間一條線 */
+@media (max-width: 599px) {
+  .pf-quick .filter-chips { flex-wrap: nowrap; flex: none; }
+/* 一列左右滑（.chips-scroll），兩組之間不折行 */
+}
+#pf-more { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-input); }
+.pf-current { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 4px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+.pf-current b { color: var(--accent-hover); font-weight: 600; }
+.pf-current a { margin-left: auto; }
+.pf-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 14px 0 8px; padding-top: 14px; border-top: 1px solid var(--border-color); font-size: 0.85rem; }
+.pf-list-head b { color: var(--text-heading); }
+/* 價格：常常要調、要一眼看到 */
+.product-price { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 1.05rem; font-weight: 700; color: var(--accent-hover); margin-top: 2px; }
+.product-price small { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-right: 4px; }
+.price-box > .form-hint { flex-basis: 100%; margin: 0; }
+.price-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radius-sm); background: var(--accent-subtle); }
+.price-big { display: flex; gap: 24px; flex-wrap: wrap; }
+.price-big div { display: flex; flex-direction: column; }
+.price-big span, .rp-shop { font-size: 0.8rem; color: var(--text-secondary); }
+.price-big b { font-size: 1.5rem; color: var(--text-heading); line-height: 1.2; }
+.price-big .sell b { color: var(--accent-hover); }
+.price-big .cost { align-self: flex-end; }
+.price-big .cost b { font-size: 1.05rem; font-weight: 600; color: var(--text-secondary); }
+.sales-box { background: var(--bg-input); flex-direction: column; align-items: stretch; margin-bottom: 4px; }
+.sales-box .price-big b { font-size: 1.25rem; }
+.sales-box .form-hint { margin: 6px 0 0; }
+.price-history { margin: -4px 0 12px; font-size: 0.85rem; }
+.price-history summary { cursor: pointer; color: var(--text-secondary); }
+.price-history ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+/* 調價申請（js/reprice-ui.js） */
+.reprice-list { display: flex; flex-direction: column; gap: 10px; }
+.reprice-req { padding: 12px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); }
+.reprice-req.open { border-color: color-mix(in srgb, var(--yellow) 45%, var(--border-color)); }
+.reprice-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.reprice-when { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 0.8rem; color: var(--text-secondary); }
+.reprice-when > span { white-space: nowrap; }
+/* 申請、完成各一段，換行也是整段換 */
+.reprice-note { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--bg-card); font-size: 0.88rem; }
+.reprice-items { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.reprice-items li, .reprice-items .inline-check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 4px 0; font-size: 0.9rem; }
+.reprice-items .inline-check { flex: 1; }
+.reprice-name { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.reprice-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reprice-price b { color: var(--accent-hover); }
+.reprice-tip { margin: 8px 0 0; }
+.reprice-ok { color: var(--green); font-weight: 600; white-space: nowrap; }
+.reprice-ok .i { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
+.reprice-why { flex-basis: 100%; padding-left: 1.6rem; color: var(--text-secondary); font-size: 0.8rem; }
+.reprice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.reprice-cancel { margin-right: auto; padding-left: 0; }
+/* 取消申請靠左、像連結 */
+.rp-results { margin: 6px 0; }
+.rp-results:empty { display: none; }
+.rp-picked { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rp-picked li { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-input); }
+.rp-picked-row { display: flex; align-items: flex-start; gap: 12px; }
+.rp-picked-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rp-picked-row .chip-x { flex: none; margin-top: 2px; }
+/* 一個賣場一行：拍賣  $97  →  [改成多少]。現在的價格是填的基準，要看得清楚 */
+.rp-prices { display: grid; grid-template-columns: auto auto auto minmax(6rem, 12rem); align-items: center; justify-content: start; gap: 6px 10px; }
+.rp-prices label { display: contents; }
+.rp-col { font-size: 0.75rem; color: var(--text-secondary); }
+.rp-now { font-size: 1.1rem; font-weight: 700; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.rp-arrow { color: var(--text-secondary); }
+.rp-prices input { width: 100%; }
+.rp-specs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.rp-reason { width: 100%; font-size: 0.85rem; }
+.rp-hit { display: flex; align-items: center; gap: 6px; }
+.rp-hit .sheet-choice { flex: 1; min-width: 0; }
+.rp-hit .btn { flex: none; }
+/* 商品詳細：對到的蝦皮規格（價格、庫存），js/shopee-ui.js */
+.shopee-items { margin: 4px 0 8px; font-size: 0.85rem; }
+.shopee-items ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.price-history .price-note { display: inline-block; max-width: 100%; padding: 0 6px; border-radius: 4px; background: var(--accent-subtle); }
+/* 放不下整塊換行，不會底色斷成兩截 */
+.product-locs { font-size: 0.8rem; text-align: right; max-width: 18rem; }
+.product-qty { display: flex; flex-direction: column; align-items: flex-end; min-width: 3.5rem; }
+.product-qty b { font-size: 1.25rem; color: var(--text-heading); }
+.product-qty small { color: var(--text-muted); font-size: 0.75rem; }
+.back-link a { display: inline-flex; align-items: center; gap: 2px; }
+.chip-x .i { margin: 0; vertical-align: 0; }
+.lot-list { display: flex; flex-direction: column; gap: 6px; }
+.lot-row { display: grid; grid-template-columns: 4rem 1fr auto; gap: 12px; align-items: center; padding: 10px 12px;
+  background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.lot-qty { display: flex; flex-direction: column; align-items: center; }
+.lot-qty b { font-size: 1.3rem; color: var(--text-heading); }
+.lot-qty small { color: var(--text-muted); font-size: 0.75rem; }
+.lot-main { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.lot-main .text-muted { flex-basis: 100%; font-size: 0.8rem; }
+.lot-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 599px) {
+  .product-row { grid-template-columns: 1fr auto; }
+  .product-locs { grid-column: 1 / -1; grid-row: 2; text-align: left; max-width: none; }
+  .lot-row { grid-template-columns: 3.2rem 1fr; }
+  .lot-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .pf-group { gap: 6px; }
+  .pf-label { width: 2.6rem; }
+}
+.import-summary { margin: 12px 0; display: flex; flex-direction: column; gap: 4px; }
+#imp-kind + .seg-chips, #imp-sheet, #imp-ai { margin-bottom: 10px; }
+.more-rows { width: 100%; margin-top: 6px; }
+/* 清單下面的「再顯示」（view.moreBtn） */
+/* 商品照片 */
+.product-row.has-photo { grid-template-columns: 48px 1fr auto auto; }
+/* 電腦上排成表格（有欄位名稱）：照片、商品、本站價格、地點・數量、庫存；手機是卡片（價格寫在名稱下面） */
+.product-head, .product-pricecol, .product-thumb-none { display: none; }
+@media (min-width: 900px) {
+  .product-head, #pf-list .product-row, #pf-list .product-row.has-photo { grid-template-columns: 48px minmax(0, 1fr) 150px minmax(120px, 220px) 72px; }
+  .product-head { display: grid; gap: 12px; padding: 0 13px 4px; font-size: 0.8rem; color: var(--text-secondary); font-weight: 600; }
+  .product-head span:last-child { text-align: right; }
+  .product-pricecol { display: block; }
+  .product-pricecol .product-price { margin: 0; }
+  .product-main > .product-price { display: none; }
+  .product-thumb-none { display: block; width: 48px; }
+  .product-locs { text-align: left; }
+}
+.product-thumb { width: 48px; height: 48px; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.photo-grid figure { position: relative; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-input); border: 1px solid var(--border-color); }
+.photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer;
+  display: grid; place-items: center; background: var(--overlay-strong); color: var(--on-overlay); }
+.photo-x svg { width: 14px; height: 14px; }
+@media (max-width: 599px) {
+  .product-row.has-photo { grid-template-columns: 48px 1fr auto; }
+  .product-row.has-photo .product-locs { grid-column: 2 / -1; }
+}
+/* 設定頁「AI agent 什麼時候撈」：24 個鐘點分四排（js/settings-page.js 的 clockFace），Material 的篩選膠囊：選中的淡色底＋打勾 */
+.hour-grid { display: grid; grid-template-columns: auto repeat(6, minmax(0, 1fr)); gap: 6px 6px; align-items: center; margin: 12px 0 4px; max-width: 460px; }
+.hour-part { color: var(--text-muted); font-size: 0.8rem; padding-right: 6px; }
+.hour-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 32px; padding: 0 4px;
+  border: 1px solid var(--border-color); border-radius: 8px; background: none; color: var(--text-primary);
+  font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.hour-chip .i, .hour-chip svg { width: 14px; height: 14px; margin: 0; }
+.hour-chip.part { border-style: dashed; border-color: var(--accent); }
+/* 只排了這個小時的非整點（例如 21:30） */
+.hour-chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: transparent; color: var(--text-heading); font-weight: 600; }
+@media (hover: hover) {
+  .hour-chip:not(.on):hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+}
+.hour-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.clock-custom { margin-top: 6px; }
+.clock-custom summary { cursor: pointer; color: var(--text-muted); font-size: 0.85rem; }
+.clock-custom .header-actions { margin-top: 6px; justify-content: flex-start; }
+.stat-note { font-size: 0.75rem; color: var(--text-muted); }
+/* 小標題＋旁邊的切換（每天看什麼、賣不動幾天） */
+.stat-h-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 14px 0 6px; }
+.stat-h-row .stat-h { margin: 0; }
+.stat-tiles.cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.stat-tiles.stock-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.stock-table td:first-child { width: 100%; }
+@media (max-width: 899px) {
+  .stat-tiles.cols-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.stats-head .sub-tabs { margin-top: 4px; }
+.stat-cols.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stat-see-all { display: inline-block; margin-top: 8px; font-size: 0.88rem; }
+.stats-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; font-size: 0.88rem; }
+.stats-range input { padding: 4px 8px; }
+/* minmax(0, …)：欄寬不被裡面的長商品名稱、表格撐開（撐開的話整頁變寬，手機瀏覽器會縮小、下面的分頁列跑掉） */
+.stat-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+/* 長條圖：CSS 畫的，滑過看數字（title）。最上面寫最大值當刻度 */
+.chart { position: relative; padding-top: 16px; }
+.chart-max { position: absolute; top: 0; left: 0; font-size: 0.7rem; color: var(--text-muted); }
+.bars { display: flex; align-items: stretch; gap: 2px; height: 140px; border-bottom: 1px solid var(--border-color); border-top: 1px dashed var(--border-color); }
+.bar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; cursor: default; }
+.bar-stack { flex: 1; display: flex; flex-direction: column-reverse; gap: 2px; }
+.seg { display: block; background: var(--shop, var(--accent)); border-radius: 0; min-height: 2px; }
+.bar-stack .seg:last-child { border-radius: 4px 4px 0 0; }
+@media (hover: hover) {
+  .bar:hover .seg { filter: brightness(0.88); }
+  .bar:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
+}
+.bar-x { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; font-size: 0.68rem; color: var(--text-muted); white-space: nowrap; }
+.chart + * { margin-top: 22px; }
+.chart:last-child { margin-bottom: 20px; }
+.bar-none .bar-stack { background: var(--no-data-fill); opacity: 0.7; border-radius: 4px 4px 0 0; }
+.legend-none { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; background: var(--no-data-fill); border: 1px solid var(--border-color); }
+.stat-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 4px; }
+.stat-table th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 0.8rem; padding: 4px 6px; border-bottom: 1px solid var(--border-color); }
+.stat-table td { padding: 6px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+.stat-table td { white-space: normal; overflow-wrap: anywhere; }
+/* 蝦皮的商品名稱很長：折行（表格預設不折） */
+.stat-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.stat-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border-color); font-size: 0.88rem; }
+.stat-list li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.stat-list li > span:last-child { color: var(--text-secondary); white-space: nowrap; }
+@media (max-width: 599px) {
+  .stat-tiles, .stat-tiles.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 三格一排的小卡（商品頁上面、庫存的切換卡）。庫存五張排成 3＋2（壓的錢佔兩格），不寫小字，清單才不會被擠到第二個畫面 */
+  .stat-tiles.cols-3, .stat-tiles.stock-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .stat-tiles.cols-3 .stat-tile, .stock-tiles .stat-tile { padding: 8px 10px; }
+  .stat-tiles.cols-3 b, .stock-tiles b { font-size: 1.15rem; }
+  .stock-tiles .stat-note { display: none; }
+  .stock-tiles .stat-tile:last-child { grid-column: span 2; }
+  .stat-cols, .stat-cols.cols-3 { grid-template-columns: minmax(0, 1fr); }
+  .stat-table .shop-tag { max-width: 9em; }
+  /* 統計的表是 .m-list（每列一塊）：上面 .stat-table 的格線、數字靠右只給電腦 */
+  .stat-table.m-list td { padding: 0; border: none; }
+  .stat-table.m-list td.num:not([data-m]) { text-align: left; }
+  .bars { height: 110px; }
+}
+@media (pointer: coarse) {
+  .btn, .btn-sm, .filter-chip, .chart-type-btn, input:not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 44px; }
+  .btn-icon { min-width: 44px; }
+}
+.legal-page code { font-size: 0.9em; }

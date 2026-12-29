@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as stock from './stock.js';
 import * as catalog from './catalog.js';
-import { listOf, firstOf, savedList, saveList } from './lists.js';
+import { listOf, firstOf, savedList, saveList, LISTS } from './lists.js';
 import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, SELL_FIELDS, priceInputs, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
@@ -30,21 +30,14 @@ const state = { filters: null, q: '', sort: 'name', more: {}, limit: PAGE_SIZE, 
 
 const opts = (list) => list.map((v) => [v, v]);
 
-const LIST_LABELS = { status: '商品狀態', condition: '批的狀況', reason: '異動原因', location: '常用地點' };
-const LIST_HINTS = {
-  status: '第一個是新商品的預設。',
-  condition: '第一個是新進貨的預設。不是第一個的會在商品上標出來。',
-  reason: '調整數量時選的原因。',
-  location: '進貨、移地點時跳出來選。用過的地點會自動加進來，不用先填。',
-};
 
 /** 設定頁的「自訂清單」卡 */
 export function listsCard() {
   return `<section class="card">
     <div class="card-header"><h3>${icon('list')}自訂清單${info('商品狀態、批的狀況、異動原因、地點都可以自己加。改名或刪掉不會動到已經記下的資料。')}</h3></div>
     <p class="form-hint card-hint">商品和庫存用到的選項。以後有新的狀況（例如「預購」「寄賣」）加在這裡就好。</p>
-    ${Object.entries(LIST_LABELS).map(([k, label]) => `<div class="settings-row">
-      <div><b>${label}</b><p class="form-hint">${esc(listOf(k).join('、') || '（還沒有）')}</p></div>
+    ${Object.entries(LISTS).map(([k, { label }]) => `<div class="settings-row">
+      <div><b>${esc(label)}</b><p class="form-hint">${esc(listOf(k).join('、') || '（還沒有）')}</p></div>
       <button type="button" class="btn btn-outline btn-sm" data-action="edit-list" data-list="${k}">調整</button>
     </div>`).join('')}
   </section>`;
@@ -52,8 +45,8 @@ export function listsCard() {
 
 function editList(name) {
   formModal({
-    title: LIST_LABELS[name],
-    subtitle: `一行一個。${LIST_HINTS[name]}`,
+    title: LISTS[name].label,
+    subtitle: `一行一個。${LISTS[name].hint}`,
     values: { items: savedList(name).join('\n') },
     fields: [{ name: 'items', label: '選項', type: 'textarea', rows: 8, wide: true }],
     onSave(v) { saveList(name, v.items); },
@@ -557,7 +550,7 @@ function importModal() {
     const s = planSummary(plan, db.all('catalog'));
     $('#imp-preview').innerHTML = `<div class="import-summary">
       <p><b>${s.total}</b> 個商品：新的 <b>${s.fresh}</b> 個${s.update ? `、已經有的 ${s.update} 個（只更新價格和狀態，不動庫存）` : ''}。庫存 <b>${s.lots}</b> 批、共 <b>${fmt(s.units, 0)}</b> 件。</p></div>
-      <div class="table-wrap"><table><thead><tr><th>商品</th><th>狀態</th><th class="num">庫存</th><th>到期</th><th class="num">拍賣價</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="m-list"><thead><tr><th data-m="top">商品</th><th>狀態</th><th class="num" data-m="end">庫存</th><th>到期</th><th class="num">拍賣價</th></tr></thead><tbody>
       ${plan.map((x) => `<tr><td>${esc(productLabel(x.product))}</td><td>${esc(x.product.status)}</td><td class="num">${fmt(x.lots.reduce((n, l) => n + l.qty, 0), 0)}</td><td>${esc(x.lots.map((l) => l.expiry).filter(Boolean).join('、'))}</td><td class="num">${money(x.product.price_auction)}</td></tr>`).join('')}
       </tbody></table></div>`;
     $('#imp-commit').disabled = !plan.length;

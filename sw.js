@@ -10,6 +10,7 @@ const CACHE = PREFIX + BUILD;
 const SHELL = [
   './',
   `css/style.css?v=${BUILD}`,
+  `css/site.css?v=${BUILD}`,
   `js/boot.js?v=${BUILD}`,
   `js/app.js?v=${BUILD}`, // 包了它 import 的全部（tools/build.mjs）
   'manifest.webmanifest',

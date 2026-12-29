@@ -69,8 +69,8 @@ function orderListHTML(filtered, noLines, showShop, scope, view) {
 /** 清單：一筆一列，一次看比較多筆。只在電腦上出現（手機一律卡片），放得下，不包 .table-wrap */
 function orderTable(orders, showShop) {
   const carrier = orders.some((o) => o.carrier || o.tracking); // 都沒有物流資料：整欄不列
-  return `<table class="order-table">
-    <thead><tr><th>訂單</th><th>期限</th><th>商品</th>${carrier ? '<th>物流</th>' : ''}<th></th></tr></thead>
+  return `<table class="order-table m-list">
+    <thead><tr><th data-m="top">訂單</th><th data-m="end">期限</th><th data-m="wide">商品</th>${carrier ? '<th>物流</th>' : ''}<th data-m="act"></th></tr></thead>
     <tbody>${orders.map((o) => `<tr class="${finished(o) ? 'row-skip done' : ''} ${o.urgency}">
       <td class="o-no">${copyBtn(o.order_no, '訂單編號')}${shopLine(o, showShop)}${orderTags(o)}<div class="text-muted">${esc(o.buyer)}</div>${orderTotal(o)}</td>
       <td>${esc(o.ship_by)}</td>

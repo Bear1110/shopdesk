@@ -15,3 +15,16 @@ export function fieldLabel(field, values) {
   const [k, labels] = Object.entries(field.labelIf ?? {})[0] ?? [];
   return (k && labels[val(values, k)]) || field.label;
 }
+
+/**
+ * 打開表單後改過的欄位：{ 欄位: 現在的值 }（值都當字串比，null／undefined 跟 '' 一樣）。initial 沒有的欄位也算改過。
+ * formModal 用它判斷「填了東西」（按關閉時先問）；存檔時只寫改過的欄位，另一台同時改了別的欄位就不會被蓋回去：
+ *   onSave(v, form, initial) { if (id) db.update('items', id, changedFields(initial, v)); else db.insert('items', v); }
+ */
+export function changedFields(initial, now) {
+  const out = {};
+  for (const [k, v] of Object.entries(now)) {
+    if (!initial || !(k in initial) || String(v ?? '') !== String(initial[k] ?? '')) out[k] = v;
+  }
+  return out;
+}

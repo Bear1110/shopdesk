@@ -4,25 +4,18 @@
 // - 商品：自己的商品集合（品牌、名稱、規格、狀態、標籤、拍賣價／商城價、預設成本、對到哪些蝦皮商品）
 // - 庫存批（lot）：同一個商品可以有很多批：地點、數量、到期日、進貨日、進價、狀況、備註。總數＝各批相加
 // - 每次改數量都有原因，另外記一列到試算表「庫存異動」（js/stock.js）；現在的數字不靠紀錄去算
-// 狀況、原因、商品狀態、地點都是使用者可以自己加的清單（settings list.*，見 LIST_DEFAULTS）
+// 狀況、原因、商品狀態、地點都是使用者可以自己加的清單（settings list.*，config.js 的 LISTS）
 import { daysBetween } from './time.js';
+import { LISTS } from './config.js';
+import { parseList } from './lists.js';
 import { normBrand } from './keys.js';
 
 /** 中文排序（建一次重複用） */
 export const collator = new Intl.Collator('zh-Hant');
 
-/** 可以自己加的清單和預設值（settings 的 list.<名稱>，一行一個） */
-export const LIST_DEFAULTS = {
-  status: ['在賣', '暫停', '不賣了'],
-  condition: ['正常', '瑕疵', '過期', '待查'],
-  reason: ['進貨', '盤點調整', '出貨', '報廢', '退貨', '移地點', '其他'],
-  location: [],
-};
-
-/** 清單文字（一行一個或逗號分隔）→ 陣列，去重、去空白 */
-export function parseList(text) {
-  return [...new Set(String(text ?? '').split(/[\n,，、]/).map((s) => s.trim()).filter(Boolean))];
-}
+/** 可以自己加的清單的預設值（清單定義在 config.js 的 LISTS，讀寫在 js/lists.js） */
+export const LIST_DEFAULTS = Object.fromEntries(Object.entries(LISTS).map(([k, v]) => [k, v.defaults]));
+export { parseList };
 
 /** 標籤欄（逗號分隔）→ 陣列 */
 export const tagsOf = (p) => parseList(p.tags);

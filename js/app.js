@@ -5,7 +5,7 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { APP_NAME } from './config.js';
-import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, thumb, copyText } from './ui.js';
+import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, initListTables, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
 import { page, state, current, setRender, runPendingScroll, zoomPhoto, drawShopCtx, drawDataSync } from './view.js';
@@ -19,10 +19,11 @@ import * as statsPage from './stats-page.js';
 import { model } from './model.js';
 import * as settingsPage from './settings-page.js';
 import * as syncUi from './sync-ui.js';
+import { initArchiveSync } from './archive-sync.js';
 
 // ---------------------------------------------------------------- 名稱
 
-// 名稱在 js/config.js 的 APP_NAME，改那裡就好（主題色在 css/style.css 的 --accent）
+// 名稱在 js/config.js 的 APP_NAME，改那裡就好（主題色在 css/site.css 的 --accent）
 function applyName() {
   document.title = APP_NAME;
   $('#brand-name').textContent = APP_NAME;
@@ -36,6 +37,8 @@ function onSyncStatus() {
     toast(sync.state.notice, 'info', { id: 'sync-notice', action: { label: '知道了', run() {} }, timeout: 15000 });
     sync.state.notice = null;
   }
+  const fixed = sync.takeIssues(); // 試算表上有缺 id、重複的列，同步時修好了
+  if (fixed.length) toast(`試算表裡有 ${fixed.length} 個地方修正過：${fixed.slice(0, 3).join('；')}${fixed.length > 3 ? '…' : ''}`, 'info', { timeout: 15000 });
   syncUi.renderSyncPill();
   syncUi.drawBanner();
   drawDataSync();
@@ -126,12 +129,19 @@ applyName();
 applyIcons();
 initTapTips();
 initTabbar(); // 在上面的 hashchange 之後：換頁時先捲好再展開分頁列
+initListTables(); // 手機上 .m-list 表格每列變一塊
 db.load();
 render();
 window.shopdeskStarted = true; // js/boot.js
 sync.onStatus(onSyncStatus);
+initArchiveSync(); // 讀「訂單紀錄」、寫包貨紀錄（js/archive-sync.js）
 sync.initSync();
-watchForUpdate({ ask: syncUi.markUpdateReady, save: db.saveNow, idle: () => sync.state.status !== 'syncing' });
+db.onSaveError((e) => e && toast('這台裝置的儲存空間滿了：剛剛的修改還沒存好。請先登入同步，或到「設定」匯出備份後清掉舊資料。', 'error', { timeout: 30000 }));
+// 重新整理前先等同步跑完（最多 30 秒）：貼上的清單、揀貨紀錄是「先寫上試算表、回來才清」，寫到一半重新整理會再寫一次
+const syncIdle = async () => {
+  for (const end = Date.now() + 30_000; sync.state.status === 'syncing' && Date.now() < end;) await new Promise((r) => setTimeout(r, 300));
+};
+watchForUpdate({ ask: syncUi.markUpdateReady, save: async () => { await syncIdle(); db.saveNow(); } });
 onInstallChange(settingsPage.refreshSettingsIfIdle);
 db.onChange(() => { syncUi.drawBanner(); syncUi.renderSyncPill(); });
 

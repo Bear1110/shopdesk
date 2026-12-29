@@ -3,9 +3,10 @@
 // 自己在 document 上聽 #font-size 的 change：整個功能在這一個檔案裡，搬到別的專案不用另外接線。
 
 import { esc, icon, local } from './ui.js';
+import { tr } from './strings.js';
 
-const FONT_SIZES = [['m', '標準'], ['l', '大'], ['xl', '特大']];
-const saved = () => { const v = local.get('fontSize', 'm'); return FONT_SIZES.some(([k]) => k === v) ? v : 'm'; };
+const FONT_SIZES = ['m', 'l', 'xl']; // 名稱是 font.m／font.l／font.xl（js/strings.js）
+const saved = () => { const v = local.get('fontSize', 'm'); return FONT_SIZES.includes(v) ? v : 'm'; };
 
 function apply(size) {
   if (size === 'm') delete document.documentElement.dataset.font;
@@ -16,10 +17,10 @@ function apply(size) {
 export function fontSizeCard() {
   const cur = saved();
   return `<section class="card">
-    <div class="card-header"><h3>${icon('type')}字體大小<small class="card-meta">只改這台裝置</small></h3>
-      <div class="header-actions"><select id="font-size" data-segmented aria-label="字體大小">${FONT_SIZES.map(([k, label]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></div>
+    <div class="card-header"><h3>${icon('type')}${esc(tr('font.title'))}<small class="card-meta">${esc(tr('font.meta'))}</small></h3>
+      <div class="header-actions"><select id="font-size" data-segmented aria-label="${esc(tr('font.title'))}">${FONT_SIZES.map((k) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(tr(`font.${k}`))}</option>`).join('')}</select></div>
     </div>
-    <p class="form-hint card-hint">字太小看不清楚就調大，馬上生效。手機和電腦各自記。</p>
+    <p class="form-hint card-hint">${esc(tr('font.hint'))}</p>
   </section>`;
 }
 

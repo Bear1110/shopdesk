@@ -547,7 +547,7 @@ for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
     }
     if (prefix === '手機' && hash === '#pick') {
       await check('手機揀貨：三格都是「還要做的」（還沒揀／還要拿／還沒揀完）', await js(`(() => { const t = [...document.querySelectorAll('.pick-stats .stat-tile')].map((e) => e.textContent); return t.length === 3 && t[0].includes('還沒揀') && t[1].includes('還要拿') && t[2].includes('還沒揀完'); })()`));
-      await check('手機揀貨：賣場分頁用短名稱（「乙店」不是「乙店 Royal Windsor」）、自己一整行；按鈕有寫字', await js(`(() => { const tabs = [...document.querySelectorAll('#page .seg-select .chart-type-btn')].map((b) => b.querySelector('.seg-label')?.textContent); const btn = document.querySelector('#page .header-actions .btn-text'); return tabs.includes('乙店') && btn && getComputedStyle(btn).display !== 'none'; })()`));
+      await check('手機揀貨：賣場分頁用短名稱（「乙店」不是「乙店 Royal Windsor」）、自己一整行；按鈕有寫字', await js(`(() => { const tabs = [...document.querySelectorAll('#page .seg-select .chart-type-btn')].map((b) => b.querySelector('.seg-label')?.textContent); const btn = document.querySelector('#page .header-actions .btn-label'); return tabs.includes('乙店') && btn && getComputedStyle(btn).display !== 'none'; })()`));
       await check('手機揀貨：賣場分頁擠得下名稱和更新時間（不換行、不超出）', await js(`(() => { const b = [...document.querySelectorAll('#shop-tab + .seg-select button')]; return b.length === 3 && b.every((e) => e.scrollWidth <= e.clientWidth + 1); })()`));
     }
     await shot(`${prefix}${hash.replace(/[#=]/g, '-')}`);

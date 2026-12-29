@@ -1,7 +1,8 @@
 // 安裝成 App（PWA）：設定頁的「下載 App」卡。照 update.js 的模式，app.js 只要放卡片、接按鈕、收變化通知，整個檔案各專案直接沿用。
 // Chrome／Edge／Android 會給 beforeinstallprompt，可以直接按；iPhone 不給，只能教使用者「加入主畫面」。
 
-import { icon, toast } from './ui.js';
+import { esc, icon, toast } from './ui.js';
+import { tr } from './strings.js';
 
 let installPrompt = null;
 let onChange = () => {};
@@ -16,7 +17,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 });
 window.addEventListener('appinstalled', () => {
   installPrompt = null;
-  toast('已安裝，可以從主畫面或應用程式打開');
+  toast(tr('install.done'));
   onChange();
 });
 
@@ -25,20 +26,16 @@ export function onInstallChange(cb) {
   onChange = cb;
 }
 
-const IOS_STEP = 'iPhone／iPad：用 <b>Safari</b> 打開 → 下面的「分享」（方框加向上箭頭）→「<b>加入主畫面</b>」';
-
 export function installCard() {
-  // 一行說明＋右上角按鈕；瀏覽器不給「安裝」按鈕的，列出自己怎麼裝
-  const [title, hint, action, steps] = standalone ? ['已經是 App 了', '你現在就是從主畫面／應用程式打開的。', '', '']
-    : installPrompt ? ['下載 App', '裝起來像一般 App（主畫面多一個圖示、全螢幕），資料跟網頁版同一份。',
-      `<button type="button" class="btn btn-primary btn-sm" data-action="install">${icon('download')}下載 App</button>`, '']
-      : ['下載 App', '裝起來像一般 App，資料跟網頁版同一份：', '', `<ol class="steps">${(ios ? [IOS_STEP] : [
-        '電腦（Chrome、Edge）：網址列右邊的「安裝」圖示，或選單 →「投放、儲存與分享 → 安裝」',
-        'Android（Chrome）：右上角選單 →「加到主畫面」或「安裝應用程式」',
-        IOS_STEP,
-      ]).map((s) => `<li>${s}</li>`).join('')}</ol>`];
+  // 一行說明＋右上角按鈕；瀏覽器不給「安裝」按鈕的，列出自己怎麼裝（來源：shopdesk）
+  // 每次畫的時候才取字（網站可以即時換語言）；install.* 的字可以有 HTML（<b>），標題和按鈕是純文字
+  const [title, hint, action, steps] = standalone ? [tr('install.already'), tr('install.alreadyHint'), '', '']
+    : installPrompt ? [tr('install.title'), tr('install.promptHint'),
+      `<button type="button" class="btn btn-primary btn-sm" data-action="install">${icon('download')}${esc(tr('install.button'))}</button>`, '']
+      : [tr('install.title'), tr('install.stepsHint'), '', `<ol class="steps">${(ios ? ['install.ios'] : ['install.desktop', 'install.android', 'install.ios'])
+        .map((k) => `<li>${tr(k)}</li>`).join('')}</ol>`];
   return `<section class="card">
-    <div class="card-header"><h3>${icon('download')}${title}</h3><div class="header-actions">${action}</div></div>
+    <div class="card-header"><h3>${icon('download')}${esc(title)}</h3><div class="header-actions">${action}</div></div>
     <p class="form-hint card-hint">${hint}</p>
     ${steps}
   </section>`;
@@ -51,6 +48,6 @@ export function install() {
   installPrompt = null;
   p.prompt();
   p.userChoice.then(({ outcome }) => {
-    if (outcome === 'dismissed') toast('取消了。之後想裝可以照下面的步驟，或晚點再回來按', 'info');
+    if (outcome === 'dismissed') toast(tr('install.dismissed'), 'info');
   }).catch(() => {}).finally(() => onChange());
 }
