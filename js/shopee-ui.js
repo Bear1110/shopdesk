@@ -116,7 +116,7 @@ function diffModal(shop) {
   const selling = firstOf('status');
   const row = (d, i) => {
     const pick = d.prices.length > 1
-      ? `<select data-i="${i}" aria-label="用哪個價格"><option value="">不改</option>${d.prices.map((x) => `<option value="${x}">${money(x)}</option>`).join('')}</select>`
+      ? `<select data-i="${i}" aria-label="用哪個價格" data-keep-select><option value="">不改</option>${d.prices.map((x) => `<option value="${x}">${money(x)}</option>`).join('')}</select>`
       : `<label class="inline-check"><input type="checkbox" data-i="${i}"${isSelling(d.p, selling) ? ' checked' : ''}> ${money(d.prices[0])}</label>`; // 預設只勾在賣的：暫停、不賣了的多半是出清價
     const specs = [...new Set(d.items.map((x) => `${x.spec || '（沒有規格）'} ${money(x.price)}`))].join('、'); // 兩個蝦皮商品同一個規格名稱：寫一次就好
     return `<tr><td><a href="#product=${d.p.id}" data-action="shopee-open" data-id="${d.p.id}">${esc(productLabel(d.p))}</a><br><small class="text-muted">${esc(specs)}</small></td>

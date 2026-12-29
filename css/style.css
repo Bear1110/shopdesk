@@ -44,7 +44,7 @@
   --green-line: rgba(22, 121, 79, 0.35);
   --toast-green: #eaf6ef; /* 提示訊息的底：不透明，蓋在內容上才讀得清楚 */
   --toast-red: #fcecea;
-  --on-accent: #fff; /* 實心按鈕（主色、紅、綠）上的字 */
+  --on-accent: #ffffff; /* 實心按鈕（主色、紅、綠）上的字 */
   --print-ink: #000; /* 列印的單子：白紙黑字，不跟主題 */
   --print-paper: #fff;
   --print-line: #999;
@@ -1149,7 +1149,7 @@ details.guide .pick-list { margin-top: 8px; }
 /* 價格：常常要調、要一眼看到 */
 .product-price { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 1.05rem; font-weight: 700; color: var(--accent-hover); margin-top: 2px; }
 .product-price small { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-right: 4px; }
-.price-box .price-hint { flex-basis: 100%; margin: 0; }
+.price-box > .form-hint { flex-basis: 100%; margin: 0; }
 .price-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; border-radius: var(--radius-sm); background: var(--accent-subtle); }
 .price-big { display: flex; gap: 24px; flex-wrap: wrap; }
 .price-big div { display: flex; flex-direction: column; }

@@ -1,19 +1,29 @@
-// UI 規則（docs/ui-guidelines.md），檢查 index.html 和 js/ 裡組出來的 HTML。新增畫面檔案就加進 FILES。
+// UI 規則（docs/ui-guidelines.md），檢查 index.html 和 js/ 底下每個檔案組出來的 HTML。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
-const FILES = ['index.html', 'js/app.js', 'js/ui.js', 'js/install.js'];
 const root = new URL('../', import.meta.url);
+const FILES = ['index.html', ...readdirSync(new URL('js/', root), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`)];
 const sources = FILES.map((f) => [f, readFileSync(new URL(f, root), 'utf8')]);
 const lineOf = (src, i) => src.slice(0, i).split('\n').length;
+/** 拿掉 ${…}（裡面可以有大括號，例如 ${tabs(m, { runs: true })}） */
+const withoutExpr = (s) => {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== '$' || s[i + 1] !== '{') { out += s[i]; continue; }
+    let depth = 0;
+    for (i++; i < s.length; i++) if (s[i] === '{') depth++; else if (s[i] === '}' && --depth === 0) break;
+  }
+  return out;
+};
 
 test('UI：卡片標題列只放標題（含 card-meta）和控制項，不放說明文字', () => {
   for (const [file, src] of sources) {
     for (const m of src.matchAll(/class="card-header">([\s\S]*?)<\/div>\s*\n/g)) {
       const rest = m[1].replace(/<h3[\s\S]*?<\/h3>/, '');
       const own = rest.replace(/<(button|select|label|a)\b[\s\S]*?<\/\1>/g, '');
-      const text = own.match(/<small\b|<p\b/) || own.replace(/<[^>]+>/g, '').replace(/\$\{[^}]*\}/g, '').trim();
+      const text = own.match(/<small\b|<p\b/) || withoutExpr(own.replace(/<[^>]+>/g, '')).trim();
       assert.ok(!text, `${file}:${lineOf(src, m.index)} 標題列有標題以外的文字：${String(text).slice(0, 40)}`);
     }
   }
@@ -76,10 +86,8 @@ function handlerBody(src, at) {
 }
 
 test('UI：表單送出都經過 guardSubmit（連點儲存、Enter 兩次只存一次）', () => {
-  // 看 js/ 底下全部的檔案（不只 FILES）。不存東西的表單（搜尋）在那一行註明「不存東西」；只寫 e.preventDefault() 的不用
-  const all = readdirSync(new URL('js/', root), { recursive: true }).filter((f) => f.endsWith('.js'))
-    .map((f) => [`js/${f}`, readFileSync(new URL(`js/${f}`, root), 'utf8')]);
-  for (const [file, src] of all) {
+  // 不存東西的表單（搜尋）在那一行註明「不存東西」；只寫 e.preventDefault() 的不用
+  for (const [file, src] of sources.filter(([f]) => f.startsWith('js/'))) {
     for (const m of src.matchAll(/\.onsubmit\s*=|addEventListener\(\s*['"]submit['"]/g)) {
       const line = src.slice(m.index, src.indexOf('\n', m.index));
       if (/=>\s*e\.preventDefault\(\);?\s*$/.test(line) || line.includes('不存東西')) continue;

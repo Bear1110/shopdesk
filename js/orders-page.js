@@ -106,13 +106,14 @@ export function renderOrders() {
   const packStart = todo && !problem; // 包貨在出貨區（#pack）：這裡只放一個連過去的按鈕
   const confirming = scope === 'gone'; // 看「要確認」（沒有要確認的了 scope 會是 todo）
   const view = mobile ? 'card' : state.orderView; // 手機上清單排出來跟卡片差不多：一律卡片，不放切換
+  const flowInfo = problem ? '' : info(`一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → 你在出貨區逐項勾完、按「包好了」 → 從蝦皮的待出貨消失（寄出了）。
+揀貨和「還沒包」只看你有沒有按「包好了」；「本站記：」是在這裡按的紀錄；標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。
+「全部」還有之前在蝦皮出現過的（最近約一個半月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
+包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`); // 訂單怎麼走的說明（問號）
   page.innerHTML = `
     <section class="card">
       <div class="card-header">
-        <h3>${icon('clipboard')}訂單${problem ? '' : info(`一筆訂單會這樣走：蝦皮進單 → 蝦皮安排出貨 → 你在出貨區逐項勾完、按「包好了」 → 從蝦皮的待出貨消失（寄出了）。
-揀貨和「還沒包」只看你有沒有按「包好了」；「本站記：」是在這裡按的紀錄；標「蝦皮：」的只是蝦皮那邊的狀態，給你參考。
-「全部」還有之前在蝦皮出現過的（最近約一個半月，更早的在試算表「${sync.tabTitle(ARCHIVE_TAB)}」）。
-包好了會自動扣庫存（對到商品的）；點訂單編號、物流單號可以複製。`)}<small class="card-meta">還沒包 ${todo} 筆 · 總共 ${all.length} 筆</small></h3>
+        <h3>${icon('clipboard')}訂單${flowInfo}<small class="card-meta">還沒包 ${todo} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
           ${shopTabs(m, { runs: true })}
           ${packStart ? `<a class="btn btn-outline btn-sm" href="#pack">${icon('box')}去包貨</a>` : ''}

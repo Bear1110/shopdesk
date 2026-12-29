@@ -1,4 +1,4 @@
-// 選（或換）資料表時，這台電腦上的資料怎麼辦。規則只寫在這裡：js/cloud/sync.js 照它做，選表視窗照它寫說明。
+// 選（或換）資料表時，這台電腦上的資料怎麼辦。規則只寫在這裡：js/cloud/sync.js 照它做，選表視窗（app.js chooseSheet）照它寫說明。
 // 純函式，node --test 測（test/sheet-choice.test.mjs）。
 //
 // row（這台的資料跟試算表的關係，sync.sheetState）：'none' 還沒有表｜'using' 正在用 A｜'lost' A 打不開

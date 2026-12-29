@@ -31,13 +31,20 @@ function store() {
   } catch { /* ignore */ }
 }
 
+// Google 的登入程式：index.html 有 <script id="gis"> 就等它載完；沒有就到要登入時才載入（沒用同步的人不會連 Google）。來源：manman
+const GIS_URL = 'https://accounts.google.com/gsi/client';
+
 function waitForGis(timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
     if (window.google?.accounts?.oauth2) return resolve();
-    const script = document.getElementById('gis');
+    let script = document.getElementById('gis');
+    if (!script) {
+      script = Object.assign(document.createElement('script'), { id: 'gis', src: GIS_URL, async: true });
+      document.head.append(script);
+    }
     const timer = setTimeout(() => reject(new Error('gis_load_timeout')), timeoutMs);
-    script?.addEventListener('load', () => { clearTimeout(timer); resolve(); });
-    script?.addEventListener('error', () => { clearTimeout(timer); reject(new Error('gis_load_failed')); });
+    script.addEventListener('load', () => { clearTimeout(timer); resolve(); });
+    script.addEventListener('error', () => { clearTimeout(timer); reject(new Error('gis_load_failed')); });
   });
 }
 
@@ -45,7 +52,7 @@ export const isConfigured = () => !!CLIENT_ID;
 
 export async function initAuth() {
   loadStored();
-  if (!CLIENT_ID) return;
+  if (!CLIENT_ID || tokenClient) return;
   await waitForGis();
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID,

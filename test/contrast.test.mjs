@@ -1,14 +1,20 @@
-// 設計 token 的文字顏色要過 WCAG AA（一般字 4.5:1）：在卡片（白）和底色上都要。改 css/style.css 的 :root 時這裡會擋
+// 設計 token 的文字顏色要過 WCAG AA（一般字 4.5:1）：在卡片、底色、輸入框上都要。換主題色（css/site.css 的 :root）時這裡會擋
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
-const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
-const root = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
-const token = (name) => {
-  const m = root.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i'));
-  assert.ok(m, `找不到 --${name}`);
-  return m[1];
+// token 來自 css/style.css（共用）的 :root，再被網站自己的 css（css/site.css 等）的 :root 蓋過
+const read = (f) => readFileSync(new URL(`../css/${f}`, import.meta.url), 'utf8');
+const rootOf = (css) => { const at = css.indexOf(':root {'); return at < 0 ? '' : css.slice(at, css.indexOf('}', at)); };
+const siteCss = readdirSync(new URL('../css/', import.meta.url)).filter((f) => f.endsWith('.css') && f !== 'style.css').sort();
+const root = ['style.css', ...siteCss].map((f) => rootOf(read(f))).join('\n');
+/** 最後一個寫法為準（同一個變數寫兩次的 color-mix 備援、site.css 蓋過的）；var(--別的) 會跟過去 */
+const token = (name, seen = []) => {
+  const all = [...root.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6}\\b|var\\(--([\\w-]+)\\))`, 'gi'))];
+  assert.ok(all.length, `找不到 --${name}（要寫成 #rrggbb 或 var(--別的 token)）`);
+  const [, value, ref] = all.at(-1);
+  assert.ok(!seen.includes(name), `--${name} 繞圈：${seen.join(' → ')}`);
+  return ref ? token(ref, [...seen, name]) : value;
 };
 const lum = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -17,7 +23,7 @@ const lum = (hex) => {
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-test('文字顏色在卡片和底色上都過 4.5:1', () => {
+test('文字顏色在卡片、底色、輸入框上都過 4.5:1', () => {
   for (const bg of ['bg-card', 'bg-primary', 'bg-input']) {
     for (const fg of ['text-primary', 'text-secondary', 'text-muted', 'accent', 'green', 'red', 'yellow-ink']) {
       const r = ratio(token(fg), token(bg));
@@ -26,12 +32,26 @@ test('文字顏色在卡片和底色上都過 4.5:1', () => {
   }
 });
 
-test('主色按鈕上的白字過 4.5:1', () => {
-  assert.ok(ratio('#ffffff', token('accent')) >= 4.5);
+test('實心按鈕（主色、紅色）上的字過 4.5:1', () => {
+  for (const bg of ['accent', 'red']) {
+    const r = ratio(token('on-accent'), token(bg));
+    assert.ok(r >= 4.5, `--on-accent 在 --${bg} 上只有 ${r.toFixed(2)}:1`);
+  }
+});
+
+test('瀏覽器頂部顏色（theme-color）跟頁首或頁面底色一樣，App 開啟畫面（background_color）跟頁面底色一樣', () => {
+  // 頁首是 --bg-secondary：頂部跟頁首同色看起來連在一起；跟頁面底色同色也可以
+  const [bg, header] = [token('bg-primary'), token('bg-secondary')].map((c) => c.toLowerCase());
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const mf = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  const top = html.match(/name="theme-color" content="(#[0-9a-f]{6})"/i)?.[1].toLowerCase();
+  assert.ok([bg, header].includes(top), `index.html theme-color ${top} 要是 --bg-primary ${bg} 或 --bg-secondary ${header}`);
+  assert.equal(mf.theme_color.toLowerCase(), top, 'manifest theme_color 跟 index.html 的 theme-color 一樣');
+  assert.equal(mf.background_color.toLowerCase(), bg, 'manifest background_color');
 });
 
 test('原生控制項（日期欄位的日曆圖示和彈出的日曆、下拉選單、捲軸）跟著主題：:root 有 color-scheme', () => {
-  // 拿掉的話日曆圖示會畫成黑色，在深色欄位上看不到（finance-watcher、manman 都踩過）。淺色主題就寫 light
+  // 寫在 style.css 或 site.css 的 :root 都可以。拿掉的話日曆圖示會畫成黑色，在深色欄位上看不到（finance-watcher、manman 都踩過）。淺色主題就寫 light
   assert.match(root, /color-scheme:\s*(dark|light)/, ':root 要寫 color-scheme（深色主題寫 dark）');
 });
 

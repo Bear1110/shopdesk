@@ -366,7 +366,7 @@ function priceCard(p) {
     <div class="header-actions">
       <button type="button" class="btn btn-outline btn-sm" data-action="edit-price" data-id="${p.id}" title="只改這裡記的價格，蝦皮上不會跟著變（蝦皮已經改好了、或記錯了的時候用）">改本站價格</button>
       <button type="button" class="btn btn-primary btn-sm" data-action="rp-new" data-id="${p.id}" title="要改蝦皮上的價格：請處理的人去改，改好我們的價格跟著改">${icon('tag')}申請蝦皮調價</button></div>
-    <p class="form-hint price-hint">「改本站價格」只改這裡的紀錄；要改蝦皮上賣的價格請用「申請蝦皮調價」。</p>
+    <p class="form-hint">「改本站價格」只改這裡的紀錄；要改蝦皮上賣的價格請用「申請蝦皮調價」。</p>
   </div>
   ${history.length ? `<details class="price-history"${history.length <= 3 ? ' open' : ''}><summary>價格紀錄（${history.length}）</summary><ul>${history.map(row).join('')}</ul></details>` : ''}`;
 }

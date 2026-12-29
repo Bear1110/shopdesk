@@ -1,0 +1,33 @@
+{
+  "reze": "17286fb",
+  "local": [
+    "css/style.css",
+    "js/aiimport.js",
+    "js/cloud/sheets.js",
+    "js/cloud/sync.js",
+    "js/db.js",
+    "js/install.js",
+    "js/lists.js",
+    "js/ui.js",
+    "js/update.js",
+    "test/aiimport.test.mjs"
+  ],
+  "files": {
+    "js/cloud/auth.js": "1bc232a9a96db4db181267e0876da2ae999125b76bc94b78a7a8191cb32ed721",
+    "js/cloud/picker.js": "43f351dd08f1ed86a7b8ca3ab115e847c2ad9b77bca2a834248c603e59395f25",
+    "js/cloud/sheet-choice.js": "57b9aca81bd12b995d45b2c9eb0226c303f9e49587e3ca746c5a950178baa9fc",
+    "js/fields.js": "41aebb9eee2e2ab01b9ab92896c4a097cb895c2f70bcdd354c337e4d9ab70b12",
+    "js/fontsize.js": "190fa59a8125c049e2c2bd5593c8cd79f142bac05a947a27331451b945550b84",
+    "js/logs.js": "f355f9b18478864732a9658f9561b69cb76fdaf1e05c66f9682be28d01637385",
+    "js/tabbar.js": "762c84a06f109945e6213abe0763728468c2b9ec9791ffd1142c6c14f3f0ec24",
+    "test/build.test.mjs": "590e245b6789045fb7b5cffa6478af3591ceba541872c6346a76d8d41fd2ac58",
+    "test/contrast.test.mjs": "2455b5cf5fe3367631f4ba27bc1617ff041af654ece9f7002f6b6a67a7b95fcb",
+    "test/hover.test.mjs": "6b9c43fcf092b5c59f808e09f6a36b511784b5858e2314a17100663ff9f0a0bb",
+    "test/reze.test.mjs": "63066ad3a0714337da2e3dd57a946038c8a0dd2360a28f74e758b76433e254d3",
+    "test/sheet-choice.test.mjs": "c00f0f9884c561290f45fda7d64dd0959a8ed49b78d20a4a974336a6c7cebd55",
+    "test/ui.test.mjs": "0fde4f6d4b9388abe63d42c8071500c61f7cd2693c5940442c5abc0aa0ec26d9",
+    "tools/build.mjs": "54f97271a73536899ae2fde4092a4b62adf7cb8faa2679b70566a165a6d91978",
+    "tools/icon.mjs": "46ab7f8b3bb81c7ab9998688f86be4a5f185e452b67aee618d0765134236df8c",
+    "tools/shot.mjs": "c2f2a0c8ff2bb1bf77e6690cce1241aca7fdfd32d80dcfe5206569b1f892a4a8"
+  }
+}

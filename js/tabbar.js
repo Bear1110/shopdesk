@@ -1,7 +1,7 @@
 // 手機底部分頁列（css：.nav-tabs 的手機版）：往下滑縮成左下角一顆小圓，往上滑、點小圓、換頁、回到最上面時展開。
 // 只切 <html> 上的 class（tabbar-collapsed），樣式全在 CSS。只在手機版（底部分頁列出現時）作用：桌機不縮、點分頁也不攔。
 // 用法：開機時呼叫一次 initTabbar()；分頁列不是 .nav-tabs 或斷點不是 599px 的專案：initTabbar({ tabs: '#tabs', mobile: '(max-width: 640px)' })。換頁時自己捲到某個位置的話，要用 behavior: 'instant'（平滑捲動的過程會被當成往下滑）。
-// 來源：reze-helper（docs/ui-guidelines.md「手機底部分頁列」）
+// 規則見 docs/ui-guidelines.md「手機底部分頁列」（來源：shopdesk）
 
 const root = document.documentElement;
 const MOVE = 12; // 滑超過這麼多才算方向（手指抖一下不算）

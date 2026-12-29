@@ -61,7 +61,13 @@ export const evalJS = async (expr) => {
   if (r.result?.exceptionDetails) errors.push('eval: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
   return r.result?.result?.value;
 };
-const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+const size = async (w, h) => {
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: w < 600, maxTouchPoints: 5 }); // 手機是手指點（pointer: coarse）：44px 的規則才會生效
+};
+/** 手機上太小、手指點不到的按鈕（< 44px 高）：回傳前幾個的 class 和高度 */
+const smallTargets = () => evalJS(`[...document.querySelectorAll('#page .btn, #page .filter-chip, #page select:not([hidden]), #page .chart-type-btn')]
+  .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => (e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height) + 'px').slice(0, 5).join('、')`);
 /**
  * 手機畫面左右捲、或有東西超出螢幕被切掉（body 是 overflow-x: clip，捲不到所以看不出來）：回傳前幾個的名稱，沒有就是 ''。
  * 自己能左右滑的框（表格的 .table-wrap、一排按鈕）裡面的不算。來源：finance-watcher、shopdesk 都踩過表格把整頁撐寬。
@@ -105,7 +111,12 @@ for (const [w, h, prefix] of [[1280, 900, 'd'], [390, 844, 'm']]) {
     await evalJS(`location.hash = ${JSON.stringify(hash)}`);
     await sleep(400);
     await shot(`${prefix}-${hash.replace(/[^a-z0-9]+/gi, '') || 'home'}`);
-    if (prefix === 'm') { const wide = await offEdge(w); if (wide) errors.push(`手機 ${hash} 超出螢幕（要左右捲或被切掉）：${wide}`); }
+    if (prefix === 'm') {
+      const small = await smallTargets();
+      if (small) errors.push(`手機 ${hash} 按鈕不到 44px：${small}`);
+      const wide = await offEdge(w);
+      if (wide) errors.push(`手機 ${hash} 超出螢幕（要左右捲或被切掉）：${wide}`);
+    }
   }
 }
 console.log('錯誤：', errors.length ? errors.join('\n') : '無');
