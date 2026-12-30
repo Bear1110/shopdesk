@@ -9,6 +9,7 @@ import { quickFilters, applyFilter, unitsOf, ORDER_SORTS, sortOrders } from './o
 import { voidMark, sentMark } from './keys.js';
 import { $, esc, icon, toast, toastUndo, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped, optionsOf } from './ui.js';
 import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo, dueReminder } from './view.js';
+import { currentReturns } from './returns-sync.js';
 import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packMessage } from './order-view.js';
 
 
@@ -93,8 +94,17 @@ function orderCard(o, showShop) {
   </article>`;
 }
 
+/** 退回包裹的提醒：有到門市待取回、要處理的才放，點了到退回包裹頁（js/returns-page.js） */
+function returnsNote(returns) {
+  const n = returns.count;
+  if (!n.todo) return '';
+  const parts = [n.pickup && `${n.pickup} 筆到門市待取回`, n.action && `${n.action} 筆要處理`, n.late && `${n.late} 筆過了期限`].filter(Boolean).join('・');
+  return alertRow({ title: `退回包裹：${parts}`, sub: 'AI agent 檢查蝦皮退貨、退回包裹後寫在試算表', link: '<a href="#returns">看退回包裹 ›</a>' });
+}
+
 export function renderOrders() {
   const m = current();
+  const returns = currentReturns(m.today);
   const gone = goneCount(m);
   const scope = state.orderScope === 'gone' && !gone ? 'todo' : state.orderScope; // 沒有要確認的了：看「還沒包」
   const { all, scoped, filtered } = ordersFor(m, scope);
@@ -117,11 +127,13 @@ export function renderOrders() {
         <div class="header-actions">
           ${shopTabs(m, { runs: true })}
           ${packStart ? `<a class="btn btn-outline btn-sm" href="#pack">${icon('box')}去包貨</a>` : ''}
+          ${returns.has ? `<a class="btn btn-outline btn-sm" href="#returns">${icon('inbox')}退回包裹</a>` : ''}
         </div>
       </div>
       ${dataStatus(m)}
       ${alertsOf([
         !confirming && dueReminder(m),
+        !confirming && returnsNote(returns),
         !confirming && !problem && goneNote(m),
         confirming && alertRow({ tone: 'note', title: '一筆一筆確認後按「寄出了」或「取消了」', sub: '寄出了：對到商品的會扣庫存。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。' }),
       ])}

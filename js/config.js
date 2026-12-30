@@ -131,6 +131,12 @@ export const TABLES = {
     columns: { id: 'int', json: 'text' },
     defaults: {},
   },
+  // 退回包裹兩個分頁讀到的原始內容（js/returns-sync.js），只存在這台電腦：{ list, checks（二維陣列）, readAt }
+  returns: {
+    synced: false,
+    columns: { id: 'int', json: 'text' },
+    defaults: {},
+  },
 };
 
 // 停用的表用過的 sheetId：試算表裡可能還留著那個分頁當封存，新表不能再用這些編號

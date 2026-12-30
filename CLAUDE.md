@@ -27,6 +27,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
   - **時區**：`marks.at` 是 UTC（骨架的 `db.nowSQL`），寫進包貨紀錄時才轉台灣時間（`time.localTime`）；其他日期都是台灣時間。
 - 紀錄分頁（`config.js` 的 `LOG_TABS`：訂單紀錄、包貨紀錄、揀貨紀錄、庫存異動）不在 `TABLES` 裡：只會被接在最下面或讀最後一段，不走資料表的同步。建表時寫好第一列標題（訂單紀錄用 `sheet.HEADER_ROW`），之後共用 sheets.js 會補回被刪掉的分頁。
 - 同步時要多做的事（讀訂單紀錄、貼上的清單接上去、包貨紀錄、學蝦皮商品的鍵、揀貨中新進來的訂單）都在 `js/archive-sync.js` 的 `archiveStep`，`app.js` 開機時 `initArchiveSync()` 用 `sync.addSyncStep` 掛上去：在共用同步拿待同步修改之前跑，寫的東西跟這一輪一起送。
+- **退回包裹**：另一個 AI agent 檢查蝦皮的退貨、退回包裹，自己建、自己更新「退回包裹清單」「退回包裹檢查紀錄」兩個分頁（sheetId 是 agent 建的、不固定，網站用名稱找、欄位用標題找）。網站**只讀不寫**：同步時讀進來存在這台（`js/returns-sync.js`，`returns` 表），`#returns` 頁顯示。
 - `js/inbox.js`：訂單紀錄的最後一段存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機（畫面馬上看得到），下次同步照分頁的標題順序接在最下面（`inbox.afterRead`，分頁少的欄位加在標題右邊）；
   撈取時間＝貼上的時間、賣場照選的，所以貼上的就是那個賣場最新的一次撈取。`inbox.json` 可能上百萬字：不同步的表不套共用 db.js 的「一格最多 MAX_CELL 字」。
 - **訂單不會默默不見**：最新一次沒撈到、還沒包好、`LIFE.goneHours` 內（時間門檻都在 `js/order-state.js` 的 `LIFE`，文件不寫數字）的訂單是「待確認」（`order-state.allOrders` 的 state 'gone'，卡片標「待確認：訂單未出現在最近一次待出貨清單」，`view.goneTag`），請使用者按「寄出了」（＝包好了，扣庫存）或「取消了」（都要先確認）（`void:<訂單>` 勾選，不扣，留 `LIFE.voidDays` 天）。
@@ -108,7 +109,7 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 
 ## 試算表分頁的 sheetId（都在 `js/config.js`）
 
-`TABLES`：settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9、shopee_items 10、price_requests 11、price_request_items 12（`inbox` 不同步）。`LOG_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904。`SYNC_META_TAB`：隱藏的 `_sync` 91（共用同步記版本）。停用（`RETIRED_SHEET_IDS`，舊表上的不動也不重用）：3（第一版 products）、4（第一版 batches）、900（蝦皮待出貨）、905（盤點歷史）。只能新增、不能改號或重用。
+`TABLES`：settings 1、marks 2、lots 5、pending_log 6、catalog 7、photos 8、prices 9、shopee_items 10、price_requests 11、price_request_items 12（`inbox`、`returns` 不同步）。`LOG_TABS`：訂單紀錄 901、包貨紀錄 902、揀貨紀錄 903、庫存異動 904。`SYNC_META_TAB`：隱藏的 `_sync` 91（共用同步記版本）。停用（`RETIRED_SHEET_IDS`，舊表上的不動也不重用）：3（第一版 products）、4（第一版 batches）、900（蝦皮待出貨）、905（盤點歷史）。只能新增、不能改號或重用。
 舊資料怎麼還讀得進來（localStorage key、舊試算表、舊備份）由 `test/compat.test.mjs` 擋著：改資料表、分頁、備份格式時要一起過。
 
 ## 一定要遵守

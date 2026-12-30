@@ -627,3 +627,20 @@ details.guide .pick-list { margin-top: 8px; }
   .filter-chip { min-height: 44px; }
 }
 .legal-page code { font-size: 0.9em; }
+
+/* 退回包裹（js/returns-page.js）：卡片用訂單卡的樣子，一行一個欄位 */
+.ret-checks { margin: 0 0 12px; }
+.ret-checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 0.85rem; }
+.ret-checks small { flex-basis: 100%; }
+.ret-section + .ret-section, .ret-done { margin-top: 16px; }
+.ret-head { margin: 0 0 8px; font-size: 0.95rem; }
+.ret-head .text-muted { font-weight: 400; font-size: 0.82rem; margin-left: 4px; }
+.ret-done > summary { cursor: pointer; list-style-position: inside; }
+.ret-done > summary .ret-head { display: inline; }
+.ret-done[open] > summary { margin-bottom: 8px; }
+.ret-item { color: var(--text-heading); font-weight: 500; overflow-wrap: anywhere; }
+.ret-line { display: grid; grid-template-columns: 4.5em 1fr; align-items: baseline; gap: 6px; font-size: 0.85rem; }
+.ret-line > span:last-child, .ret-line > button { min-width: 0; overflow-wrap: anywhere; }
+.ret-line small { display: block; }
+.ret-todo { margin: 4px 0 0; font-weight: 600; color: var(--text-heading); }
+.ret-note { margin: 0; overflow-wrap: anywhere; }

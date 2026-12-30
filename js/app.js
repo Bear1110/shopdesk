@@ -11,6 +11,7 @@ import { onInstallChange } from './install.js';
 import { page, state, current, setRender, runPendingScroll, zoomPhoto, drawShopCtx, drawDataSync } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
+import * as returnsPage from './returns-page.js';
 import * as packPage from './pack-page.js';
 import * as productsPage from './products-page.js';
 import * as repriceUi from './reprice-ui.js';
@@ -20,6 +21,7 @@ import { model } from './model.js';
 import * as settingsPage from './settings-page.js';
 import * as syncUi from './sync-ui.js';
 import { initArchiveSync } from './archive-sync.js';
+import { initReturnsSync } from './returns-sync.js';
 
 // ---------------------------------------------------------------- 名稱
 
@@ -56,8 +58,9 @@ const PAGES = {
   products: () => productsPage.renderProducts(page),
   product: (id) => productsPage.renderProduct(page, Number(id)),
   reprice: () => repriceUi.renderReprice(page), // 調價申請
+  returns: returnsPage.renderReturns, // 退回包裹（在訂單底下）
 };
-const TAB_OF = { product: 'products', reprice: 'products', pack: 'pick' }; // 子頁面亮哪個分頁（包貨跟揀貨同一個「出貨」）
+const TAB_OF = { product: 'products', reprice: 'products', pack: 'pick', returns: 'orders' }; // 子頁面亮哪個分頁（包貨跟揀貨同一個「出貨」）
 
 // 換頁時每一頁記住捲到哪：從商品詳細按「‹ 商品」回到列表，回到剛剛看的位置；進新的一頁從最上面開始。
 // 只在換頁（hashchange）時動，同步重畫不動捲動位置
@@ -132,6 +135,7 @@ render();
 window.shopdeskStarted = true; // js/boot.js
 sync.onStatus(onSyncStatus);
 initArchiveSync(); // 讀「訂單紀錄」、寫包貨紀錄（js/archive-sync.js）
+initReturnsSync(); // 讀 AI agent 寫的退回包裹兩個分頁（js/returns-sync.js，只讀）
 sync.initSync();
 initDataToasts({ db, sync }); // 存不進去、試算表上修好的問題
 // 換版前共用 update.js 會先等同步跑完（最多 10 秒）：貼上的清單、揀貨紀錄是「先寫上試算表、回來才清」，寫到一半重新整理會再寫一次

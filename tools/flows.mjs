@@ -105,7 +105,17 @@ const SHEET = [H,
   row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B2', 商品名稱: '【現貨】派克 PARKER Jotter 原子筆 經典系列 送禮自用（Jotter款: 藍色筆水 ; 規格: M）', 規格: 'Jotter款: 藍色筆水 ; 規格: M', 數量: 1, 選項ID: '555' }), // 蝦皮常見的長名稱、還沒對應
   row({ 撈取時間: B_RUN, 賣場: B_SHOP, 訂單編號: 'B1', 商品名稱: 'Fairy 洗碗精（乙店）', 規格: '檸檬', 數量: 1, 選項ID: '222' }),
 ];
+// 退回包裹（AI agent 寫的兩個分頁，網站只讀；同步存在 returns 表）
+const RET_HEAD = ['最後檢查時間', '賣場', '帳號', '訂單編號', '商品名稱', '數量', '退回類型/原因', '目前狀態', '已到門市待取回', '到達門市日期', '取件門市', '門市地址', '取件驗證碼', '最晚取件/處理期限', '需要賣家做什麼', '退貨物流編號', '備註'];
+const retRow = (o) => RET_HEAD.map((h) => o[h] ?? '');
+const RETURNS = {
+  list: [RET_HEAD,
+    retRow({ 最後檢查時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'R1', 商品名稱: '軟木杯墊', 數量: '2', '退回類型/原因': '買家逾期未取件', 目前狀態: '已到門市', 已到門市待取回: '是', 取件門市: '測試門市', 門市地址: '測試路 1 號', 取件驗證碼: '9876', '最晚取件/處理期限': today, 需要賣家做什麼: '到門市取回' }),
+    retRow({ 最後檢查時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'R2', 商品名稱: '手作木湯匙', '退回類型/原因': '收到錯的商品', 目前狀態: '審核中', 需要賣家做什麼: '不需處理', 備註: '已送出申請' })],
+  checks: [['檢查時間', '賣場', '帳號', '已到門市待取回筆數', '需要賣家處理筆數', '退回途中筆數', '結果/備註'], [NOW_RUN, '甲店', 'test', '1', '0', '0', '1 筆到門市']],
+};
 const SEED = {
+  returns: [{ id: 1, json: JSON.stringify(RETURNS) }],
   inbox: [{ id: 1, json: JSON.stringify({ values: SHEET, hash: 'seed', readAt: new Date().toISOString() }) }],
   catalog: [
     { id: 1, brand: 'Fairy', name: '洗碗精', spec: '檸檬320ml', status: '在賣', price_auction: 299, note: '放下層', shopee: 'opt:111\nopt:222' },
@@ -214,6 +224,15 @@ await click('dialog[open] button[type=submit]');
 await check('揀貨單：沒在揀貨時也有「今天要出」的提醒', await js(`!!document.querySelector('#page [data-action=pick-due-start]')`));
 await go('#pack');
 await check('包貨頁：也有「今天要出」的提醒', await js(`!!document.querySelector('#page [data-action=pick-due-start]')`));
+await go('#pick');
+
+// 退回包裹：訂單頁有提醒，點了到退回包裹頁；照要做的事分段、不用處理的收起來、驗證碼點了複製
+await go('#orders');
+await check('訂單頁：退回包裹的提醒（1 筆到門市待取回）、標題列有「退回包裹」', await js(`/退回包裹：1 筆到門市待取回/.test(document.querySelector('#page .alerts')?.textContent ?? '') && !!document.querySelector('.header-actions a[href="#returns"]')`));
+await click('#page .alerts a[href="#returns"]');
+await check('退回包裹頁：底部分頁亮「訂單」，到門市待取回在最前面、標期限快到了，不用處理的收起來',
+  (await js('location.hash')) === '#returns' && await js(`document.querySelector('.tab-btn.active')?.dataset.tab === 'orders' && document.querySelector('.ret-section h4')?.textContent.includes('到門市待取回') && document.querySelector('.ret-card.today')?.textContent.includes('期限快到了') && !document.querySelector('details.ret-done').open`));
+await check('退回包裹頁：寫每個賣場最後一次檢查、驗證碼可以點了複製', await js(`document.querySelector('.ret-checks')?.textContent.includes('到門市 1') && document.querySelector('.ret-code')?.dataset.action === 'copy' && document.querySelector('.ret-code').dataset.text === '9876'`));
 await go('#pick');
 
 // 換賣場分頁（還沒開始揀貨：標題寫撈取時間）
@@ -507,7 +526,7 @@ await check('設定：按「完成」收起來，寫著每天 09:00、15:00', !(
 const SAME_ROW = 'const sameRow = (b) => { const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return b.every((e) => Math.abs(mid(e) - mid(b[0])) < 6); };';
 for (const [w, h, prefix] of [[1280, 900, '電腦'], [390, 844, '手機']]) {
   await size(w, h);
-  for (const hash of ['#pick', '#pack', '#orders', '#products', '#product=1', '#reprice', '#stats', '#stats=products', '#stats=buyers', '#stats=stock', '#settings']) {
+  for (const hash of ['#pick', '#pack', '#orders', '#returns', '#products', '#product=1', '#reprice', '#stats', '#stats=products', '#stats=buyers', '#stats=stock', '#settings']) {
     await go(hash);
     if (prefix === '手機') await check(`手機 ${hash}：沒有左右捲動`, !(await js('document.documentElement.scrollWidth > window.innerWidth')));
     if (prefix === '手機') {
