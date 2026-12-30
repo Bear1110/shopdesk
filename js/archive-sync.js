@@ -21,7 +21,7 @@ export const TAIL_ROWS = 4000;
 /** 一次同步的網站步驟。回傳 true：本機資料變了（畫面要重畫） */
 export async function archiveStep({ sheet, token }) {
   const { values, changed } = await inbox.afterRead(
-    await sheet.readTail(token, ARCHIVE_TAB, TAIL_ROWS),
+    await sheet.readTail(token, ARCHIVE_TAB, TAIL_ROWS, { keep: true }), // 只讀上次之後新增的列
     (rows) => sheet.appendRows(token, ARCHIVE_TAB, rows),
     (header) => sheet.writeHeader(token, ARCHIVE_TAB, header),
   );

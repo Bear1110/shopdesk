@@ -150,6 +150,9 @@ export const LISTS = {
   location: { label: '常用地點', hint: '進貨、移地點時跳出來選。用過的地點會自動加進來，不用先填。', defaults: [], extra: (db) => db.all('lots').map((l) => l.location), sort: true },
 };
 
+// 共用檔的字換掉（js/strings.js）：同步出錯時右上角寫「同步失敗」（預設是「還沒存到雲端」）
+export const t = { 'sync.st.error': '同步失敗' };
+
 // 只有這個網站用的圖示（跟 js/ui.js 的共用圖示合併）
 export const ICONS = {
   box: '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',

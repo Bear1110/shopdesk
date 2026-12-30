@@ -12,16 +12,14 @@ let updateReady = false; // 網站有新版本
 export function markUpdateReady() { updateReady = true; drawBanner(); }
 
 
-export const STATUS_TEXT = { local: '本機', idle: '本機', 'signed-out': '未登入', expired: '需要重新連線', syncing: '同步中…', synced: '已同步', pending: '待同步', error: '同步失敗', choose: '選擇資料表' };
-const SYNC_ICON = { synced: 'cloud-check', pending: 'cloud-up', syncing: 'cloud-sync' }; // 其他：cloud-off
 
 export function renderSyncPill() {
   const { status } = sync.state;
   const pill = $('#sync-pill');
   const n = ['syncing', 'local', 'idle'].includes(status) ? 0 : db.pendingCount();
-  const text = STATUS_TEXT[status] ?? '本機';
+  const text = sync.statusText(status); // 字在共用 strings.js 的 sync.st.*（「同步失敗」在 config.js 的 t 換掉）
   pill.dataset.status = status;
-  $('#sync-icon').setAttribute('href', `#i-${SYNC_ICON[status] || 'cloud-off'}`);
+  $('#sync-icon').setAttribute('href', `#i-${sync.statusIcon(status)}`);
   $('#sync-count').textContent = n || '';
   $('#sync-pill-text').textContent = text + (n ? ` · ${n}` : '');
   pill.title = [

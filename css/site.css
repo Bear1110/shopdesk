@@ -622,8 +622,8 @@ details.guide .pick-list { margin-top: 8px; }
   .stat-table.m-list td.num:not([data-m]) { text-align: left; }
   .bars { height: 110px; }
 }
+/* 手機 44px：按鈕、欄位的通用規則在共用 style.css 檔尾；這裡只補膠囊（有 ✕ 的膠囊是 span，不在共用規則裡） */
 @media (pointer: coarse) {
-  .btn, .btn-sm, .filter-chip, .chart-type-btn, input:not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 44px; }
-  .btn-icon { min-width: 44px; }
+  .filter-chip { min-height: 44px; }
 }
 .legal-page code { font-size: 0.9em; }

@@ -6,7 +6,7 @@ import { shopeeSub } from './orders.js';
 import { itemKey, itemKeys } from './keys.js';
 import { productLabel } from './inventory.js';
 import { orderRevenue } from './stats.js';
-import { esc, fmt, icon, toast } from './ui.js';
+import { esc, fmt, icon, toast, toastUndo } from './ui.js';
 import { render, current, shopTag, goneTag, nameWithMark } from './view.js';
 
 export const URGENCY_TAG = { late: '<span class="tag tag-bad">過期</span>', today: '<span class="tag tag-warn">今天出</span>' };
@@ -70,7 +70,7 @@ export function packOne(orderNo, m = current()) {
   if (r.already) { toast('這筆已經包好了，沒有重複扣庫存', 'info'); return; }
   if (!db.count('catalog')) return; // 沒在用商品／庫存：跟以前一樣，不提示
   const warn = r.short.length || r.unmapped || r.held;
-  toast(packMessage(r), warn ? 'info' : 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } }, timeout: warn ? 10000 : 6000 });
+  toastUndo(packMessage(r), () => packing.unpack(orderNo), { render, type: warn ? 'info' : 'success', timeout: warn ? 10000 : 6000 });
 }
 
 /** 「已包好。扣庫存：Fairy 洗碗精 檸檬 −2（A倉）；庫存不夠：…；1 件還沒對應商品，沒扣」 */

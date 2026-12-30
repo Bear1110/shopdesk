@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as reprice from './reprice.js';
 import { agentPrompt, progress } from './reprice-rules.js';
-import { $, modal, esc, fmt, icon, info, toast, openModal, closeModal, modalHeader, copyText, formModal } from './ui.js';
+import { $, modal, esc, fmt, icon, info, toast, toastUndo, openModal, closeModal, modalHeader, copyText, formModal } from './ui.js';
 import { PRICE_FIELDS, SELL_FIELDS, productLabel, familyLabel, familyKey, families, priceRange, searcher } from './inventory.js';
 import { render, alertRow, labels, go } from './view.js';
 import { shortAt } from './time.js';
@@ -225,6 +225,6 @@ export const ACTIONS = {
     const r = db.get('price_requests', id);
     try { reprice.cancel(id); } catch (err) { toast(err.message, 'error'); render(); return; }
     render();
-    toast(`已取消調價 ${r.no}`, 'info', { action: { label: '復原', run: () => { reprice.reopen(id); render(); } } });
+    toastUndo(`已取消調價 ${r.no}`, () => reprice.reopen(id), { render });
   },
 };

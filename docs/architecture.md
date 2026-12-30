@@ -24,7 +24,7 @@ test/                 node --test（規則層每個檔案一份）
 ```
 使用者操作 → db.insert/update/remove → localStorage ＋ 記成待同步 → db.onChange → 重畫提醒條、sync-pill
                                                      ↓ 2 秒後
-                              sync.syncNow → 讀試算表 → mergeTable → 寫回 → window.appRefresh() 重畫
+                              sync.syncNow → 讀試算表 → mergeTable → 寫回 → sync.onRemoteChange 的監聽重畫
 ```
 
 ## 本機執行

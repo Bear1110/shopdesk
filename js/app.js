@@ -5,7 +5,7 @@
 import * as db from './db.js';
 import * as sync from './cloud/sync.js';
 import { APP_NAME } from './config.js';
-import { $, modal, toast, closeModal, applyIcons, initSegmented, initTapTips, initListTables, thumb, copyText } from './ui.js';
+import { $, modal, toast, closeModal, initDataToasts, applyIcons, initSegmented, initTapTips, initListTables, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
 import { page, state, current, setRender, runPendingScroll, zoomPhoto, drawShopCtx, drawDataSync } from './view.js';
@@ -37,8 +37,6 @@ function onSyncStatus() {
     toast(sync.state.notice, 'info', { id: 'sync-notice', action: { label: '知道了', run() {} }, timeout: 15000 });
     sync.state.notice = null;
   }
-  const fixed = sync.takeIssues(); // 試算表上有缺 id、重複的列，同步時修好了
-  if (fixed.length) toast(`試算表裡有 ${fixed.length} 個地方修正過：${fixed.slice(0, 3).join('；')}${fixed.length > 3 ? '…' : ''}`, 'info', { timeout: 15000 });
   syncUi.renderSyncPill();
   syncUi.drawBanner();
   drawDataSync();
@@ -94,7 +92,6 @@ const ACTIONS = {
   ...statsPage.ACTIONS,
   ...syncUi.ACTIONS,
   copy: (el) => copyText(el.dataset.text, `已複製 ${el.dataset.text}`),
-  'close-modal': () => closeModal(),
   'goto-product': (el) => { closeModal(); location.hash = `#product=${el.dataset.id}`; }, // 名稱旁的 ›（view.nameWithMark）、放大照片裡的「看商品詳細」
   'zoom-photo': (el) => zoomPhoto(el),
 };
@@ -121,7 +118,7 @@ document.addEventListener('error', (e) => {
 // 點視窗外面（暗色區域）關閉
 document.addEventListener('click', (e) => { if (e.target.matches('dialog.modal-overlay[open]')) e.target.close(); });
 window.addEventListener('hashchange', navigate);
-window.appRefresh = () => { if (!modal.open) render(); }; // 同步讀到新清單、別台裝置的勾選後重畫
+sync.onRemoteChange(() => { if (!modal.open) render(); }); // 同步讀到新清單、別台裝置的勾選後重畫
 
 setRender(() => { render(); runPendingScroll(); });
 productsPage.setup({ render, model: current, allShops: () => model() });
@@ -136,12 +133,9 @@ window.shopdeskStarted = true; // js/boot.js
 sync.onStatus(onSyncStatus);
 initArchiveSync(); // 讀「訂單紀錄」、寫包貨紀錄（js/archive-sync.js）
 sync.initSync();
-db.onSaveError((e) => e && toast('這台裝置的儲存空間滿了：剛剛的修改還沒存好。請先登入同步，或到「設定」匯出備份後清掉舊資料。', 'error', { timeout: 30000 }));
-// 重新整理前先等同步跑完（最多 30 秒）：貼上的清單、揀貨紀錄是「先寫上試算表、回來才清」，寫到一半重新整理會再寫一次
-const syncIdle = async () => {
-  for (const end = Date.now() + 30_000; sync.state.status === 'syncing' && Date.now() < end;) await new Promise((r) => setTimeout(r, 300));
-};
-watchForUpdate({ ask: syncUi.markUpdateReady, save: async () => { await syncIdle(); db.saveNow(); } });
+initDataToasts({ db, sync }); // 存不進去、試算表上修好的問題
+// 換版前共用 update.js 會先等同步跑完（最多 10 秒）：貼上的清單、揀貨紀錄是「先寫上試算表、回來才清」，寫到一半重新整理會再寫一次
+watchForUpdate({ ask: syncUi.markUpdateReady, save: db.saveNow });
 onInstallChange(settingsPage.refreshSettingsIfIdle);
 db.onChange(() => { syncUi.drawBanner(); syncUi.renderSyncPill(); });
 

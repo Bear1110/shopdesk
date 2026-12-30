@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as stock from './stock.js';
 import * as catalog from './catalog.js';
 import { listOf, firstOf, savedList, saveList, LISTS } from './lists.js';
-import { $, modal, esc, fmt, toast, icon, info, guide, rowBtn, formModal, confirmModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
+import { $, modal, esc, fmt, toast, toastUndo, icon, info, guide, rowBtn, formModal, confirmModal, confirmTyped, openModal, closeModal, modalHeader, thumb, filterChip, copyText } from './ui.js';
 import { PRICE_FIELDS, SELL_FIELDS, priceInputs, joinKeys, tagsOf, shopeeOf, productLabel, lotPlace, expiryStatus, stockByProduct, stockOf, productRows, filterGroups, filterRows, SORTS, daysLeft, LOW_DAYS, optionIds, withOptionIds, stockValue } from './inventory.js';
 import * as photos from './photos.js';
 import { pickList, pickSub } from './orders.js';
@@ -512,7 +512,7 @@ function linkShopeeModal(id) {
 function linkItem(id, item) {
   if (!item) return false;
   try { catalog.linkShopee(id, item.keys); } catch (err) { toast(err.message, 'error'); return false; }
-  toast(`已對到「${productLabel(db.get('catalog', id))}」`, 'success', { action: { label: '復原', run: () => { catalog.unlinkShopee(id, item.keys); app.render(); } } });
+  toastUndo(`已對到「${productLabel(db.get('catalog', id))}」`, () => catalog.unlinkShopee(id, item.keys), { render: () => app.render(), type: 'success' });
   app.render();
   return true;
 }
@@ -623,7 +623,7 @@ export const ACTIONS = {
     const ph = photos.remove(Number(el.dataset.id));
     if (!ph) return;
     app.render();
-    toast('已刪除照片', 'info', { action: { label: '復原', run: () => { photos.restore(ph); app.render(); } }, timeout: 6000 });
+    toastUndo('已刪除照片', () => photos.restore(ph), { render: () => app.render(), timeout: 6000 });
   },
   'imp-open-ai': (el) => { openAI(el, IMPORT_PROMPT).then(() => toast(`已複製提示詞，到 ${el.dataset.site} 貼上`, 'info')).catch(() => {}); },
   'imp-copy-prompt': () => copyText(IMPORT_PROMPT, '已複製提示詞'),

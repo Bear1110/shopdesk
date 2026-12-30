@@ -7,7 +7,7 @@ import * as packing from './packing.js';
 import { ARCHIVE_TAB } from './config.js';
 import { quickFilters, applyFilter, unitsOf, ORDER_SORTS, sortOrders } from './orders.js';
 import { voidMark, sentMark } from './keys.js';
-import { $, esc, icon, toast, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped, optionsOf } from './ui.js';
+import { $, esc, icon, toast, toastUndo, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped, optionsOf } from './ui.js';
 import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo } from './view.js';
 import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packMessage } from './order-view.js';
 
@@ -172,14 +172,14 @@ function goneShipped(orderNo) {
     const lines = m.parsed?.past.find((p) => p.order_no === orderNo)?.lines ?? []; // 不在清單上：用最後一次撈到的列
     const r = packing.pack(orderNo, { lines, products: m.products, marks: m.marks });
     if (r.already) { toast('這筆已經標成寄出了，沒有重複扣庫存', 'info'); return; }
-    toast(db.count('catalog') ? packMessage(r, '已標成寄出') : '已標成寄出', 'success', { action: { label: '復原', run: () => { packing.unpack(orderNo); render(); } } });
+    toastUndo(db.count('catalog') ? packMessage(r, '已標成寄出') : '已標成寄出', () => packing.unpack(orderNo), { render, type: 'success' });
   });
 }
 
 /** 加勾選（js/packing.js 的 addMarks），提示可以復原 */
 function markOrders(keys, message) {
   const undo = packing.addMarks(keys);
-  toast(message, 'success', { action: { label: '復原', run: () => { undo(); render(); } } });
+  toastUndo(message, undo, { render, type: 'success' });
   render();
 }
 
