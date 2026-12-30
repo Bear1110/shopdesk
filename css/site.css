@@ -644,3 +644,4 @@ details.guide .pick-list { margin-top: 8px; }
 .ret-line small { display: block; }
 .ret-todo { margin: 4px 0 0; font-weight: 600; color: var(--text-heading); }
 .ret-note { margin: 0; overflow-wrap: anywhere; }
+.ret-actions { margin-top: 4px; }

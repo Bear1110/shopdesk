@@ -111,7 +111,7 @@ const retRow = (o) => RET_HEAD.map((h) => o[h] ?? '');
 const RETURNS = {
   list: [RET_HEAD,
     retRow({ 最後檢查時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'R1', 商品名稱: '軟木杯墊', 數量: '2', '退回類型/原因': '買家逾期未取件', 目前狀態: '已到門市', 已到門市待取回: '是', 取件門市: '測試門市', 門市地址: '測試路 1 號', 取件驗證碼: '9876', '最晚取件/處理期限': today, 需要賣家做什麼: '到門市取回' }),
-    retRow({ 最後檢查時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'R2', 商品名稱: '手作木湯匙', '退回類型/原因': '收到錯的商品', 目前狀態: '審核中', 需要賣家做什麼: '不需處理', 備註: '已送出申請' })],
+    retRow({ 最後檢查時間: NOW_RUN, 賣場: '甲店', 訂單編號: 'A2', 商品名稱: '手作木湯匙', '退回類型/原因': '收到錯的商品', 目前狀態: '審核中', 需要賣家做什麼: '不需處理', 備註: '已送出申請' })],
   checks: [['檢查時間', '賣場', '帳號', '已到門市待取回筆數', '需要賣家處理筆數', '退回途中筆數', '結果/備註'], [NOW_RUN, '甲店', 'test', '1', '0', '0', '1 筆到門市']],
 };
 const SEED = {
@@ -233,6 +233,7 @@ await click('#page .alerts a[href="#returns"]');
 await check('退回包裹頁：底部分頁亮「訂單」，到門市待取回在最前面、標期限快到了，不用處理的收起來',
   (await js('location.hash')) === '#returns' && await js(`document.querySelector('.tab-btn.active')?.dataset.tab === 'orders' && document.querySelector('.ret-section h4')?.textContent.includes('到門市待取回') && document.querySelector('.ret-card.today')?.textContent.includes('期限快到了') && !document.querySelector('details.ret-done').open`));
 await check('退回包裹頁：寫每個賣場最後一次檢查、驗證碼可以點了複製', await js(`document.querySelector('.ret-checks')?.textContent.includes('到門市 1') && document.querySelector('.ret-code')?.dataset.action === 'copy' && document.querySelector('.ret-code').dataset.text === '9876'`));
+await check('退回包裹頁：訂單紀錄裡有連結的才有「在蝦皮開啟」', await js(`(() => { const a = [...document.querySelectorAll('.ret-card .ret-actions a')]; return a.length === 1 && a[0].href === 'https://seller.shopee.tw/portal/sale/order/1' && a[0].closest('.ret-card').textContent.includes('A2'); })()`));
 await go('#pick');
 
 // 換賣場分頁（還沒開始揀貨：標題寫撈取時間）

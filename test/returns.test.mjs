@@ -1,7 +1,7 @@
 // 退回包裹（js/returns.js）：AI agent 寫的兩個分頁 → 畫面要的清單。資料都是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { returnsList, lastChecks, countReturns, kindOf, sortable, shortWhen, matchShop, LIST_COLS, CHECK_COLS } from '../js/returns.js';
+import { returnsList, lastChecks, countReturns, kindOf, sortable, shortWhen, matchShop, LIST_COLS, CHECK_COLS, orderLinks } from '../js/returns.js';
 
 const HEAD = Object.values(LIST_COLS);
 const row = (o) => HEAD.map((h) => o[h] ?? '');
@@ -89,4 +89,13 @@ test('同步讀退回包裹：讀得到就存、讀不到只跳過（不讓同�
   const gone = { ...sheet, titles: {}, readTab: async () => null };
   assert.equal(await readReturns({ sheet: gone, token: 't' }), true);
   assert.equal(currentReturns(TODAY).has, false, '分頁都不在了：清掉');
+});
+
+test('退回包裹：訂單編號對到訂單紀錄的連結，現在清單上的和以前的都找，沒連結的沒有', () => {
+  const links = orderLinks({
+    lines: [{ order_no: 'A1', link: 'https://x/1' }, { order_no: 'A2', link: '' }],
+    past: [{ order_no: 'R1', lines: [{ order_no: 'R1', link: 'https://x/9' }, { order_no: 'R1', link: '' }] }],
+  });
+  assert.deepEqual([...links].sort(), [['A1', 'https://x/1'], ['R1', 'https://x/9']]);
+  assert.equal(orderLinks().size, 0);
 });

@@ -38,6 +38,13 @@ export function matchShop(name, names = []) {
   return (key && names.find((n) => normHeader(n).startsWith(key))) || name;
 }
 
+/**
+ * 訂單編號 → 蝦皮的訂單連結（訂單紀錄裡 agent 寫的；parseSheet 的 lines、past，全部賣場）。沒寫連結的、太舊讀不到的就沒有
+ */
+export function orderLinks({ lines = [], past = [] } = {}) {
+  return new Map([...past.flatMap((p) => p.lines), ...lines].filter((l) => l.link).map((l) => [l.order_no, l.link]));
+}
+
 /** 分成四種：到門市待取回（要去拿）、要處理、留意（暫時不用做，但有期限）、不用處理 */
 export const KINDS = { pickup: '到門市待取回', action: '要處理', watch: '留意', done: '不用處理' };
 export function kindOf(r) {
