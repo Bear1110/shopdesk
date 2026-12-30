@@ -7,7 +7,7 @@ import * as inbox from './inbox.js';
 import { ARCHIVE_TAB } from './config.js';
 import { $, esc, fmt, icon, local, modal, openModal, modalHeader, thumb, dataAttrs } from './ui.js';
 import { fullImage } from './sheet.js';
-import { shopShort, ordersToPick, batchStats, applyFilter } from './orders.js';
+import { shopShort, ordersToPick, batchStats, applyFilter, dueBy, resolveFilter } from './orders.js';
 import { shortAt } from './time.js';
 import { missedRun } from './agent.js';
 import { remindTimes } from './history.js';
@@ -35,7 +35,7 @@ export const go = (hash) => { if (location.hash === hash) render(); else locatio
  * 換頁時 app.js 畫完會再捲回這頁記住的位置，會把它蓋掉。所以先登記，app.js 捲完位置之後才跑（runPendingScroll）
  */
 let pendingScroll = null;
-export const scrollAfterRender = (fn) => { pendingScroll = fn; };
+export const scrollAfterRender = (fn) => { pendingScroll = fn; }; // 不只捲動：畫完才做的事都可以（例如揀貨單畫好再跳出開始揀貨）
 export function runPendingScroll() { const fn = pendingScroll; pendingScroll = null; fn?.(); }
 
 /** 這次畫面的資料（js/model.js），照頁面上面選的賣場 */
@@ -327,6 +327,22 @@ export function shipOverview(m) {
     ${card('#pack', '待包', todo.length, '筆', todo.length ? `今天要出 ${applyFilter(todo, 'due').length} 筆` : '都包好了 ✓')}
     ${card('#orders', '待確認', gone + held, '項', [gone && `${gone} 筆訂單去向`, held && `${held} 個商品對應`].filter(Boolean).join('・') || '沒有要確認的 ✓', 'warn', gone ? 'show-gone' : '')}
   </nav>`;
+}
+
+/** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽） */
+export const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
+/** 其中今天到期（含過期）的；揀貨單的「今天要出」膠囊、下面的提醒都數這個 */
+export const dueLines = (m) => shownLines(m).filter((l) => dueBy(l, m.today));
+export const DUE_LABEL = resolveFilter('due').label; // 跟訂單頁的「今天要出」膠囊同一個名字
+
+/**
+ * 「今天要出」的提醒（出貨、訂單頁）：今天到期還沒揀的訂單。按鈕是 js/pick-page.js 的 pick-due-start：
+ * 到揀貨單、打開「今天要出」，直接跳出開始揀貨（今天要出的已經選好）。揀貨中、清單有問題時不放
+ */
+export function dueReminder(m) {
+  if (m.batch || sourceProblem(m)) return '';
+  const n = new Set(dueLines(m).map((l) => l.order_no)).size;
+  return n ? alertRow({ title: `${DUE_LABEL} ${n} 筆訂單還沒揀`, sub: `按「揀${DUE_LABEL}的」：這幾筆先選好，開這批揀貨單`, link: `<button type="button" class="btn btn-primary btn-sm" data-action="pick-due-start">${icon('box')}揀${DUE_LABEL}的</button>` }) : '';
 }
 
 /** 數字卡：label、大字、底下一行小字 */

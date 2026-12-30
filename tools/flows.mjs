@@ -200,6 +200,21 @@ await click('[data-action=pick-due]');
 await check('揀貨單「今天要出」膠囊：點了只剩今天要出的（湯匙不是）', !(await hasSpoon()) && await js(`document.querySelector('[data-action=pick-due]').classList.contains('active')`));
 await click('[data-action=pick-due]');
 await check('揀貨單「今天要出」再點一次：看全部', await hasSpoon());
+// 「今天要出」的提醒：訂單頁、出貨頁最上面都有；點了到揀貨單、開「今天要出」、直接跳出開始揀貨（今天要出的選好）
+await go('#orders');
+await check('訂單頁：有「今天要出 N 筆訂單還沒揀」的提醒', await js(`/今天要出 \\d+ 筆訂單還沒揀/.test(document.querySelector('#page .alerts')?.textContent ?? '') && !!document.querySelector('[data-action=pick-due-start]')`));
+await click('[data-action=pick-due-start]');
+// 假資料今天要出的只有 A1：只有一筆就不用選，直接開這批（跟「開始揀貨」一樣）
+const batchOrders = async () => (await table('marks')).filter((m) => m.key.startsWith('batch:')).map((m) => m.key.split(':')[1]).sort().join(',');
+await check('點「揀今天要出的」：到揀貨單、直接開這批（只有今天要出的 A1）；開始後「今天要出」關掉（這批已經定了）',
+  (await js('location.hash')) === '#pick' && (await batchOrders()) === 'A1' && !(await js(`document.querySelector('[data-action=pick-due]')?.classList.contains('active')`)), await batchOrders());
+await check('揀貨中：不再放「今天要出」的提醒', await js(`!document.querySelector('#page [data-action=pick-due-start]')`));
+await click('.batch-ops [data-action=cancel-batch]');
+await click('dialog[open] button[type=submit]');
+await check('揀貨單：沒在揀貨時也有「今天要出」的提醒', await js(`!!document.querySelector('#page [data-action=pick-due-start]')`));
+await go('#pack');
+await check('包貨頁：也有「今天要出」的提醒', await js(`!!document.querySelector('#page [data-action=pick-due-start]')`));
+await go('#pick');
 
 // 換賣場分頁（還沒開始揀貨：標題寫撈取時間）
 const headerH = () => js(`document.querySelector('.card-header').getBoundingClientRect().height`);

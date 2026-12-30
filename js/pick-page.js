@@ -6,18 +6,15 @@ import * as sync from './cloud/sync.js';
 import * as batches from './batch.js';
 import * as packing from './packing.js';
 import { PICK_LOG_TAB } from './config.js';
-import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, dueBy, batchStats, ordersToPick, resolveFilter, sameItemsInNext } from './orders.js';
+import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, batchStats, ordersToPick, sameItemsInNext } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, modal, esc, icon, toast, formModal, confirmModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
-import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, shipOverview, zoomThumb } from './view.js';
+import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, shipOverview, zoomThumb, dueReminder, go, scrollAfterRender, shownLines, dueLines, DUE_LABEL } from './view.js';
 import { URGENCY_TAG, itemsBrief } from './order-view.js';
 import { shortAt } from './time.js';
 
-/** 揀貨單要看的：進行中的批次＝這批的商品；沒有批次＝還要揀的（預覽）。「今天要出」再只留到期的 */
-const shownLines = (m) => (m.batch ? m.split.batch : m.split.next);
-const dueLines = (m) => shownLines(m).filter((l) => dueBy(l, m.today));
+/** 揀貨單要看的（js/view.js 的 shownLines）；「今天要出」再只留到期的 */
 const scopeLines = (m) => (state.pickDue ? dueLines(m) : shownLines(m));
-const DUE_LABEL = resolveFilter('due').label; // 跟訂單頁的「今天要出」膠囊同一個名字
 /** 「今天要出」膠囊：跟訂單頁的快速篩選同一種（再點一次取消）。沒有今天要出的、也沒選著就不放 */
 function dueChip(m) {
   const n = new Set(dueLines(m).map((l) => l.order_no)).size;
@@ -89,6 +86,7 @@ export function renderPick() {
       </div>
       ${dataStatus(m)}
       ${alertsOf([
+        dueReminder(m),
         active && batches.isStale(m.batch, m.today) && alertRow({ title: `${esc(m.batch.no)} 是 ${esc(shortAt(String(m.batch.started_at).slice(0, 10)))} 開始的，還沒結束`, sub: '揀完、包完了就按「結束這批」；開錯或試按的可以「取消這批」（不記紀錄）', link: '<button type="button" class="btn btn-outline btn-sm" data-action="end-batch">處理…</button>' }),
         !problem && goneNote(m),
         active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單未出現在最近一次待出貨清單，商品先不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
@@ -166,7 +164,7 @@ function startBatch() {
   const m = current();
   const cand = ordersToPick(scopeLines(m), m.marks);
   const orders = m.orders.filter((o) => cand.has(o.order_no));
-  if (orders.length <= 1) return go(cand);
+  if (orders.length <= 1) return startWith(cand);
   const carriers = [...new Set(orders.map((o) => o.carrier).filter(Boolean))];
   const due = orders.filter((o) => o.urgency).length; // 過期、今天出
   const chip = (set, label, count) => filterChip({ action: 'batch-set', label, count, data: { set } });
@@ -189,10 +187,11 @@ function startBatch() {
   count();
 }
 
-/** 開始這一批（only：選的訂單編號） */
-function go(only) {
+/** 開始這一批（only：選的訂單編號）。「今天要出」只是用來選這批的：開始後這批就定了，關掉（不然結束後下一批看起來沒訂單） */
+function startWith(only) {
   const m = current();
   const r = batches.start(m.lines, m.marks, { only, today: m.today });
+  if (r) state.pickDue = false;
   if (r) toast(`開始揀貨：${r.no}，${r.count} 筆訂單`);
   closeModal();
   render();
@@ -375,8 +374,10 @@ export const ACTIONS = {
   'toggle-pick': (el) => { if (el.getAttribute('aria-disabled') !== 'true') togglePick(el.dataset.key); }, // 預覽的列不能打勾，但裡面的「未對應」要能點
   'print-pick': () => printPick(),
   'start-batch': () => startBatch(),
+  // 「今天要出」的提醒（view.dueReminder）：揀貨單畫好再跳出開始揀貨。別台裝置已經開了一批（畫面還沒更新）就只帶去揀貨單
+  'pick-due-start': () => { if (!current().batch) { state.pickDue = true; scrollAfterRender(startBatch); } go('#pick'); },
   'batch-set': (el) => batchSet(el.dataset.set),
-  'batch-go': () => go(new Set([...modal.querySelectorAll('.batch-orders input:checked')].map((el) => el.value))),
+  'batch-go': () => startWith(new Set([...modal.querySelectorAll('.batch-orders input:checked')].map((el) => el.value))),
   'end-batch': () => endBatch(),
   'cancel-batch': () => cancelBatch(),
   'pick-issue': (el) => pickIssue(el),

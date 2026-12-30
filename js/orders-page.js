@@ -8,7 +8,7 @@ import { ARCHIVE_TAB } from './config.js';
 import { quickFilters, applyFilter, unitsOf, ORDER_SORTS, sortOrders } from './orders.js';
 import { voidMark, sentMark } from './keys.js';
 import { $, esc, icon, toast, toastUndo, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped, optionsOf } from './ui.js';
-import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo } from './view.js';
+import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo, dueReminder } from './view.js';
 import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packMessage } from './order-view.js';
 
 
@@ -121,6 +121,7 @@ export function renderOrders() {
       </div>
       ${dataStatus(m)}
       ${alertsOf([
+        !confirming && dueReminder(m),
         !confirming && !problem && goneNote(m),
         confirming && alertRow({ tone: 'note', title: '一筆一筆確認後按「寄出了」或「取消了」', sub: '寄出了：對到商品的會扣庫存。不確定的先到蝦皮看：有「在蝦皮開啟」就點它，沒有的點訂單編號複製、到蝦皮搜尋。' }),
       ])}
