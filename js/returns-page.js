@@ -5,7 +5,7 @@ import { esc, icon, info } from './ui.js';
 import { page, current, shopTag, alertsOf, alertRow } from './view.js';
 import { copyBtn } from './order-view.js';
 import { currentReturns } from './returns-sync.js';
-import { KINDS, RETURN_TABS, shortWhen } from './returns.js';
+import { KINDS, RETURN_TABS, shortWhen, matchShop } from './returns.js';
 
 const URGENCY = { late: ['late', '過了期限', 'tag-bad'], soon: ['today', '期限快到了', 'tag-warn'] }; // [卡片色條（同訂單卡）, 標籤, 標籤顏色]
 const SECTION_HINT = { pickup: '到門市把包裹拿回來', action: '要到蝦皮處理', watch: '現在不用做，留意期限', done: '已經處理好或不用處理' };
@@ -15,7 +15,7 @@ const line = (label, html) => (html ? `<div class="ret-line"><span class="text-m
 function card(r, names) {
   const [cls, tag, tagCls] = URGENCY[r.urgency] ?? ['', '', ''];
   return `<article class="order-card ret-card ${cls} ${r.kind === 'done' ? 'done' : ''}">
-    <div class="order-head">${r.orderNo ? copyBtn(r.orderNo, '訂單編號') : ''}${r.shop ? shopTag(r.shop, null, names) : ''}${tag ? `<span class="tag ${tagCls}">${tag}</span>` : ''}</div>
+    <div class="order-head">${r.orderNo ? copyBtn(r.orderNo, '訂單編號') : ''}${r.shop ? shopTag(matchShop(r.shop, names), null, names) : ''}${tag ? `<span class="tag ${tagCls}">${tag}</span>` : ''}</div>
     <div class="ret-item">${esc(r.item)}${r.qty ? ` <b>×${esc(r.qty)}</b>` : ''}</div>
     ${line('原因', r.reason && `<span>${esc(r.reason)}</span>`)}
     ${line('狀態', r.status && `<span>${esc(r.status)}</span>`)}
@@ -38,7 +38,7 @@ function section(kind, rows, names) {
 }
 
 /** 每個賣場最後一次檢查：時間、各幾筆、agent 寫的結果 */
-const checksHtml = (checks, names) => (checks.length ? `<ul class="plain-list ret-checks">${checks.map((c) => `<li>${c.shop ? shopTag(c.shop, null, names) : esc(c.account)}
+const checksHtml = (checks, names) => (checks.length ? `<ul class="plain-list ret-checks">${checks.map((c) => `<li>${c.shop ? shopTag(matchShop(c.shop, names), null, names) : esc(c.account)}
   <span>${esc(shortWhen(c.at))} 檢查：到門市 ${esc(c.atStore || '0')}・要處理 ${esc(c.action || '0')}・退回途中 ${esc(c.returning || '0')}</span>${c.note ? `<small class="text-muted">${esc(c.note)}</small>` : ''}</li>`).join('')}</ul>` : '');
 
 export function renderReturns() {

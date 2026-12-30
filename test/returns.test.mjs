@@ -1,7 +1,7 @@
 // 退回包裹（js/returns.js）：AI agent 寫的兩個分頁 → 畫面要的清單。資料都是假的。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { returnsList, lastChecks, countReturns, kindOf, sortable, shortWhen, LIST_COLS, CHECK_COLS } from '../js/returns.js';
+import { returnsList, lastChecks, countReturns, kindOf, sortable, shortWhen, matchShop, LIST_COLS, CHECK_COLS } from '../js/returns.js';
 
 const HEAD = Object.values(LIST_COLS);
 const row = (o) => HEAD.map((h) => o[h] ?? '');
@@ -47,6 +47,15 @@ test('退回包裹的時間：時沒補零也比得對，畫面寫短的', () =>
     row({ 最後檢查時間: '2027/1/10 9:00:00', 賣場: '甲店', 訂單編號: 'R1', 商品名稱: '杯墊', 已到門市待取回: '是' }),
   ], TODAY);
   assert.deepEqual(list.map((r) => r.kind), ['done'], '10 點那次比 9 點新');
+});
+
+test('退回包裹的賣場名對到訂單紀錄的全名（顏色、簡稱才一樣）', () => {
+  const names = ['Happy Shop Select｜美妝・生活', '小熊雜貨 Bear Mart｜日用品'];
+  assert.equal(matchShop('Happy Shop（拍賣）', names), names[0]);
+  assert.equal(matchShop('小熊雜貨（商城）', names), names[1]);
+  assert.equal(matchShop(names[1], names), names[1], '一模一樣的直接用');
+  assert.equal(matchShop('別家（拍賣）', names), '別家（拍賣）', '對不到：原名（灰色）');
+  assert.equal(matchShop('（拍賣）', names), '（拍賣）', '只有括號不亂對');
 });
 
 test('退回包裹檢查紀錄：每個賣場只留最後一次', () => {

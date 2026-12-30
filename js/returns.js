@@ -28,6 +28,16 @@ export const sortable = (s) => normRun(s) || String(s ?? '').trim();
 /** 畫面上短短的時間：'01/05 09:00' */
 export const shortWhen = (s) => shortAt(sortable(s));
 
+/**
+ * 退回分頁的賣場名 → 訂單紀錄裡同一個賣場的名稱（names），對不到回傳原名。
+ * agent 寫的是短名＋括號（「甲店（拍賣）」），訂單紀錄是蝦皮上的全名（「甲店 Select｜…」）：拿掉括號後，全名用它開頭的就是
+ */
+export function matchShop(name, names = []) {
+  if (names.includes(name)) return name;
+  const key = normHeader(String(name ?? '').replace(/[（(][^）)]*[）)]\s*$/, ''));
+  return (key && names.find((n) => normHeader(n).startsWith(key))) || name;
+}
+
 /** 分成四種：到門市待取回（要去拿）、要處理、留意（暫時不用做，但有期限）、不用處理 */
 export const KINDS = { pickup: '到門市待取回', action: '要處理', watch: '留意', done: '不用處理' };
 export function kindOf(r) {
