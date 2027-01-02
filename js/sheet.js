@@ -137,24 +137,18 @@ export function normImage(v) {
 /** 放大看的圖：蝦皮的圖片網址（susercontent.com、shopee.tw、shopeesz.com）結尾 _tn 是縮圖，拿掉就是原圖；其他的（自己拍的、別的網站）照原樣 */
 export const fullImage = (url) => (/^https?:\/\/[^/]*(susercontent\.com|shopee\.tw|shopeesz\.com)\//.test(url) ? url.replace(/_tn(?=$|[?#])/, '') : url);
 
-/**
- * 「訂單紀錄」分頁（二維陣列，第一列是標題；AI agent 每次撈完接在最下面）→ 現在要出的商品＋以前撈到過、現在不在的訂單。
- * 回傳 { lines, past, fetchedAt, shops, batches, rows, unknown, missing }：
- *   lines     每個賣場最新一次撈取的商品（同一筆訂單同一個商品寫兩次只算一次，後面的蓋前面的）
- *   past      以前撈到過、最新一次沒有的訂單：[{ order_no, shop, last: 最後一次撈到的時間, lines }]（出貨、取消，或被改了狀態）
- *   fetchedAt 最新一次的撈取時間（原樣）；shops 每個賣場最新一次 [{ shop（沒寫的是 ''）, day, run, fetchedAt }]
- *   rows      有資料的列數（不含標題）
- */
 /** 同一次撈取：latest 往前 RUN_GAP_MS 內的 run */
-const sameRun = (latest, run) => runTime(latest) - runTime(run) <= RUN_GAP_MS;
+export const sameRun = (latest, run) => runTime(latest) - runTime(run) <= RUN_GAP_MS;
 
-export function parseSheet(values, { extra = {}, today = '' } = {}) {
+/**
+ * 分頁的每一列 → 一列一個物件（parseSheet 和 js/order-log.js 的壓縮共用，兩邊認的欄位、撈取時間才會一樣）。
+ * 回傳 { cols, unknown, missing, rows: 有資料的列（原樣）, parsed: 跟 rows 一一對應（缺必要欄位時是 []） }
+ */
+export function readLines(values, { extra = {}, today = '' } = {}) {
   const [headers = [], ...body] = values ?? [];
   const { cols, extraCols, unknown, missing } = mapHeaders(headers, extra);
   const rows = body.filter(hasData);
-  const empty = { lines: [], past: [], fetchedAt: '', shops: [], rows: rows.length, unknown, missing };
-  if (missing.length) return empty;
-
+  if (missing.length) return { cols, unknown, missing, rows, parsed: [] };
   const parsed = rows.map((r) => {
     const line = { fetched_at: cell(r, cols.fetched_at) };
     for (const f of FIELDS) if (f.key !== 'fetched_at') line[f.key] = cell(r, cols[f.key]);
@@ -166,6 +160,21 @@ export function parseSheet(values, { extra = {}, today = '' } = {}) {
     line.run = line.fetched_at ? normRun(line.fetched_at, today) : '';
     return line;
   });
+  return { cols, unknown, missing, rows, parsed };
+}
+
+/**
+ * 「訂單紀錄」分頁（二維陣列，第一列是標題；AI agent 每次撈完接在最下面）→ 現在要出的商品＋以前撈到過、現在不在的訂單。
+ * 回傳 { lines, past, fetchedAt, shops, batches, rows, unknown, missing }：
+ *   lines     每個賣場最新一次撈取的商品（同一筆訂單同一個商品寫兩次只算一次，後面的蓋前面的）
+ *   past      以前撈到過、最新一次沒有的訂單：[{ order_no, shop, last: 最後一次撈到的時間, lines }]（出貨、取消，或被改了狀態）
+ *   fetchedAt 最新一次的撈取時間（原樣）；shops 每個賣場最新一次 [{ shop（沒寫的是 ''）, day, run, fetchedAt }]
+ *   rows      有資料的列數（不含標題）
+ */
+export function parseSheet(values, { extra = {}, today = '' } = {}) {
+  const { unknown, missing, rows, parsed } = readLines(values, { extra, today });
+  const empty = { lines: [], past: [], fetchedAt: '', shops: [], rows: rows.length, unknown, missing };
+  if (missing.length) return empty;
 
   // 每個賣場只看它最新的一次撈取（某個賣場今天沒撈成，還是看得到它上一次的；很久沒撈的「不是今天的」提醒會一直在）。
   // 還沒有「賣場」欄時的舊資料：有寫賣場的撈得比它新，就是被取代了。沒寫撈取時間的列（例如自己手動加的）一律算進去

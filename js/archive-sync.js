@@ -14,8 +14,8 @@ import { learnKeys } from './catalog.js';
 import { parseSheet } from './sheet.js';
 import { ARCHIVE_TAB } from './config.js';
 
-/** 「訂單紀錄」每次同步讀最後幾列：約一個半月（AI agent 大約每小時撈一次、沒出貨的每次都會再寫一遍，實際一天約 80 多列）。
- * 存在瀏覽器裡（一列約 375 字，4000 列約 150 萬字，跟照片上限一樣大），不能再調大。要比 order-state.js 的 voidDays（60 天）短 */
+/** 「訂單紀錄」每次同步讀最後幾列（沒出貨的每次撈都會再寫一遍，2026-12 實際一天約 120 列，4000 列約 33 天）。
+ * 讀到的壓縮後跟上次存的接起來（js/order-log.js），存多久看 KEEP_DAYS；這裡只決定一次讀多少（兩次同步中間超過這麼多列就接不上）。一列約 350 字，不要再調大 */
 export const TAIL_ROWS = 4000;
 
 /** 一次同步的網站步驟。回傳 true：本機資料變了（畫面要重畫） */

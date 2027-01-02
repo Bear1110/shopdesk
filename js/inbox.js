@@ -1,4 +1,5 @@
 // 訂單清單：試算表「訂單紀錄」分頁的最後一段（js/cloud/sheets.js 的 readTail），在這台電腦存一份（db 的 inbox 表，不同步）。
+// 存之前壓縮、跟上次存的接起來（js/order-log.js）：同一筆訂單重複撈到的列只留算畫面要的，看得到的天數不會隨單量縮短。
 //
 // 分頁是 AI agent 每次撈完接在最下面、從來不清的；網站同步時讀最後一段（js/cloud/sync.js 呼叫 afterRead），
 // 自己算出每個賣場最新一次撈到的訂單（js/sheet.js 的 parseSheet）。
@@ -9,6 +10,7 @@ import * as db from './db.js';
 import { FIELDS, toStandardRows, alignRows } from './sheet.js';
 import { twTime } from './time.js';
 import { aliasSettings } from './history.js';
+import { mergeTail } from './order-log.js';
 
 const ID = 1;
 
@@ -87,21 +89,28 @@ export function paste(values, shop = '', now = new Date()) {
 
 /**
  * 同步讀到分頁最後一段之後呼叫（sheetValues：第一列標題＋最後幾列；null 表示分頁不見了）。
- * 有貼上的清單 → 照分頁的標題排好，append(rows) 接在最下面（標題要加欄位的話先 writeHeader(header)）。
- * 回傳 { values: 分頁現在的內容（含剛寫上去的）, changed: 畫面要重畫 }
+ * 讀到的跟上次存的接起來、壓縮（order-log.mergeTail）；有貼上的清單 → 照分頁的標題排好，append(rows) 接在最下面（標題要加欄位的話先 writeHeader(header)）。
+ * 回傳 { values: 存的訂單紀錄（壓縮過，含剛寫上去的）, changed: 畫面要重畫 }。壓縮過的算出來的清單、訂單跟整份一樣（test/order-log.test.mjs）
  */
-export async function afterRead(sheetValues, append, writeHeader) {
-  let values = sheetValues ?? [];
+export async function afterRead(sheetValues, append, writeHeader, { today = db.today() } = {}) {
   const box = read() ?? {};
+  const extra = aliasSettings();
+  const merged = mergeTail(box, sheetValues ?? [], { extra, today });
+  let values = merged.values;
   const pending = box.pending ?? [];
+  let sent = 0;
   if (pending.length) {
-    const { header, rows } = alignRows(pending, values[0], aliasSettings());
+    const { header, rows } = alignRows(pending, values[0], extra);
     if (header.length > (values[0]?.length ?? 0)) await writeHeader(header);
     await append(rows);
     values = [header, ...values.slice(1), ...rows];
+    sent = rows.length; // 下次讀回來會在分頁裡：接之前先拿掉這幾列（order-log.mergeTail）
   }
-  const h = hash(JSON.stringify(values));
-  const changed = pending.length > 0 || h !== box.hash;
-  if (changed) write({ values, hash: h, readAt: new Date().toISOString(), pending: [] }); // 沒變就不重寫（一千多列，每次同步都寫太浪費）
+  const viewHash = hash(JSON.stringify(values));
+  const seamHash = hash(JSON.stringify(merged.seam));
+  const changed = pending.length > 0 || viewHash !== box.hash;
+  if (changed || seamHash !== box.seamHash) { // 都沒變就不重寫（上百萬字，每次同步都寫太浪費）
+    write({ values, seam: merged.seam, cols: merged.cols, sent, hash: viewHash, seamHash, readAt: changed ? new Date().toISOString() : box.readAt, pending: [] });
+  }
   return { values, changed };
 }

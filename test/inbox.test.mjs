@@ -66,7 +66,27 @@ test('舊版貼上、還沒寫上去的清單：更新後照樣接在訂單紀�
   assert.equal(r.appended.length, 1);
   assert.equal(r.appended[0][H.indexOf('訂單編號')], 'OLD1');
   assert.match(r.appended[0][0], /^2026-12-14 \d\d:00$/);
+  const sheet = inbox.current().values; // 下次同步讀回來：分頁多了剛接上去的那列
+  assert.equal((await sync(sheet)).changed, false); // 畫面上的一樣（貼上的那列換成分頁讀回來的）
   const before = db.get('inbox', 1).json;
-  assert.equal((await sync(inbox.current().values)).changed, false);
-  assert.equal(db.get('inbox', 1).json, before);
+  assert.equal((await sync(sheet)).changed, false);
+  assert.equal(db.get('inbox', 1).json, before); // 分頁沒變：不重寫
+});
+
+test('舊版存的（讀到的最後一段原樣存著）讀得進來；下次同步壓縮、跟新讀到的接起來，算出來的跟整份一樣', async () => {
+  const { fakeLog } = await import('./helpers/fake-orders.mjs');
+  const { values, runs } = fakeLog({ days: 6, seed: 3 });
+  const cut = runs[30].to + 1;
+  const end = runs[50].to + 1;
+  db._reset({ inbox: [{ id: 1, json: JSON.stringify({ values: values.slice(0, cut), hash: '1', readAt: '2026-12-04T00:00:00Z', pending: [] }) }] });
+  const today = values[end - 1][0].slice(0, 10);
+  assert.deepEqual(parseSheet(inbox.current().values, { today }), parseSheet(values.slice(0, cut), { today })); // 更新完還沒同步：照樣看得到
+  const tail = [values[0], ...values.slice(cut - 50, end)]; // 這次只讀到最後一段（從舊的最後 50 列開始）
+  const r = await inbox.afterRead(tail, async () => {}, async () => {}, { today });
+  assert.equal(r.changed, true);
+  const all = values.slice(0, end);
+  const { rows, ...got } = parseSheet(inbox.current().values, { today });
+  const { rows: n, ...want } = parseSheet(all, { today });
+  assert.deepEqual(got, want); // 接上了：比這次讀到的更早的訂單也在
+  assert.ok(rows < n / 2);
 });

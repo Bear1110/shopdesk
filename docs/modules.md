@@ -9,7 +9,7 @@
          │
 寫入   archive-sync.js、stock.js、catalog.js、shopee.js、reprice.js、packing.js、photos.js、batch.js、history.js、inbox.js、returns-sync.js（＋共用的 lists.js、logs.js）
          │
-規則   orders.js、order-state.js、returns.js、sheet.js、agent.js、keys.js、time.js、inventory.js、match.js、stats.js、stock-import.js、shopee-file.js、reprice-rules.js、xlsx.js（純函式：不碰 db、不碰畫面，都有測試）
+規則   orders.js、order-state.js、order-log.js、returns.js、sheet.js、agent.js、keys.js、time.js、inventory.js、match.js、stats.js、stock-import.js、shopee-file.js、reprice-rules.js、xlsx.js（純函式：不碰 db、不碰畫面，都有測試）
          │
 骨架   config.js（這個網站的）＋ reze-helper 共用檔：db.js、ui.js、strings.js、fields.js、cloud/*
 ```
@@ -19,7 +19,7 @@
 - `cloud/sheet-choice.js` 是選表時這台資料怎麼辦的規則表，純函式、有測試，sync.js 和 sync-ui.js 都照它。
 - **畫面**不直接 `db.insert/update` 業務資料：改庫存走 `stock.js`、改商品走 `catalog.js`、勾選（揀好、包好、確認寄出／取消）走 `packing.js`。
   例外只有設定頁自己的設定（欄位對應、AI agent 什麼時候撈，`db.setSetting`）和危險區（整個刪掉）。
-- 規則層裡也分上下，只能往下 import：`time.js`、`keys.js` 最底 → `sheet.js` → `orders.js`、`agent.js` → `order-state.js`、`stats.js`（例如 `orders.js` 不能 import `order-state.js`，會繞成一圈）。
+- 規則層裡也分上下，只能往下 import：`time.js`、`keys.js` 最底 → `sheet.js` → `orders.js`、`agent.js`、`order-log.js` → `order-state.js`、`stats.js`（例如 `orders.js` 不能 import `order-state.js`，會繞成一圈）。
 - **規則**不能 import `db.js`、`ui.js`：要資料的話由呼叫的人傳進來。這樣才能用 `node --test` 測。
 - `ui.js` 一載入就會碰 DOM（`document.getElementById`）：會被 `node --test` 載入的檔案（寫入、規則層）不能 import 它。
 
@@ -64,7 +64,7 @@
 | `batch.js` | 揀貨批次（開始、結束、取消 `cancel`、不是今天開的 `isStale`、揀貨中新進來的訂單）、揀貨例外（`issues`／`setIssue`／`issueText`，settings `batch.issues`） |
 | `history.js` | 同步時：出貨了的訂單把包好時間寫進包貨紀錄、清掉勾選；欄位對應的設定 `aliasSettings` |
 | `returns-sync.js` | 退回包裹兩個分頁（AI agent 寫的，網站只讀；用名稱找）同步時讀進來存在這台（`returns` 表，不同步）：清單整個讀、檢查紀錄只讀最後一段；讀不到只跳過、不讓同步失敗。自己一個同步步驟（`initReturnsSync`）；`currentReturns` 給畫面 |
-| `inbox.js` | 訂單紀錄最後一段的本機副本（`inbox` 表，不同步）、貼上的清單（同步時接在訂單紀錄下面） |
+| `inbox.js` | 訂單紀錄的本機副本（`inbox` 表，不同步；讀到的最後一段交給 `order-log.mergeTail` 壓縮、接起來）、貼上的清單（同步時接在訂單紀錄下面） |
 | `logs.js` | 要接在紀錄分頁最下面的列（揀貨紀錄、庫存異動）先排隊，同步時寫上去（reze-helper 共用檔；分頁在 `config.js` 的 `LOG_TABS`） |
 | `archive-sync.js` | 同步時多做的一步（`archiveStep`，`initArchiveSync` 用 `sync.addSyncStep` 掛上去）：讀訂單紀錄最後 `TAIL_ROWS` 列、貼上的清單接上去（`inbox.afterRead`）、包貨紀錄（`history.afterRead`）、學蝦皮商品的鍵（`catalog.learnKeys`）、揀貨中新進來的訂單（`batch.arrivals` → `sync.state.notice`） |
 
@@ -77,6 +77,7 @@
 | `sheet.js` | 訂單紀錄怎麼讀：欄位（`FIELDS`）和對應、每個賣場最新一次、不在清單上的訂單（`past`）、貼上的表格、圖片網址（`normImage`；放大用的蝦皮原圖 `fullImage`） |
 | `orders.js` | 揀貨單、訂單清單、快速篩選、揀貨批次 |
 | `returns.js` | 退回包裹：分頁內容 → 清單（同一筆留最後檢查的、分四種、期限快到／過了）、每個賣場最後一次檢查 |
+| `order-log.js` | 存在瀏覽器的訂單紀錄：壓縮（`compact`，只留算畫面要的列，parseSheet 結果跟整份一樣）、跟上次存的接起來（`mergeTail`，用分頁最後幾列找接縫）、留幾天（`KEEP_DAYS`）、最多幾個字（`MAX_CHARS`） |
 | `order-state.js` | 訂單的狀態（open／gone／shipped／cancelled）和時間門檻 `LIFE`、什麼時候清掉勾選（`shippedOrders`） |
 | `agent.js` | 給 AI agent 的：指令（`agentPrompt`、`AGENT_PROMPT_VERSION`）、撈取時間、哪一次沒進來（`missedRun`） |
 | `inventory.js` | 商品和庫存：庫存摘要、到期、篩選分組、排序、壓了多少錢、可以出貨的批、揀貨單的儲位、同一個商品的所有規格（`families`，調價申請「全部 N 款」用）、好幾個商品的價格範圍（`priceRange`）、統計頁庫存的五張清單（`stockLists`：快賣完、賣完了、快過期、賣不動、壓最多錢） |
@@ -93,7 +94,8 @@
 | --- | --- |
 | 訂單紀錄的欄位、AI agent 的指令 | `sheet.js` 的 `FIELDS`（新欄位只能加最後）、`agent.js` 的 `agentPrompt` |
 | AI agent 什麼時候撈、「還沒進來」的提醒 | 設定頁的 `scheduleRow`（`settings-page.js`）、`history.agentTimes`／`remindTimes`、`agent.missedRun`、`view.dataStatus`、`view.shopTabs`（runs：分頁上的時間變黃） |
-| 什麼算「現在要出的」「要確認」、多久當作寄出了 | `sheet.js` 的 `parseSheet`、`order-state.js`（狀態和時間門檻都在那裡） |
+| 什麼算「現在要出的」「要確認」、多久當作寄出了 | `sheet.js` 的 `parseSheet`、`order-state.js`（狀態和時間門檻都在那裡）；parseSheet 開始用到別的列時一起改 `order-log.js` 的 `compact` |
+| 瀏覽器存多少天的訂單、存多大 | `order-log.js` 的 `KEEP_DAYS`、`MAX_CHARS`（量單量變大時：`node tools/order-volume.mjs`） |
 | 揀貨單怎麼合併、排序、分段 | `orders.js` 的 `pickList`、`pickGroups` |
 | 包貨 | `pack-page.js`（包好走 `order-view.js` 的 `packOne`） |
 | 訂單卡長怎樣、訂單頁的按鈕 | `order-view.js`（片段）、`orders-page.js`（排法） |

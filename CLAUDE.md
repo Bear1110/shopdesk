@@ -12,14 +12,15 @@
 ```
 AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的時間撈，settings agent.times，預設 09:00；用使用者授權的 Google 存取）
   └→ 撈蝦皮「待出貨」（訂單狀態：全部＝待處理＋已處理），接在試算表「訂單紀錄」分頁最下面（sheetId 901，ARCHIVE_TAB），從來不清
-        └→ 網站同步時讀最後一段（sheets.readTail，TAIL_ROWS 列；js/archive-sync.js 掛在 sync.addSyncStep → js/inbox.js，存在這台電腦）
+        └→ 網站同步時讀最後一段（sheets.readTail，TAIL_ROWS 列；js/archive-sync.js 掛在 sync.addSyncStep → js/inbox.js）
+              └→ 壓縮、跟上次存的接起來，存在這台電腦（js/order-log.js：重複撈到的列只留算畫面要的，最多 KEEP_DAYS 天、MAX_CHARS 字）
               └→ js/orders.js 算出每個賣場最新一次撈到的（揀貨單、訂單）＋以前撈到過、現在不在的（past，訂單總覽）
 ```
 
 - 試算表是網站建立的（`SHEET_MODE: 'pick'`，shopdesk 自己的 Cloud 專案 shopdesk-518906，同意畫面正式版）。
   網站只有 `drive.file` 權限，**讀不到 AI agent 自己建的試算表**，所以一定是網站先建、再把網址給 AI agent。
 - **資料不丟**（使用者要累積下來做統計、管理）：
-  - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：**唯一的訂單來源**。AI agent 每次撈完接在最下面、永遠不清；網站每次同步只讀最後 `TAIL_ROWS` 列（約一個半月，存在瀏覽器裡所以不能太大），不會越讀越慢。
+  - 「訂單紀錄」分頁（`ARCHIVE_TAB`，sheetId 901）：**唯一的訂單來源**。AI agent 每次撈完接在最下面、永遠不清；網站每次同步只讀最後 `TAIL_ROWS` 列，不會越讀越慢；存進瀏覽器前壓縮、跟上次存的接起來（`js/order-log.js`，見下面 inbox），所以看得到的天數不會跟著單量變短（最多 `KEEP_DAYS` 天）。
     同一筆訂單每次撈都會出現：第一次≈進單、狀態從待處理變已處理≈安排出貨、最後一次≈出貨或取消。統計頁之後要看更久的，打開時再多讀。
     舊的「蝦皮待出貨」分頁（sheetId 900，AI agent 每次清掉重寫）停用了：清掉重寫會讓下午撈到、晚上沒撈到的訂單直接不見。不再建、不再讀，編號在 `RETIRED_SHEET_IDS` 留著認得舊表。
   - 「包貨紀錄」分頁（`PACK_LOG_TAB`，sheetId 902）：訂單出貨（不在清單上、最後打勾超過 `LIFE.forgetDays` 天）後，網站把「包好了」的時間轉成台灣時間接在最下面，再刪掉那筆訂單的所有勾選（`history.afterRead` ＋ `order-state.shippedOrders`）。`marks` 只留清單上的訂單：它每次同步整份上下傳、也存在瀏覽器（約 5MB 上限），不能拿來當永久紀錄。兩台裝置同時處理可能寫兩次，統計時用訂單編號去重。
@@ -28,8 +29,10 @@ AI agent（任何第三方排程 agent，例如 Muse；每天在設定頁排的�
 - 紀錄分頁（`config.js` 的 `LOG_TABS`：訂單紀錄、包貨紀錄、揀貨紀錄、庫存異動）不在 `TABLES` 裡：只會被接在最下面或讀最後一段，不走資料表的同步。建表時寫好第一列標題（訂單紀錄用 `sheet.HEADER_ROW`），之後共用 sheets.js 會補回被刪掉的分頁。
 - 同步時要多做的事（讀訂單紀錄、貼上的清單接上去、包貨紀錄、學蝦皮商品的鍵、揀貨中新進來的訂單）都在 `js/archive-sync.js` 的 `archiveStep`，`app.js` 開機時 `initArchiveSync()` 用 `sync.addSyncStep` 掛上去：在共用同步拿待同步修改之前跑，寫的東西跟這一輪一起送。
 - **退回包裹**：另一個 AI agent 檢查蝦皮的退貨、退回包裹，自己建、自己更新「退回包裹清單」「退回包裹檢查紀錄」兩個分頁（sheetId 是 agent 建的、不固定，網站用名稱找、欄位用標題找）。網站**只讀不寫**：同步時讀進來存在這台（`js/returns-sync.js`，`returns` 表），`#returns` 頁顯示。
-- `js/inbox.js`：訂單紀錄的最後一段存在這台電腦（`inbox` 表，不同步）。使用者「貼上清單」先存本機（畫面馬上看得到），下次同步照分頁的標題順序接在最下面（`inbox.afterRead`，分頁少的欄位加在標題右邊）；
-  撈取時間＝貼上的時間、賣場照選的，所以貼上的就是那個賣場最新的一次撈取。`inbox.json` 可能上百萬字：不同步的表不套共用 db.js 的「一格最多 MAX_CELL 字」。
+- `js/inbox.js`：訂單紀錄存在這台電腦（`inbox` 表，不同步）。同步讀到的最後一段先交給 `order-log.mergeTail`：用上次記的分頁最後 `SEAM_ROWS` 列（`seam`）找接縫，接上就把新的列接在存的後面再壓縮（`compact`）；接不上（兩次同步中間多了超過一段、分頁被改過、欄位對應變了）就只用這次讀到的，跟以前一樣。
+  壓縮只留各賣場最新一次、每筆訂單最後一次的整列，第一次撈到、狀態改變、賣場第一次出現的列只留認得出是誰的欄位；**parseSheet 算出來的跟整份一樣**（`test/order-log.test.mjs` 逐項比揀貨單、訂單、待確認、包貨紀錄、統計）。改 `parseSheet` 用到哪些列（例如開始用「第一次撈到」的其他欄位）要一起改 `compact` 留的列。
+  舊版存的（讀到的原樣，沒有 seam）讀得進來，下次同步照樣接。使用者「貼上清單」先存本機（畫面馬上看得到），下次同步照分頁的標題順序接在最下面（`inbox.afterRead`，分頁少的欄位加在標題右邊）；
+  撈取時間＝貼上的時間、賣場照選的，所以貼上的就是那個賣場最新的一次撈取。剛寫上去的貼上列記在 `sent`（存的最後幾列），下次接之前先拿掉（分頁讀回來會再出現）。`inbox.json` 可能上百萬字：不同步的表不套共用 db.js 的「一格最多 MAX_CELL 字」。
 - **訂單不會默默不見**：最新一次沒撈到、還沒包好、`LIFE.goneHours` 內（時間門檻都在 `js/order-state.js` 的 `LIFE`，文件不寫數字）的訂單是「待確認」（`order-state.allOrders` 的 state 'gone'，卡片標「待確認：訂單未出現在最近一次待出貨清單」，`view.goneTag`），請使用者按「寄出了」（＝包好了，扣庫存）或「取消了」（都要先確認）（`void:<訂單>` 勾選，不扣，留 `LIFE.voidDays` 天）。
   超過 `LIFE.goneHours` 沒確認的當作寄出了。勾選清理（`shippedOrders`）用「最後一次撈到」算離開清單多久，不是打勾的時間。
 
