@@ -9,9 +9,10 @@ import { PICK_LOG_TAB } from './config.js';
 import { pickList, pickGroups, unitsOf, shopeeSub, orderList, summary, batchStats, ordersToPick, sameItemsInNext } from './orders.js';
 import { pickMark } from './keys.js';
 import { $, modal, esc, icon, toast, formModal, confirmModal, thumb, printDoc, info, filterChip, openModal, modalHeader, closeModal } from './ui.js';
-import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTabs, shopTag, shopName, bindShopTab, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, tile, shipTabs, shipOverview, zoomThumb, dueReminder, go, scrollAfterRender, shownLines, dueLines, DUE_LABEL } from './view.js';
+import { page, state, render, current, sourceMeta, dataStatus, sourceProblem, noPending, refreshBtn, headerBtn, shopTag, shopName, useShopPicker, goneNote, GONE_TAG, nameWithMark, alertRow, alertsOf, shipTabs, shipOverview, zoomThumb, dueReminder, go, scrollAfterRender, shownLines, dueLines, DUE_LABEL } from './view.js';
 import { URGENCY_TAG, itemsBrief } from './order-view.js';
 import { shortAt } from './time.js';
+import { fillLocationsModal } from './location-ui.js';
 
 /** 揀貨單要看的（js/view.js 的 shownLines）；「今天要出」再只留到期的 */
 const scopeLines = (m) => (state.pickDue ? dueLines(m) : shownLines(m));
@@ -45,7 +46,7 @@ function pickSections(picks, active, opts, { split = true, quiet = false } = {})
   // 沒在用商品（一個都沒建）：都不知道放哪，不分段、不寫地點（不然整張單頂著一個「還沒對應」）
   const grouped = db.count('catalog') > 0;
   const sections = !grouped ? todo.map((p) => pickRow(p, active, o)).join('') : pickGroups(todo).map((g) => `<div class="pick-group">
-    <h4>${esc(g.label)}<small>${g.items.length} 種 · ${g.units} 件</small></h4>
+    <h4>${esc(g.label)}<small>${g.items.length} 種 · ${g.units} 件</small>${g.key === 'no-loc' ? `<button type="button" class="btn btn-ghost btn-sm pick-fill-loc" data-action="pick-fill-loc" data-ids="${esc(g.items.map((p) => p.productId).filter(Boolean).join(' '))}">${icon('pencil')}填地點…</button>` : ''}</h4>
     ${g.items.map((p) => pickRow(p, active, o)).join('')}</div>`).join('');
   const doneHtml = picked.length ? `<details class="pick-done" id="pick-done"${doneOpen ? ' open' : ''}><summary>${icon('tick')}已揀好 ${picked.length} 種 · ${unitsOf(picked)} 件</summary>
     ${picked.map((p) => pickRow(p, active, { ...o, showLoc: grouped })).join('')}</details>` : '';
@@ -79,7 +80,6 @@ export function renderPick() {
       <div class="card-header">
         <h3>${icon('box')}揀貨單${problem ? '' : info(hint)}<small class="card-meta">${esc(active ? `${m.batch.no} · ${hhmm(m.batch.started_at)} 開始 · 這批共 ${m.batch.orders.size} 筆訂單` : sourceMeta(m))}</small></h3>
         <div class="header-actions">
-          ${shopTabs(m, { runs: true })}
           ${headerBtn({ action: 'print-pick', ic: 'printer', label: '列印', cls: 'btn-outline', disabled: !picks.length })}
           ${refreshBtn('btn-outline')}
         </div>
@@ -91,8 +91,7 @@ export function renderPick() {
         !problem && goneNote(m),
         active && m.split.missing.length && alertRow({ title: `${GONE_TAG}這批有 ${m.split.missing.length} 筆訂單未出現在最近一次待出貨清單，商品先不用拿`, sub: `可能被取消了：${esc(m.split.missing.join('、'))}` }),
       ])}
-      ${problem || `<div class="stat-tiles cols-3 pick-stats">${tile('還沒揀', `${s.items - s.pickedItems}<small> 種</small>`)}${tile('還要拿', `${s.units - s.pickedUnits}<small> 件</small>`)}${tile('還沒揀完', `${toPick}<small> 筆訂單</small>`)}</div>
-      <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>
+      ${problem || `${active && picks.length ? progressLine(s, toPick, pct) : ''}
       ${dueChip(m)}
       ${!active && picks.length ? `<button type="button" class="btn btn-primary batch-cta" data-action="start-batch">${icon('box')}開始揀貨<small>${state.pickDue ? `${DUE_LABEL}的 ` : ''}${toPick} 筆訂單 · ${s.units - s.pickedUnits} 件</small></button>` : ''}
       ${active && allPicked ? pickedCard(batchOrders, s.units) : ''}
@@ -104,8 +103,15 @@ export function renderPick() {
   for (const el of page.querySelectorAll('.progress-bar')) el.style.width = `${el.dataset.pct}%`;
   const doneBox = $('#pick-done');
   if (doneBox) doneBox.ontoggle = () => { doneOpen = doneBox.open; };
-  bindShopTab();
+  useShopPicker(m);
 }
+
+/**
+ * 揀貨中的進度：一行字（還要拿幾件、幾種、幾筆訂單）＋進度條。以前是三格大數字，手機上把第一個商品擠到第一個畫面外（2027-01 改）；
+ * 還沒開始時不放：「開始揀貨」按鈕上已經寫幾筆、幾件，也還沒有進度
+ */
+const progressLine = (s, toPick, pct) => `<p class="pick-progress"><span>還要拿 <b>${s.units - s.pickedUnits}</b> 件 · ${s.items - s.pickedItems} 種 · ${toPick} 筆訂單沒揀完</span><span class="text-muted">${pct}%</span></p>
+      <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="揀貨進度"><span class="progress-bar" data-pct="${pct}"></span></div>`;
 
 /**
  * 這批的其他操作：放在清單最下面、都是次要按鈕。沒揀完時不給醒目的「結束這批」（容易誤按、還沒揀的會被丟到下一批）；
@@ -373,6 +379,7 @@ function printPick() {
 export const ACTIONS = {
   'toggle-pick': (el) => { if (el.getAttribute('aria-disabled') !== 'true') togglePick(el.dataset.key); }, // 預覽的列不能打勾，但裡面的「未對應」要能點
   'print-pick': () => printPick(),
+  'pick-fill-loc': (el) => fillLocationsModal([...new Set(el.dataset.ids.split(' ').map(Number).filter(Boolean))], { afterSave: render }), // 揀貨時順手補：填了這段就照地點分過去
   'start-batch': () => startBatch(),
   // 「今天要出」的提醒（view.dueReminder）：揀貨單畫好再跳出開始揀貨。別台裝置已經開了一批（畫面還沒更新）就只帶去揀貨單
   'pick-due-start': () => { if (!current().batch) { state.pickDue = true; scrollAfterRender(startBatch); } go('#pick'); },

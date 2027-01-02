@@ -71,6 +71,23 @@ export function editLot(product, lot, v, { note = '' } = {}) {
   log(product, { ...lot, ...patch }, 0, lot.qty, '修改', [changes.join('；'), note].filter(Boolean).join('；'));
 }
 /**
+ * 補地點（一次好幾個商品）：entries [{ product, location }]，把每個商品有庫存、沒寫地點的批填上 location（已經寫了的不動、空白的不填）。
+ * 每批照 editLot 記一列「修改」。回傳填了幾批
+ */
+export function fillLocations(entries) {
+  let n = 0;
+  for (const { product, location } of entries) {
+    const to = String(location ?? '').trim();
+    if (!to) continue;
+    for (const lot of db.where('lots', (l) => l.product_id === product.id && l.qty > 0 && !l.location)) {
+      editLot(product, lot, { location: to }, { note: '補地點' });
+      n++;
+    }
+  }
+  return n;
+}
+
+/**
  * 把一批的一部分移到別的地點：從這批扣、加到目的地同樣到期日／狀況／進價的那一批（沒有就新開一批）。記兩列
  */
 export function moveQty(product, lot, n, toLocation, { note = '' } = {}) {

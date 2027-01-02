@@ -96,14 +96,6 @@
 .onboarding h4 { margin: 0 0 12px; font-size: 1.05rem; }
 .onb-step .settings-actions { margin: 10px 0 0; flex-wrap: wrap; }
 .card > .settings-row:first-child { border-top: none; padding-top: 0; }
-/* ============================================================
-   手機 < 600px：分頁移到下方、表單全螢幕、表格在卡片裡左右滑且第一欄固定
-   ============================================================ */
-@media (max-width: 599px) {
-/* 標題列的按鈕只留圖示（按鈕有 aria-label）：賣場分頁和按鈕擠得下一行。不叫 .btn-text：共用 style.css 的 .btn-text 是像連結的按鈕 */
-  .btn-label { display: none; }
-  .header-actions:has(.seg-select) .btn-label { display: inline; }
-}
 .pick-list { display: flex; flex-direction: column; gap: 6px; }
 /* 可以打勾的一列（揀貨單 .pick-row、包貨模式 .pack-item）：按鈕外觀一樣，排法各自 */
 .pick-row, .pack-item {
@@ -123,6 +115,7 @@
 .pick-group + .pick-group { margin-top: 8px; }
 .pick-group h4 { display: flex; align-items: baseline; gap: 8px; margin: 4px 2px 0; font-size: 1rem; color: var(--accent); }
 .pick-group h4 small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+.pick-group h4 .pick-fill-loc { margin-left: auto; align-self: center; }
 .pick-done { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .pick-done > summary { cursor: pointer; padding: 8px 2px; color: var(--green); font-weight: 600; }
 .pick-done[open] > summary { margin-bottom: 6px; }
@@ -270,7 +263,9 @@
 .order-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
 .prompt-text { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px; color: var(--text-primary); max-height: 320px; overflow: auto; }
 /* 揀貨單上面：「今天要出」膠囊和摘要擠同一行（手機上第一個商品才不會掉到螢幕下半） */
-.pick-stats { margin-bottom: 8px; }
+.pick-progress { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: 0.9rem; color: var(--text-secondary); }
+.pick-progress b { color: var(--text-heading); font-size: 1.05rem; }
+.pick-progress + .progress { margin-bottom: 10px; }
 .pick-due { margin: 10px 0 0; }
 /* 對到的商品：蝦皮的長名稱只是參考，一行就好（列短一點，手機一個畫面看得到更多種；完整的在 title） */
 .pick-shopee { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -367,22 +362,10 @@ details.guide .pick-list { margin-top: 8px; }
 /* 賣場：色點＋名稱（view.shopTag）。揀貨列下面一排「甲店 6 · 乙店 2」 */
 .shop-split { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .shop-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; vertical-align: middle; }
-.shop-tag::before, .shop-dot .seg-label::before, .shop-ctx.on .shop-ctx-v::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
+.shop-tag::before, .shop-ctx.on .shop-ctx-v::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
 .shop-tag b { font-size: 0.95rem; }
-/* 賣場名很長時：標籤和上面的賣場分頁都截斷成「…」，不撐寬、不折行（滑過看全名） */
+/* 賣場名很長時：標籤截斷成「…」，不撐寬、不折行（滑過看全名） */
 .shop-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#shop-tab + .seg-select { flex-wrap: nowrap; max-width: 100%; }
-#shop-tab + .seg-select button { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 賣場分頁：● 名稱（色點同上面賣場標籤），下面小字寫哪時更新、還沒進來的黃色（view.shopTabs runs） */
-.shop-dot .seg-label { padding-left: 2px; }
-/* 選著時色點的白邊不被切掉 */
-.active.shop-dot .seg-label { font-weight: 600; }
-/* 選著的賣場名加粗：比只靠底色更看得出選的是哪個 */
-.shop-dot .seg-label::before { display: inline-block; margin-right: 5px; vertical-align: 0; }
-.active.shop-dot .seg-label::before { box-shadow: 0 0 0 1.5px var(--bg-card), 0 0 0 2.5px var(--border-light); }
-/* 選著的底色是主色：色點加白邊（外面再一圈淡黑）才看得到，換主色也一樣 */
-.shop-dot.late:not(.active) .seg-sub { color: var(--yellow-ink); opacity: 1; font-weight: 600; }
-.shop-dot.late.active .seg-sub { opacity: 1; font-weight: 600; }
 /* 訂單裡對到自己商品的：下面一行小字寫蝦皮的名稱 */
 .item-shopee { display: block; font-size: 0.8rem; }
 /* 讀取中的按鈕（重新讀取）：圖示轉圈、不能按 */

@@ -73,12 +73,12 @@ const LATE_TIP = 'AI agent 跑完後按「重新讀取」；一直沒進來的�
  * 資料狀態（出貨、訂單頁的最上面）：每個賣場各自一段，試算表的讀取另外一段，不會混在一起：
  * - 賣場：最後一次撈到的時間（寫「更新」）＋狀態。「✓ 最新」／「確認 0 單」（撈了、沒有待出貨，agent 會寫只有撈取時間的一列）／
  *   「⚠ 15:00 那次還沒進來」（照 AI agent 的撈取時間 history.remindTimes，最近該進來的那次過了一小時還沒進來：資料可能過期）。
- *   別的賣場比較新不會蓋掉這個賣場比較舊（每個賣場用自己的 run）。選了賣場只寫那個賣場
+ *   別的賣場比較新不會蓋掉這個賣場比較舊（每個賣場用自己的 run）。選了賣場也每個都寫
  * - 試算表：讀取中／讀取失敗／要重新連線時寫出來，「畫面是 X 讀到的」：畫面留著上次讀到的資料（drawDataSync 跟著同步狀態更新）
  */
 export function dataStatus(m) {
   if (!m.box || m.box.pending || !m.parsed) return '';
-  const runs = shownRuns(m);
+  const runs = shopRuns(m); // 選了賣場也列出每個：賣場只在導覽列切，這裡是唯一看得到各賣場更新時間的地方
   const many = m.shopNames.length > 1;
   const item = (s) => {
     const zero = !m.allLines.some((l) => l.shop === s.shop);
@@ -143,7 +143,7 @@ export function noPending(m) {
   return at ? `${esc(at)} 撈的時候沒有待出貨的訂單。` : '清單是空的。';
 }
 
-/** 卡片標題列的小按鈕：圖示＋文字，手機上只留圖示（.btn-label 藏起來，文字在 aria-label） */
+/** 卡片標題列的小按鈕：圖示＋文字（手機也寫字：賣場在導覽列切，標題列擠得下） */
 export const headerBtn = ({ action, ic, label, cls = 'btn-outline', disabled = false }) =>
   `<button type="button" class="btn ${cls} btn-sm" data-action="${action}" aria-label="${label}" ${disabled ? 'disabled' : ''}>${icon(ic)}<span class="btn-label">${label}</span></button>`;
 
@@ -169,42 +169,32 @@ export const shopName = (name, names = []) => shopShort(name, names, shopNicks()
 export const shopTag = (name, n, names = []) =>
   `<span title="${esc(name)}" class="shop-tag ${shopColor(name, names)}">${esc(shopName(name, names))}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 
-/**
- * 好幾個賣場時，頁面上面的小分頁：全部／● 甲店／● 乙店（每台裝置自己記），色點跟賣場標籤同一色。
- * runs：每格下面小字寫那個賣場哪時更新的（今天的只寫時間；還沒進來的變黃色，說明在 dataStatus）——揀貨單、訂單頁用，不另外佔一行
- */
-export function shopTabs(m, { runs = false } = {}) {
-  if (m.shopNames.length < 2) return '';
-  const byShop = new Map(runs ? shopRuns(m).map((s) => [s.shop, s]) : []);
-  const opt = (n) => {
-    const s = byShop.get(n);
-    return ` data-cls="shop-dot ${shopColor(n, m.shopNames)}${s?.missed ? ' late' : ''}"${s ? ` data-sub="${esc(`${s.missed ? '⚠ ' : ''}${runLabel(s.run, m.today, '')}`)}"` : ''}`;
-  };
-  return `<select id="shop-tab" data-segmented aria-label="賣場"><option value="" ${m.shop ? '' : 'selected'}>全部賣場</option>${m.shopNames.map((n) =>
-    `<option value="${esc(n)}" ${m.shop === n ? 'selected' : ''} data-short="${esc(shopName(n, m.shopNames))}" ${opt(n)}>${esc(n)}</option>`).join('')}</select>`;
-}
 const setShop = (v) => { state.shop = v; local.set('shop', v); render(); };
-export function bindShopTab() {
-  const el = $('#shop-tab');
-  if (el) el.onchange = () => setShop(el.value);
-}
+
+/** 這次畫的頁面有沒有分賣場（useShopPicker 記下，drawShopCtx 讀完清掉） */
+let shopPage = null;
+/** 分賣場的頁面（揀貨、包貨、訂單、統計）畫完呼叫：導覽列才放目前賣場。賣場只在導覽列切，卡片裡不另外放分頁（docs/ui-guidelines.md） */
+export const useShopPicker = (m) => { shopPage = m; };
 
 /**
  * 導覽列上的「目前賣場」：賣場選擇各頁共用、也記在這台裝置，換頁時一直寫在上面，不用自己記；點它直接換。
- * 照這頁有沒有賣場分頁（shopTabs）決定要不要出現：商品、設定、統計的庫存這些不分賣場的不放，免得以為也篩了
+ * 只在分賣場的頁面出現（useShopPicker）：商品、設定、統計的庫存這些不分賣場的不放，免得以為也篩了。
+ * 選單每個賣場後面寫哪時更新（還沒進來的加 ⚠）；卡片裡的資料狀態也一直列出每個賣場
  */
 export function drawShopCtx() {
   const box = $('#shop-ctx');
-  const tabs = page.querySelector('#shop-tab');
-  box.hidden = !tabs;
-  if (!tabs) return;
-  const on = tabs.selectedOptions[0];
-  box.className = `shop-ctx${on.value ? ` on ${shopColor(on.value, [...tabs.options].map((o) => o.value).filter(Boolean))}` : ''}`;
-  box.title = on.value ? `只看 ${on.textContent}（點這裡換賣場）` : '全部賣場（點這裡換賣場）';
-  $('#shop-ctx-v').textContent = on.dataset.short || on.textContent;
+  const m = shopPage;
+  shopPage = null;
+  box.hidden = !m || m.shopNames.length < 2;
+  if (box.hidden) return;
+  const runs = new Map(shopRuns(m).map((s) => [s.shop, s]));
+  const label = (n) => { const s = runs.get(n); return `${shopName(n, m.shopNames)}${s ? ` · ${s.missed ? '⚠ ' : ''}${runLabel(s.run, m.today)}` : ''}`; };
+  box.className = `shop-ctx${m.shop ? ` on ${shopColor(m.shop, m.shopNames)}` : ''}`;
+  box.title = m.shop ? `只看 ${m.shop}（點這裡換賣場）` : '全部賣場（點這裡換賣場）';
+  $('#shop-ctx-v').textContent = m.shop ? shopName(m.shop, m.shopNames) : '全部賣場';
   const sel = box.querySelector('select');
-  sel.innerHTML = tabs.innerHTML;
-  sel.value = tabs.value;
+  sel.innerHTML = `<option value="">全部賣場</option>${m.shopNames.map((n) => `<option value="${esc(n)}" title="${esc(n)}">${esc(label(n))}</option>`).join('')}`;
+  sel.value = m.shop;
   sel.onchange = () => setShop(sel.value);
 }
 

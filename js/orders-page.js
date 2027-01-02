@@ -8,7 +8,7 @@ import { ARCHIVE_TAB } from './config.js';
 import { quickFilters, applyFilter, unitsOf, ORDER_SORTS, sortOrders } from './orders.js';
 import { voidMark, sentMark } from './keys.js';
 import { $, esc, icon, toast, toastUndo, matches, thumb, filterChip, applyIcons, local, info, confirmModal, confirmTyped, optionsOf } from './ui.js';
-import { page, state, render, current, dataStatus, sourceProblem, noPending, shopTabs, bindShopTab, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo, dueReminder } from './view.js';
+import { page, state, render, current, dataStatus, sourceProblem, noPending, useShopPicker, goneCount, goneNote, GONE_LABEL, alertRow, alertsOf, isTodo, dueReminder } from './view.js';
 import { currentReturns } from './returns-sync.js';
 import { shopLine, orderTags, orderTotal, orderTop, copyBtn, orderActions, finished, itemLabel, orderNotes, metaLine, countLine, trackingBtn, packMessage } from './order-view.js';
 
@@ -125,7 +125,6 @@ export function renderOrders() {
       <div class="card-header">
         <h3>${icon('clipboard')}訂單${flowInfo}<small class="card-meta">還沒包 ${todo} 筆 · 總共 ${all.length} 筆</small></h3>
         <div class="header-actions">
-          ${shopTabs(m, { runs: true })}
           ${packStart ? `<a class="btn btn-outline btn-sm" href="#pack">${icon('box')}去包貨</a>` : ''}
           ${returns.has ? `<a class="btn btn-outline btn-sm" href="#returns">${icon('inbox')}退回包裹</a>` : ''}
         </div>
@@ -148,7 +147,7 @@ export function renderOrders() {
       <div id="order-list">${orderListHTML(filtered, noLines, m.multiShop && m.shopNames, scope, view)}</div>
       ${confirming ? bulkSentRow(gone) : ''}`}
     </section>`;
-  bindShopTab();
+  useShopPicker(m);
   const scopeEl = $('#order-scope');
   scopeEl.onchange = () => { state.orderScope = scopeEl.value; render(); };
   const sortEl = $('#order-sort');

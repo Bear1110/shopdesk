@@ -19,6 +19,7 @@ import { shortAt } from './time.js';
 import * as shopee from './shopee.js';
 import * as shopeeUi from './shopee-ui.js';
 import * as repriceUi from './reprice-ui.js';
+import { fillLocationsModal } from './location-ui.js';
 
 let app = { render: () => {}, model: () => ({ lines: [], today: db.today() }), allShops: () => ({ orders: [] }) }; // allShops：不管上面選哪個賣場（銷量要全部賣場加起來）
 export function setup(ctx) { app = ctx; }
@@ -140,6 +141,7 @@ function productRow({ p, s }, photo, defaults) {
 }
 
 const visible = (all) => filterRows(all, state.filters, state.q).sort(SORTS[state.sort].cmp);
+let shownIds = []; // 目前列表上的商品（照篩選和順序）：「一次填地點」照這個列
 let searchTimer = null; // 搜尋框的延遲重畫：重畫整頁時取消，不然會把舊資料畫回去
 
 export function renderProducts(page) {
@@ -150,6 +152,8 @@ export function renderProducts(page) {
   const all = productRows(products, stockByProduct(db.all('lots'), db.today()), db.today(), recentSold(app.allShops().orders, db.today()), // 每個商品算一次，搜尋時重用；快賣完照最近 30 天的訂單算
     { shopee: sh.stock, selling: firstOf('status') });
   const rows = visible(all);
+  shownIds = rows.map((r) => r.p.id);
+  const noLoc = rows.filter((r) => r.facets.alert.includes('沒寫地點')).length; // 揀貨單不知道去哪拿：「一次填地點」
   const groups = filterGroups(all, state.filters, state.q);
   const lines = linesToMap();
   const missing = unmapped(products, lines);
@@ -175,7 +179,7 @@ export function renderProducts(page) {
       <div class="stat-tiles cols-3" id="pf-stats">${statTiles(rows)}</div>
       ${alerts}
       ${products.length ? filtersHTML(groups) : ''}
-      <div class="pf-list-head"><span class="text-muted">共 <b id="pf-count">${fmt(rows.length, 0)}</b> 項</span>
+      <div class="pf-list-head"><span class="text-muted">共 <b id="pf-count">${fmt(rows.length, 0)}</b> 項</span>${noLoc ? `<button type="button" class="btn btn-outline btn-sm" data-action="fill-locations" title="有庫存、還沒寫地點的商品（照目前的篩選和順序）">${icon('pencil')}一次填地點<small>${fmt(noLoc, 0)}</small></button>` : ''}
         <select id="pf-sort" data-segmented aria-label="排序">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
       <div class="product-list" id="pf-list">${listHTML(rows, products.length, look)}</div>
     </section>
@@ -197,6 +201,7 @@ export function renderProducts(page) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       const hits = visible(all);
+      shownIds = hits.map((r) => r.p.id);
       $('#pf-list').innerHTML = listHTML(hits, products.length, look);
       $('#pf-count').textContent = fmt(hits.length, 0);
       $('#pf-stats').innerHTML = statTiles(hits);
@@ -606,6 +611,7 @@ export const ACTIONS = {
   pf: (el) => { const k = el.dataset.group; state.filters[k] = state.filters[k] === el.dataset.value ? '' : el.dataset.value; state.limit = PAGE_SIZE; app.render(); },
   'pf-rows': () => { state.limit += PAGE_SIZE; app.render(); },
   'pf-more': (el) => { state.more[el.dataset.group] = !state.more[el.dataset.group]; app.render(); },
+  'fill-locations': () => fillLocationsModal(shownIds, { afterSave: app.render }),
   'new-product': () => productModal(),
   'edit-product': (el) => productModal(Number(el.dataset.id)),
   'edit-price': (el) => priceModal(Number(el.dataset.id)),

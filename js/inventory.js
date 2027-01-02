@@ -283,7 +283,8 @@ export function stockValue(p, s) {
 
 /** 排序方式（比的是 productRows 的列） */
 export const SORTS = {
-  name: { label: '名稱', cmp: (a, b) => collator.compare(a.label, b.label) },
+  // 有庫存的先列，再照名稱（在賣的不少是 0 件，照名稱排會跟有貨的混在一起，2027-01 使用者決定）
+  name: { label: '名稱', cmp: (a, b) => Number(b.s.qty > 0) - Number(a.s.qty > 0) || collator.compare(a.label, b.label) },
   qty: { label: '庫存多', cmp: (a, b) => b.s.qty - a.s.qty },
   // 已經過期的不算（要看過期的用「提醒 → 有過期的」篩選）
   expiry: { label: '先到期', cmp: (a, b) => (a.s.nextExpiry || '9999').localeCompare(b.s.nextExpiry || '9999') },

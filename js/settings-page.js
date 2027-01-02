@@ -226,7 +226,7 @@ export function renderSettings() {
       <div class="card-header"><h3>${icon('database')}匯出備份<small class="card-meta">約 ${fmt(db.storedBytes() / 1024, 0)} KB</small></h3></div>
       <p class="form-hint card-hint">檔案可能含個人資料，不要放進 GitHub。</p>
       <div class="settings-row">
-        <div><b>匯出</b><p class="form-hint">把所有資料存成一個檔案，用來備份或搬到別台電腦。只是存一份，不會改到任何資料。</p></div>
+        <div><b>匯出</b><p class="form-hint">把商品、庫存、價格紀錄、打勾、設定這些存成一個檔案，用來備份或搬到別台電腦。只是存一份，不會改到任何資料。<br><b>不含訂單</b>：訂單在試算表的「${esc(ARCHIVE_TAB.title)}」分頁，登入同一份試算表就讀得到。</p></div>
         <button type="button" class="btn btn-outline btn-sm" data-action="export">${icon('download')}匯出</button>
       </div>
     </section>
@@ -248,15 +248,19 @@ export function renderSettings() {
   $('#import-file').onchange = (e) => importBackup(e.target.files[0]);
 }
 
+/** 備份裡每張表在畫面上的名稱（匯入確認用；沒列到的照原樣） */
+const TABLE_NAMES = { catalog: '商品', lots: '庫存批', prices: '價格紀錄', photos: '照片', marks: '打勾', shopee_items: '蝦皮規格', price_requests: '調價申請', price_request_items: '調價項目', pending_log: '待送的紀錄' };
+const counts = (list) => list.map(([t, n]) => `${TABLE_NAMES[t] ?? t} ${n} 筆`).join('、');
+
 async function importBackup(file) {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
     if (data?.format !== `${APP_ID}-backup` || !data.tables) throw new Error('不是這個網站匯出的檔案');
-    const summary = Object.entries(data.tables).filter(([t]) => t !== 'settings').map(([t, rows]) => `${t} ${rows.length} 筆`).join('、');
+    const summary = counts(Object.entries(data.tables).filter(([t]) => t !== 'settings').map(([t, rows]) => [t, rows.length]));
     confirmTyped({
       title: '用這個檔案取代目前的資料？',
-      body: `檔案是 ${esc(data.exported_at ?? '')} 匯出的：${esc(summary)}。<br>目前的資料（${db.DATA_TABLES.map((t) => `${t} ${db.count(t)} 筆`).join('、')}）會被整個取代${sync.auth.getEmail() ? '，試算表也會跟著換' : ''}。`,
+      body: `檔案是 ${esc(data.exported_at ?? '')} 匯出的：${esc(summary)}。<br>目前的資料（${counts(db.DATA_TABLES.map((t) => [t, db.count(t)]))}）會被整個取代${sync.auth.getEmail() ? '，試算表也會跟著換' : ''}。<br>訂單不在備份裡，也不會被換掉（在試算表的「${esc(ARCHIVE_TAB.title)}」分頁）。`,
       restore: '不確定的話，先按「匯出」留一份目前的資料。',
       word: '取代',
       confirmLabel: '取代',

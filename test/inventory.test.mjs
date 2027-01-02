@@ -153,11 +153,14 @@ test('照片：一個商品最多 10 張、全部有總量上限', async () => {
   assert.ok(photos.usage().used <= photos.MAX_TOTAL_CHARS);
 });
 
-test('排序比先算好的值：名稱、壓的錢多（沒成本用售價）', async () => {
+test('排序比先算好的值：名稱（有庫存的先）、壓的錢多（沒成本用售價）', async () => {
   const { SORTS } = await import('../js/inventory.js');
   const rows = productRows([{ id: 1, name: 'b', price_auction: 10 }, { id: 2, name: 'a', cost: 1 }], stockByProduct([{ id: 1, product_id: 1, qty: 5 }, { id: 2, product_id: 2, qty: 5 }], T), T);
   assert.deepEqual([...rows].sort(SORTS.name.cmp).map((r) => r.p.id), [2, 1]);
   assert.deepEqual([...rows].sort(SORTS.value.cmp).map((r) => r.p.id), [1, 2]);
+  // 照名稱：有庫存的先列（0 件的 a0 排在有貨的 b 後面）
+  const mixed = productRows([{ id: 1, name: 'b' }, { id: 2, name: 'a' }, { id: 3, name: 'a0' }], stockByProduct([{ id: 1, product_id: 1, qty: 5 }, { id: 2, product_id: 2, qty: 1 }], T), T);
+  assert.deepEqual([...mixed].sort(SORTS.name.cmp).map((r) => r.p.id), [2, 1, 3]);
 });
 
 test('資料層自己補預設、檢查規則：沒填狀況用清單第一個；蝦皮商品不能對到兩個商品；照片刪了可以復原', async () => {

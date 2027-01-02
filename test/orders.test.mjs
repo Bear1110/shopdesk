@@ -248,7 +248,7 @@ test('好幾個賣場：每個賣場只看自己最新的一次；物流只有�
   assert.deepEqual(p.shops.map((x) => [x.shop, x.day]), [['甲店', '2026-12-15'], ['乙店', '2026-12-14']]);
   assert.deepEqual(p.past.map((x) => x.order_no), ['A-OLD']);
   const orders = orderList(p.lines, { today: T });
-  assert.ok(!quickFilters(orders).some((f) => f.id.startsWith('shop:'))); // 賣場用頁面上面的小分頁切
+  assert.ok(!quickFilters(orders).some((f) => f.id.startsWith('shop:'))); // 賣場用導覽列上的目前賣場切
 });
 
 test('好幾個賣場：揀貨單記每個賣場各幾件、每個賣場最新的撈取時間', () => {
