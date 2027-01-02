@@ -8,7 +8,7 @@ import { APP_NAME } from './config.js';
 import { $, modal, toast, closeModal, initDataToasts, applyIcons, initSegmented, initTapTips, initListTables, thumb, copyText } from './ui.js';
 import { watchForUpdate } from './update.js';
 import { onInstallChange } from './install.js';
-import { page, state, current, setRender, runPendingScroll, zoomPhoto, drawShopCtx, drawDataSync } from './view.js';
+import { page, state, current, setRender, runPendingScroll, zoomPhoto, drawShopCtx, initShopMenu, drawDataSync } from './view.js';
 import * as pickPage from './pick-page.js';
 import * as ordersPage from './orders-page.js';
 import * as returnsPage from './returns-page.js';
@@ -129,6 +129,7 @@ applyName();
 applyIcons();
 initTapTips();
 initTabbar(); // 在上面的 hashchange 之後：換頁時先捲好再展開分頁列
+initShopMenu();
 initListTables(); // 手機上 .m-list 表格每列變一塊
 db.load();
 render();

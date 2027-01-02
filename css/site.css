@@ -61,13 +61,36 @@
   --card-title: 1.2rem;
   color-scheme: light;
 }
-/* --- 導覽列上的目前賣場（view.drawShopCtx）：全部賣場時淡淡的；選了某個賣場時主色框＋色點，換頁也一直看得到。下拉選單透明蓋在上面 --- */
-.shop-ctx { position: relative; flex-shrink: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; margin-left: 0.5rem; padding: 5px 10px; border: 1px solid var(--border-color); border-radius: 999px; font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; cursor: pointer; }
+/* --- 導覽列上的目前賣場（view.drawShopCtx）：全部賣場時淡淡的；選了某個賣場時主色框＋色點，換頁也一直看得到。有賣場沒進來加 ⚠。點了打開 #shop-menu --- */
+.shop-ctx { font: inherit; background: transparent; min-height: 36px; position: relative; flex-shrink: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; margin-left: 0.5rem; padding: 5px 10px; border: 1px solid var(--border-color); border-radius: 999px; font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; cursor: pointer; }
 .shop-ctx-k { font-size: 0.75rem; color: var(--text-muted); }
 .shop-ctx-v { min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-primary); }
 .shop-ctx-caret { font-size: 0.7rem; color: var(--text-muted); }
-.shop-ctx:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* 透明下拉選單同 .seg-more select */
+.shop-ctx:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shop-ctx-warn { color: var(--yellow-ink); font-weight: 700; }
+.shop-ctx.late:not(.on) { border-color: var(--yellow-line); background: var(--yellow-bg); }
+.shop-ctx[aria-expanded=true] .shop-ctx-caret { transform: rotate(180deg); }
+/* 賣場選單（view.initShopMenu 貼在那顆下面）：每個賣場一列，名稱一行、下面一行更新時間和狀態；選著的主色底＋打勾 */
+.shop-menu { position: fixed; inset: auto; margin: 0; padding: 6px; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow-lg); max-height: calc(100dvh - var(--nav-height) - 24px); overflow: auto; overscroll-behavior: contain; }
+.shop-menu-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 6px 10px 8px; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); }
+.shop-menu-h small { font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.shop-menu [role=radiogroup] { display: flex; flex-direction: column; gap: 2px; }
+.shop-opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name check' 'sub check'; align-items: center; gap: 2px 10px; width: 100%; min-height: 52px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shop-opt-name { grid-area: name; display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; }
+.shop-opt-short { flex: none; white-space: nowrap; }
+.shop-opt-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; font-weight: 400; color: var(--text-muted); }
+.shop-dot .shop-opt-name::before { content: ''; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--shop); flex: none; }
+.shop-opt-sub { grid-area: sub; font-size: 0.8rem; color: var(--text-secondary); }
+.shop-opt-sub b { font-weight: 600; color: var(--green); }
+.shop-opt-sub.late, .shop-opt-sub.late b { color: var(--yellow-ink); }
+.shop-opt > .i { grid-area: check; color: var(--accent); visibility: hidden; }
+.shop-opt[aria-checked=true] { background: var(--accent-subtle); }
+.shop-opt[aria-checked=true] > .i { visibility: visible; }
+.shop-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.shop-menu-tip { margin: 8px 10px 4px; font-size: 0.78rem; color: var(--text-muted); }
+@media (hover: hover) {
+  .shop-opt:not([aria-checked=true]):hover { background: var(--bg-input); }
+}
 @media (hover: hover) {
   .shop-ctx:hover { border-color: var(--accent); }
 }
@@ -89,7 +112,6 @@
 @media (hover: hover) {
   .btn-ghost:hover { color: var(--accent); }
 }
-.shop-ctx select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .settings-row .filter-chips, .product-main .filter-chips { margin: 6px 0 0; }
 /* 新手三步驟（view.onboarding）：做好的打勾變淡、現在這一步有框 */
 .onboarding { padding: 8px 4px; }
@@ -381,6 +403,12 @@ details.guide .pick-list { margin-top: 8px; }
 .data-status .ds-ok { color: var(--green); }
 .data-status .ds-late { color: var(--yellow-ink); font-weight: 600; }
 .data-status .ds-bad { color: var(--red); font-weight: 600; }
+/* 好幾個賣場時的「✓ 都是最新 · 各賣場時間 ›」「⚠ 那次還沒進來」：點了打開導覽列的賣場選單 */
+.data-status .ds-open { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 32px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.data-status .ds-more { color: var(--accent); }
+@media (hover: hover) {
+  .data-status .ds-open:hover .ds-more { text-decoration: underline; }
+}
 /* 賣場的顏色：照順序給，跑過 dataviz 的 validate_palette（色弱也分得開、在淺色底上夠清楚）；避開主色（橘），不然選著的分頁上色點看不到 */
 .shop-c0 { --shop: var(--shop-c0); }
 .shop-c1 { --shop: var(--shop-c1); }

@@ -69,24 +69,36 @@ const shopRuns = (m) => { const times = remindTimes(); return (m.parsed?.shops ?
 
 const LATE_TIP = 'AI agent 跑完後按「重新讀取」；一直沒進來的話，看看 AI agent 的排程（或它這次的回報：筆數對不上時會整批不寫）。';
 
+/** 一個賣場現在的狀態：late 該進來的那次沒進來（資料可能過期）／zero 撈了、沒有待出貨／ok 最新。text 是狀態那幾個字 */
+function runState(m, s) {
+  if (s.missed) return { kind: 'late', text: `⚠ ${runLabel(s.missed, m.today)} 那次還沒進來，可能不是最新` };
+  if (!m.allLines.some((l) => l.shop === s.shop)) return { kind: 'zero', text: '✓ 確認 0 單' };
+  return { kind: 'ok', text: '✓ 最新' };
+}
+
 /**
- * 資料狀態（出貨、訂單頁的最上面）：每個賣場各自一段，試算表的讀取另外一段，不會混在一起：
- * - 賣場：最後一次撈到的時間（寫「更新」）＋狀態。「✓ 最新」／「確認 0 單」（撈了、沒有待出貨，agent 會寫只有撈取時間的一列）／
+ * 資料狀態（出貨、訂單頁的最上面）：賣場一段，試算表的讀取另外一段，不會混在一起。
+ * - 一個賣場：「蝦皮 更新 今天 15:00 ✓ 最新」／「✓ 確認 0 單」（撈了、沒有待出貨，agent 會寫只有撈取時間的一列）／
  *   「⚠ 15:00 那次還沒進來」（照 AI agent 的撈取時間 history.remindTimes，最近該進來的那次過了一小時還沒進來：資料可能過期）。
- *   別的賣場比較新不會蓋掉這個賣場比較舊（每個賣場用自己的 run）。選了賣場也每個都寫
+ * - 好幾個賣場：各賣場哪時更新寫在導覽列的賣場選單（drawShopCtx），這裡只寫看的賣場有沒有問題：
+ *   沒進來的每個一行（色點＋「⚠ 15:00 那次還沒進來」），都沒問題寫一行「✓ 最新」，點了打開賣場選單看各賣場時間。
+ *   別的賣場比較新不會蓋掉這個賣場比較舊（每個賣場用自己的 run）
  * - 試算表：讀取中／讀取失敗／要重新連線時寫出來，「畫面是 X 讀到的」：畫面留著上次讀到的資料（drawDataSync 跟著同步狀態更新）
  */
 export function dataStatus(m) {
   if (!m.box || m.box.pending || !m.parsed) return '';
-  const runs = shopRuns(m); // 選了賣場也列出每個：賣場只在導覽列切，這裡是唯一看得到各賣場更新時間的地方
-  const many = m.shopNames.length > 1;
-  const item = (s) => {
-    const zero = !m.allLines.some((l) => l.shop === s.shop);
-    const st = s.missed ? `<span class="ds-late" title="${esc(LATE_TIP)}">⚠ ${esc(runLabel(s.missed, m.today))} 那次還沒進來，可能不是最新</span>`
-      : zero ? '<span class="ds-ok">✓ 確認 0 單</span>' : '<span class="ds-ok">✓ 最新</span>';
-    return `<li>${many ? shopTag(s.shop, null, m.shopNames) : '<span>蝦皮</span>'}<span>更新 ${esc(runLabel(s.run, m.today))}</span>${st}</li>`;
-  };
-  return `<ul class="data-status" aria-label="資料狀態">${runs.map(item).join('')}<li id="data-sync">${syncText(m.box.readAt)}</li></ul>`;
+  const runs = shownRuns(m);
+  let shops;
+  if (m.shopNames.length > 1) {
+    const late = runs.filter((s) => s.missed);
+    const open = (html, tip) => `<button type="button" class="ds-open" popovertarget="shop-menu" title="${esc(tip)}">${html}</button>`;
+    shops = late.length
+      ? late.map((s) => `<li>${shopTag(s.shop, null, m.shopNames)}${open(`<span class="ds-late">${esc(runState(m, s).text)}</span>`, LATE_TIP)}</li>`).join('')
+      : `<li>${open(`<span class="ds-ok">✓ ${m.shop ? '最新' : `${runs.length} 個賣場都是最新`}</span><span class="ds-more">各賣場時間 ›</span>`, '看各賣場哪時更新')}</li>`;
+  } else {
+    shops = runs.map((s) => { const st = runState(m, s); return `<li><span>蝦皮</span><span>更新 ${esc(runLabel(s.run, m.today))}</span><span class="${st.kind === 'late' ? 'ds-late' : 'ds-ok'}"${st.kind === 'late' ? ` title="${esc(LATE_TIP)}"` : ''}>${esc(st.text)}</span></li>`; }).join('');
+  }
+  return `<ul class="data-status" aria-label="資料狀態">${shops}<li id="data-sync">${syncText(m.box.readAt)}</li></ul>`;
 }
 
 /** 試算表讀取狀態那一段（dataStatus）：沒事的時候寫幾點讀的（readAt：存的清單是哪時讀的） */
@@ -177,25 +189,76 @@ let shopPage = null;
 export const useShopPicker = (m) => { shopPage = m; };
 
 /**
- * 導覽列上的「目前賣場」：賣場選擇各頁共用、也記在這台裝置，換頁時一直寫在上面，不用自己記；點它直接換。
+ * 導覽列上的「目前賣場」：賣場選擇各頁共用、也記在這台裝置，換頁時一直寫在上面，不用自己記；點它打開賣場選單（#shop-menu，popover）。
  * 只在分賣場的頁面出現（useShopPicker）：商品、設定、統計的庫存這些不分賣場的不放，免得以為也篩了。
- * 選單每個賣場後面寫哪時更新（還沒進來的加 ⚠）；卡片裡的資料狀態也一直列出每個賣場
+ * 選單每個賣場一列：色點、名稱、哪時更新、狀態（✓ 最新／確認 0 單／⚠ 那次還沒進來）。有賣場沒進來，導覽列那顆也加 ⚠（不打開也知道）。
+ * 開關、鍵盤（上下鍵、Home／End、Esc）在 initShopMenu
  */
 export function drawShopCtx() {
   const box = $('#shop-ctx');
+  const menu = $('#shop-menu');
   const m = shopPage;
   shopPage = null;
   box.hidden = !m || m.shopNames.length < 2;
-  if (box.hidden) return;
-  const runs = new Map(shopRuns(m).map((s) => [s.shop, s]));
-  const label = (n) => { const s = runs.get(n); return `${shopName(n, m.shopNames)}${s ? ` · ${s.missed ? '⚠ ' : ''}${runLabel(s.run, m.today)}` : ''}`; };
-  box.className = `shop-ctx${m.shop ? ` on ${shopColor(m.shop, m.shopNames)}` : ''}`;
-  box.title = m.shop ? `只看 ${m.shop}（點這裡換賣場）` : '全部賣場（點這裡換賣場）';
+  if (box.hidden) { if (menu.matches(':popover-open')) menu.hidePopover(); return; }
+  const runs = shopRuns(m);
+  const late = runs.filter((s) => s.missed);
+  box.className = `shop-ctx${m.shop ? ` on ${shopColor(m.shop, m.shopNames)}` : ''}${late.length ? ' late' : ''}`;
+  box.title = `${m.shop ? `只看 ${m.shop}` : '全部賣場'}${late.length ? `（${late.map((s) => shopName(s.shop, m.shopNames)).join('、')} 可能不是最新）` : ''}：點這裡換賣場、看各賣場哪時更新`;
   $('#shop-ctx-v').textContent = m.shop ? shopName(m.shop, m.shopNames) : '全部賣場';
-  const sel = box.querySelector('select');
-  sel.innerHTML = `<option value="">全部賣場</option>${m.shopNames.map((n) => `<option value="${esc(n)}" title="${esc(n)}">${esc(label(n))}</option>`).join('')}`;
-  sel.value = m.shop;
-  sel.onchange = () => setShop(sel.value);
+  $('#shop-ctx-warn').hidden = !late.length;
+
+  const opt = (value, name, sub, { cls = '', full = '', subCls = '' } = {}) => {
+    const on = value === m.shop;
+    return `<button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" class="shop-opt ${cls}" data-shop="${esc(value)}"${full ? ` title="${esc(full)}"` : ''}>
+      <span class="shop-opt-name"><span class="shop-opt-short">${esc(name)}</span>${full && full !== name ? `<small>${esc(full)}</small>` : ''}</span>
+      <span class="shop-opt-sub ${subCls}">${sub}</span>${icon('check')}</button>`;
+  };
+  const rows = runs.map((s) => {
+    const st = runState(m, s);
+    return opt(s.shop, shopName(s.shop, m.shopNames), `更新 ${esc(runLabel(s.run, m.today))} · <b>${esc(st.text)}</b>`,
+      { cls: `shop-dot ${shopColor(s.shop, m.shopNames)}`, full: s.shop, subCls: st.kind === 'late' ? 'late' : '' });
+  });
+  const allSub = late.length ? `<b>⚠ ${esc(late.map((s) => shopName(s.shop, m.shopNames)).join('、'))} 可能不是最新</b>` : `${runs.length} 個賣場一起看`;
+  const focused = menu.contains(document.activeElement);
+  menu.innerHTML = `<p class="shop-menu-h">看哪個賣場<small>換頁也一直是這個</small></p>
+    <div role="radiogroup" aria-label="賣場">${opt('', '全部賣場', allSub, { subCls: late.length ? 'late' : '' })}${rows.join('')}</div>
+    ${late.length ? `<p class="shop-menu-tip">${esc(LATE_TIP)}</p>` : ''}`;
+  if (focused) menu.querySelector('[aria-checked=true]')?.focus();
+}
+
+/** 賣場選單的開關和鍵盤：開機呼叫一次。popover 自己處理點外面、Esc、手機返回鍵關掉；打開時貼在導覽列那顆下面、焦點在選著的那個 */
+export function initShopMenu() {
+  const box = $('#shop-ctx');
+  const menu = $('#shop-menu');
+  const place = () => {
+    const r = box.getBoundingClientRect();
+    const w = Math.min(340, innerWidth - 16);
+    menu.style.width = `${w}px`;
+    menu.style.top = `${r.bottom + 6}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+  };
+  menu.addEventListener('beforetoggle', (e) => { if (e.newState === 'open') place(); });
+  menu.addEventListener('toggle', (e) => {
+    box.setAttribute('aria-expanded', String(e.newState === 'open'));
+    if (e.newState === 'open') menu.querySelector('[aria-checked=true]')?.focus();
+  });
+  addEventListener('resize', () => { if (menu.matches(':popover-open')) place(); });
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('.shop-opt');
+    if (!b) return;
+    menu.hidePopover();
+    box.focus();
+    if (b.dataset.shop !== state.shop) setShop(b.dataset.shop);
+  });
+  menu.addEventListener('keydown', (e) => {
+    const opts = [...menu.querySelectorAll('.shop-opt')];
+    const i = opts.indexOf(document.activeElement);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: opts.length - 1 }[e.key];
+    if (to === undefined || i < 0) return;
+    e.preventDefault();
+    opts[(to + opts.length) % opts.length].focus();
+  });
 }
 
 /** 最新一次沒撈到、還沒確認的訂單（state 'gone'）：訂單頁範圍的名稱、訂單和揀貨單上的標籤。用詞規則見 CLAUDE.md（蝦皮那邊的加「蝦皮：」，可能是漏撈，不說死） */
